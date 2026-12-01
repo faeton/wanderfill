@@ -258,15 +258,17 @@ def _proof(row: TripRow, trip_list: TripList) -> list[dict]:
 def _replies(draft: TripDraft, trip_list: TripList, answers: Answers) -> list[dict]:
     """The owner's replies in a conversation that this trip rests on, each once, verbatim.
 
-    Those of its runs, of the runs between them, which were left out, and of every place
-    between two runs from the one before its first run to the one after its last: where the
-    trip starts and ends was answered there too.
+    Those of every run of the stretch it was made from, the runs left out included, and of
+    every place between two runs from the one before the stretch to the one after it: where
+    the trip starts and ends was answered there, also when the stretch begins or ends with
+    runs answered "no".
     """
     said = answers.get("said", {})
     if not said:
         return []
     ids = [r.id for r in trip_list.runs]
-    first, last = ids.index(draft.rows[0].run.id), ids.index(draft.rows[-1].run.id)
+    ends = draft.members or (draft.rows[0].run.id, draft.rows[-1].run.id)
+    first, last = ids.index(ends[0]), ids.index(ends[-1])
     keys = [*ids[first:last + 1],
             *(b.id for b in trip_list.boundaries[max(first - 1, 0):last + 1])]
     texts = dict.fromkeys(text for key in keys for text in said.get(key, []))

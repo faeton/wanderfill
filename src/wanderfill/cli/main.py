@@ -1317,18 +1317,17 @@ def cmd_series_plan(args) -> int:
     from ..plan.review import (
         Manifest,
         plan_for_series,
-        read_answers,
-        read_said,
+        read_answers_said,
         shown,
         yes_items,
     )
 
     path = _new_plan_path(args, f"plan-series-{args.series}.json")
     manifest = Manifest.load(args.manifest)
-    answers, sha256 = read_answers(args.answers, manifest)
+    answers, sha256, said = read_answers_said(args.answers, manifest)
     c = _client(args)
     plan = plan_for_series(manifest, answers, args.series, c, answers_sha256=sha256,
-                           said=read_said(args.answers, manifest))
+                           said=said)
     planned = {op.item for op in plan.ops}
     for item in yes_items(manifest, answers, args.series):
         if item.item not in planned:
@@ -1789,10 +1788,9 @@ def cmd_trips_ask(args) -> int:
 def _print_questions(m, q) -> None:
     from ..plan.model import one_line
 
-    done = len(q["answered"]["runs"]) + len(q["answered"]["cuts"])
+    done = q["done"]["runs"] + q["done"]["cuts"]
     runs = sum(len(t["runs"]) for t in q["groups"])
-    cuts = sum(bool(c["suggestions"] or c["between_groups"])
-               for t in q["groups"] for c in t["cuts"])
+    cuts = sum(len(t["cuts"]) for t in q["groups"])
     print(f"list {m.sha256[:12]}, account {m.account}: {_n(runs, 'stay')} and "
           f"{_n(cuts, 'cut')} to answer, in {_n(len(q['groups']), 'group')}"
           + (f"; {done} answered already" if done else ""))
@@ -2689,13 +2687,16 @@ def _trips_parser(sub) -> None:
     an.add_argument("--words", action="append", default=[], metavar="ID=TEXT",
                     help="the owner's own words that release a held stay, as they wrote them")
     an.add_argument("--out", action="append", default=[], metavar="ID=DAY",
-                    help="a flight day of that stay that the owner leaves out")
+                    help="a flight day of that stay that the owner leaves out; added to "
+                         "those given before")
     an.add_argument("--in", dest="include", action="append", default=[], metavar="ID=DAY",
-                    help="a day beside a jump that the owner includes")
+                    help="a day beside a jump that the owner includes; added to those given "
+                         "before")
     an.add_argument("--cut", action="append", default=[], metavar="ID=cut|same",
                     help="a place between two stays: a new trip starts here, or not")
     an.add_argument("--replace", action="store_true",
-                    help="the owner changed an answer they gave before")
+                    help="the owner changed an answer they gave before; the days of --out "
+                         "and --in given with it are then all of them")
     an.set_defaults(func=cmd_trips_answer)
 
 

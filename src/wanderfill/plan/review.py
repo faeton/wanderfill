@@ -970,6 +970,18 @@ def read_answers(
     path: str | Path, manifest: Manifest
 ) -> tuple[dict[tuple[int, int], Answer], str]:
     """:func:`load_answers`, and the sha256 of the bytes that were read."""
+    answers, sha256, _ = read_answers_said(path, manifest)
+    return answers, sha256
+
+
+def read_answers_said(
+    path: str | Path, manifest: Manifest
+) -> tuple[dict[tuple[int, int], Answer], str, dict[tuple[int, int], list[str]]]:
+    """:func:`read_answers`, and the owner's replies by the item each one answered.
+
+    All three from one read of the file, so that the replies a plan quotes are those of the
+    bytes whose hash it records, whatever is written to the file meanwhile.
+    """
     data = _read_bytes(path, "answers file", limit=MAX_ANSWERS_BYTES)
     raw = _json_of(data, path, "answers file")
     known = {_key(c): (c.series, c.item) for c in manifest.candidates}
@@ -1001,24 +1013,21 @@ def read_answers(
         _said_rows(raw.get("said", []), answers)
     except ValueError as exc:
         raise PlanInvalid(f"{path}: {exc}") from None
-    return out, hashlib.sha256(data).hexdigest()
+    said: dict[tuple[int, int], list[str]] = {}
+    for row in raw.get("said", []):
+        for key in row["items"]:
+            said.setdefault(known[key], []).append(row["text"])
+    return out, hashlib.sha256(data).hexdigest(), said
 
 
 def read_said(path: str | Path, manifest: Manifest) -> dict[tuple[int, int], list[str]]:
     """The owner's replies in a conversation, verbatim, by the item each one answered.
 
     A record of where an answer came from: it decides nothing. The file is read and checked
-    as :func:`read_answers` reads it.
+    as :func:`read_answers` reads it. To quote them in a plan, take them from
+    :func:`read_answers_said`, from the read the plan's hash is of.
     """
-    read_answers(path, manifest)
-    raw = _json_of(_read_bytes(path, "answers file", limit=MAX_ANSWERS_BYTES), path,
-                   "answers file")
-    known = {_key(c): (c.series, c.item) for c in manifest.candidates}
-    out: dict[tuple[int, int], list[str]] = {}
-    for row in raw.get("said", []):
-        for key in row["items"]:
-            out.setdefault(known[key], []).append(row["text"])
-    return out
+    return read_answers_said(path, manifest)[2]
 
 
 def _said_rows(raw: object, answers: Mapping[str, Any]) -> None:
@@ -1226,6 +1235,7 @@ __all__ = [
     "plan_for_named",
     "plan_for_series",
     "read_answers",
+    "read_answers_said",
     "read_said",
     "read_series",
     "recall",

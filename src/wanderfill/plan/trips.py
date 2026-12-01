@@ -969,11 +969,16 @@ class TripRow:
 
 @dataclass(frozen=True)
 class TripDraft:
-    """A trip to plan. Its dates are of the rows that are in it (10)."""
+    """A trip to plan. Its dates are of the rows that are in it (10).
+
+    ``members`` are the ids of every run of the stretch it was made from, in order, those
+    answered "no" and those on the profile already included: where it starts and ends.
+    """
 
     rows: tuple[TripRow, ...]
     date_from: dt.date
     date_to: dt.date
+    members: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -1126,7 +1131,7 @@ def group(
             not_made.append(NotMade(tuple(r.id for r in members), tuple(holds)))
         elif rows:
             drafts.append(TripDraft(tuple(rows), min(r.first for r in rows),
-                                    max(r.last for r in rows)))
+                                    max(r.last for r in rows), tuple(r.id for r in members)))
     return drafts, not_made
 
 

@@ -23,6 +23,8 @@ from .model import _r
 from .trip_list import _TAKES, ANSWERS_FORMAT, TripList, in_view, read_answers, said_problem
 from .trips import ONE, Answers, _one_will_do, _says, in_focus, kind_of, stretches
 
+_DAYS = ("out", "in")
+
 
 def questions(trip_list: TripList, answers: Answers | None = None) -> dict:
     """What still takes an answer, by the group it is in, and what was answered.
@@ -30,11 +32,12 @@ def questions(trip_list: TripList, answers: Answers | None = None) -> dict:
     A group is a stretch the list shows (all of them, or those of its focus), as
     :func:`~wanderfill.plan.trips.group` would make it with no cut answered. A run is asked
     while :func:`missing` says something of it: no answer, or a quality on a held run with no
-    words where words are needed. ``no`` and ``?`` are final. Each run has the facts the page
-    shows and its answer so far. Every place between two runs the list shows that is not
-    forced is asked until it is answered, also the one before a stay that may not be over,
-    which starts a group of its own: blank there is a new trip while that stay has no words,
-    and the same trip once it has them.
+    words where words are needed. ``no`` and ``?`` are final. ``answered`` is the answers
+    file as it is; ``done`` counts the runs whose answer lacks nothing and the cuts answered.
+    Each run has the facts the page shows and its answer so far. Every place between two
+    runs the list shows that is not forced is asked until it is answered, also the one
+    before a stay that may not be over, which starts a group of its own: blank there is a
+    new trip while that stay has no words, and the same trip once it has them.
     """
     answers = answers or {"runs": {}, "cuts": {}}
     focus = trip_list.params.get("focus")
@@ -64,6 +67,9 @@ def questions(trip_list: TripList, answers: Answers | None = None) -> dict:
         "not_read": {"tiles": tiles, "photos": photos, "track_rows": rows},
         "shown": len(shown_runs), "groups": groups,
         "answered": {"runs": dict(answers["runs"]), "cuts": dict(answers["cuts"])},
+        "done": {"runs": sum(not missing(r, answers["runs"][r.id]) for r in shown_runs
+                             if r.id in answers["runs"]),
+                 "cuts": sum(b.id in answers["cuts"] for b in shown_cuts)},
         "quality": {str(q): word for q, word in QUALITY.items() if q},
         "marks_from": MARKS_REGION_FROM,
     }
@@ -132,7 +138,10 @@ def record(
     ``runs`` maps a run id to its answer as the page writes one (``a``, ``words``, ``out``,
     ``in``); ``cuts`` a cut id to ``"cut"`` or ``"same"``. The file is made if it is not
     there. Only the fields given change; one that is there with another value is refused
-    unless ``replace``, which is the owner changing their mind. Every reply is kept, in the
+    unless ``replace``, which is the owner changing their mind. The days of ``out`` and
+    ``in`` are added to those there already, for the owner may name the flight day at each
+    end of a stay in two replies; with ``replace`` the days given are all of them. Every
+    reply is kept, in the
     order given: an earlier one stays as the record of what was said then. What is written is
     read back by
     :func:`~wanderfill.plan.trip_list.read_answers` before it replaces the file, so a file
@@ -146,7 +155,9 @@ def record(
         for key, value in runs.items():
             row = raw["runs"].setdefault(key, {})
             for field, new in value.items():
-                if field in row and row[field] != new and not replace:
+                if field in _DAYS and field in row and not replace:
+                    new = sorted({*row[field], *new})  # a day given later adds to the others
+                elif field in row and row[field] != new and not replace:
                     raise PlanInvalid(f"runs: {_r(key)} has {field} {_r(row[field])} already; "
                                       "--replace if the owner changed it")
                 row[field] = new
@@ -170,37 +181,58 @@ def record(
 def update_answers(path: str | Path, empty: dict, change, check):
     """Read the answers file (or ``empty``), ``change`` it, check it, and put it in place.
 
-    One writer at a time: a second one is refused while the first holds the lock. The new
-    file is written beside the old one under a name of its own and checked by ``check``
-    before it replaces it; on any failure it is removed and the old file stays as it was.
+    One writer at a time: a second one is refused while the first holds the lock, on a
+    hidden ``.<name>.lock`` beside the answers file. It is opened for writing, as a lock on
+    NFS needs, and left there: removing it would let a writer that had it open lock a file
+    nobody else sees. The new file is written beside the old one under a name of its own and
+    checked by ``check`` before it replaces it; on any failure it is removed and the old file
+    stays as it was. A directory that is not there, or a lock that cannot be taken, is
+    refused.
     """
-    import fcntl
-    import tempfile
-
+    try:
+        import fcntl
+    except ImportError:
+        raise PlanInvalid("answers are written under a lock that needs fcntl (macOS or "
+                          "Linux)") from None
     p = Path(path)
-    with open(p.with_name(p.name + ".lock"), "a") as lock:
+    try:
+        lock = open(p.with_name(f".{p.name}.lock"), "a")
+    except OSError as exc:
+        raise PlanInvalid(f"{p}: no lock can be made beside it: {exc.strerror}") from None
+    with lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise PlanInvalid(f"{p} is being written by another run; try again") from None
-        if p.exists():
-            check(p)  # what is there is a file the plan takes, or nothing goes
-            raw = json.loads(p.read_text(encoding="utf-8"))
-        else:
-            raw = json.loads(json.dumps(empty))
-        change(raw)
+        except OSError as exc:
+            raise PlanInvalid(f"{p}: the lock cannot be taken: {exc.strerror}") from None
+        return _update(p, empty, change, check)
+
+
+def _update(p: Path, empty: dict, change, check):
+    import tempfile
+
+    if p.exists():
+        check(p)  # what is there is a file the plan takes, or nothing goes
+        raw = json.loads(p.read_text(encoding="utf-8"))
+    else:
+        raw = json.loads(json.dumps(empty))
+    change(raw)
+    try:
         fd, name = tempfile.mkstemp(dir=p.parent, prefix=f".{p.name}.", suffix=".draft")
+    except OSError as exc:
+        raise PlanInvalid(f"{p}: cannot write beside it: {exc.strerror}") from None
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps(raw, ensure_ascii=False, indent=1))
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                f.write(json.dumps(raw, ensure_ascii=False, indent=1))
-            try:
-                out = check(Path(name))
-            except PlanInvalid as exc:  # say it of the file the owner knows, not the draft
-                raise PlanInvalid(str(exc).replace(name, str(p))) from None
-            os.replace(name, p)
-        finally:
-            if os.path.exists(name):
-                os.unlink(name)
+            out = check(Path(name))
+        except PlanInvalid as exc:  # say it of the file the owner knows, not the draft
+            raise PlanInvalid(str(exc).replace(name, str(p))) from None
+        os.replace(name, p)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
     return out
 
 

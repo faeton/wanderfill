@@ -36,7 +36,8 @@ def questions(
 ) -> dict:
     """The items that take an answer, by series in the list's order, and how many were answered.
 
-    ``series`` keeps one series. Each item has the facts the page shows of it, and no answer.
+    ``series`` keeps one series, and then ``answered`` counts the answers to that series only.
+    Each item has the facts the page shows of it, and no answer.
     """
     answers = answers or {}
     by: dict[int, dict] = {}
@@ -56,7 +57,8 @@ def questions(
             "complete": not manifest.coverage["tiles_unread"],
             "tiles_not_read": manifest.coverage["tiles_unread"],
             "radius_km": manifest.params["radius_km"], "answers": SAYS,
-            "answered": len(answers), "series": list(by.values())}
+            "answered": sum(series is None or key[0] == series for key in answers),
+            "series": list(by.values())}
 
 
 def record(

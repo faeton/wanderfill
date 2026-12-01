@@ -2009,7 +2009,7 @@ def test_answer_leaves_no_draft_and_one_writer_at_a_time(site, capsys):
 
     m, path = listed()
     rid = m.runs[0].id
-    with open("a.json.lock", "a") as held:
+    with open(".a.json.lock", "a") as held:
         fcntl.flock(held, fcntl.LOCK_EX)
         assert run_cli("trips", "answer", path, "a.json", "--said", "x",
                        "--run", f"{rid}=3") == 1
@@ -2020,6 +2020,7 @@ def test_answer_leaves_no_draft_and_one_writer_at_a_time(site, capsys):
     err = capsys.readouterr().err
     assert "a.json" in err and ".draft" not in err
     assert not list(Path().glob("*.draft")) and not list(Path().glob(".*.draft"))
+    assert not Path("a.json.lock").exists()  # the lock is hidden: .a.json.lock
 
 
 def test_ask_says_an_incomplete_list_in_json_too(site, capsys):
@@ -2029,3 +2030,72 @@ def test_ask_says_an_incomplete_list_in_json_too(site, capsys):
     assert run_cli("trips", "ask", path, "--json") == 3
     q = json.loads(capsys.readouterr().out)
     assert q["complete"] is False and q["not_read"]["tiles"] == 2
+
+
+# 1 May at the airport on arrival, 2 to 4 in Aldmoor, at the airport again on the 5th.
+TWO_FLIGHTS = [*days(HOME, -9, -4), *flown(1, 1, 20), *days(1, 2, 4), *flown(5, 1, 8),
+               cam(5, 2, 21), *days(2, 6, 7), *days(HOME, 10, 11)]
+
+
+def test_flight_days_named_in_two_replies_are_both_kept(site, capsys):
+    photos(*TWO_FLIGHTS)
+    m, path = listed()
+    r = by_region(m)[1]
+    assert r.flight == (day(1), day(5))
+    assert run_cli("trips", "answer", path, "a.json", "--said", "тройка, первого не было",
+                   "--run", f"{r.id}=3", "--out", f"{r.id}={day(1)}") == 0
+    assert run_cli("trips", "answer", path, "a.json", "--said", "и пятого тоже",
+                   "--out", f"{r.id}={day(5)}") == 0  # adds a day, no --replace needed
+    assert load_answers("a.json", m)["runs"][r.id]["out"] == [str(day(1)), str(day(5))]
+    assert run_cli("trips", "answer", path, "a.json", "--said", "первый всё-таки был",
+                   "--out", f"{r.id}={day(5)}", "--replace") == 0  # all of them, now
+    assert load_answers("a.json", m)["runs"][r.id]["out"] == [str(day(5))]
+    capsys.readouterr()
+
+
+@pytest.mark.parametrize("said", ["Aldmoor 3\r\nBerrow 2", "Aldmoor\t3"])
+def test_a_reply_pasted_with_crlf_or_a_tab_is_kept_as_written(site, said):
+    m, path = listed()
+    rid = m.runs[0].id
+    assert run_cli("trips", "answer", path, "a.json", "--said", said, "--run", f"{rid}=3") == 0
+    assert json.loads(Path("a.json").read_text("utf-8"))["said"][0]["text"] == said
+
+
+def test_an_answers_file_in_a_directory_that_is_not_there_is_refused(site, capsys):
+    m, path = listed()
+    assert run_cli("trips", "answer", path, "nowhere/a.json", "--said", "x",
+                   "--run", f"{m.runs[0].id}=3") == 1
+    assert "no lock can be made" in capsys.readouterr().err and not Path("nowhere").exists()
+
+
+def test_the_reply_that_started_a_trip_before_a_stay_answered_no_is_in_its_proof(site):
+    photos(*days(HOME, -9, -4), *days(1, 1, 3), *days(2, 4, 5), *days(3, 14, 16),
+           *days(HOME, 19, 20))
+    m, path = listed()
+    ids = {r.region: r.id for r in m.runs}
+    cut = next(b.id for b in m.boundaries if b.before == ids[1] and b.after == ids[2])
+    assert run_cli("trips", "answer", path, "a.json", "--said", "1 и 3 тройки, во 2 не был",
+                   "--run", f"{ids[1]}=3", "--run", f"{ids[2]}=no",
+                   "--run", f"{ids[3]}=3") == 0
+    assert run_cli("trips", "answer", path, "a.json", "--said", "после первого новая поездка",
+                   "--cut", f"{cut}=cut") == 0
+    assert run_cli("trips", "plan", path, "a.json") == 0
+    plan = Plan.load("plan-trips.json")
+    assert rows(plan) == [[(1, 3)], [(3, 3)]]
+    for op in plan.ops:
+        assert {"kind": "memory",
+                "detail": "the owner's reply: после первого новая поездка"} in op.proof
+
+
+def test_ask_counts_as_done_only_what_lacks_nothing(site, capsys):
+    photos(*days(HOME, -9, -4), *days(1, 1, 3))
+    m, path = listed()
+    (run,) = m.runs
+    assert run_cli("trips", "answer", path, "a.json", "--said", "тройка",
+                   "--run", f"{run.id}=3") == 0
+    assert ask_json(path, "--answers", "a.json", capsys=capsys)["done"]["runs"] == 0
+    assert run_cli("trips", "ask", path, "--answers", "a.json") == 0
+    assert "answered already" not in capsys.readouterr().out
+    assert run_cli("trips", "answer", path, "a.json", "--said", "уехал",
+                   "--words", f"{run.id}=уехал") == 0
+    assert ask_json(path, "--answers", "a.json", capsys=capsys)["done"]["runs"] == 1

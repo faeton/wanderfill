@@ -4109,3 +4109,29 @@ def test_series_answer_refuses_an_item_given_twice(site, capsys):
     assert run_cli("series", "answer", "m.json", "a.json", "--said", "x",
                    "--item", "22:1=n", "--item", "22:1=y") == 1
     assert "twice" in capsys.readouterr().err and not Path("a.json").exists()
+
+
+def test_series_ask_counts_the_answers_of_the_series_asked_for(site, capsys):
+    listed().save("m.json")
+    assert run_cli("series", "answer", "m.json", "a.json", "--said", "да",
+                   "--item", "22:1=y") == 0
+    for series, want in ((22, 1), (1, 0)):
+        capsys.readouterr()
+        assert run_cli("series", "ask", "m.json", "--answers", "a.json", "--series", series,
+                       "--json") == 0
+        assert json.loads(capsys.readouterr().out)["answered"] == want
+
+
+def test_series_plan_quotes_the_replies_of_the_read_it_hashed(site, capsys, monkeypatch):
+    listed().save("m.json")
+    assert run_cli("series", "answer", "m.json", "a.json", "--said", "был",
+                   "--item", "22:1=y") == 0
+
+    def again(*a, **kw):
+        raise AssertionError("the answers file was read a second time")
+
+    monkeypatch.setattr(review, "read_said", again)
+    assert run_cli("series", "plan", "m.json", "a.json", "--series", 22) == 0
+    (op,) = Plan.load("plan-series-22.json").ops
+    assert {"kind": "memory", "detail": "the owner's reply: был"} in op.proof
+    capsys.readouterr()

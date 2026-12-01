@@ -69,6 +69,7 @@ ANSWERS_FORMAT = 1
 MAX_ANSWERS_BYTES = 5_000_000
 MAX_WORDS = 500
 MAX_SAID = 2000
+_KEPT_IN_SAID = frozenset("\n\r\t")  # in a reply as written, and nowhere else
 VIA = ("page", "chat")
 
 _REASONS = (RELEASED_BY_WORDS | NEVER_RELEASED | {"there", "home"}) - {"not judged"}
@@ -919,14 +920,16 @@ def read_answers(path: str | Path, trip_list: TripList) -> tuple[Answers, str]:
 def said_problem(text: object) -> str | None:
     """Why this reply of the owner cannot be kept, or ``None``. Nothing is mended.
 
-    A reply is kept as it was written, line breaks and all: it is the record of what the
-    owner said in a conversation, beside the answers that were taken from it.
+    A reply is kept as it was written, line breaks (``\\n`` or ``\\r\\n``) and tabs and all:
+    it is the record of what the owner said in a conversation, beside the answers that were
+    taken from it, and a reply pasted from another system must not have to be retyped.
     """
     if not isinstance(text, str):
         return "it is not text"
     if len(text) > MAX_SAID:
         return f"too long: {len(text)} of {MAX_SAID} characters"
-    if any(low <= ord(ch) <= high for ch in text if ch != "\n" for low, high in _NOT_IN_WORDS):
+    if any(low <= ord(ch) <= high
+           for ch in text if ch not in _KEPT_IN_SAID for low, high in _NOT_IN_WORDS):
         return "it has a control character in it"
     if not _says(text):
         return "there is nothing that can be read in it"
