@@ -42,48 +42,23 @@ it if they asked".
 from __future__ import annotations
 
 import argparse
-import datetime as dt
-import hashlib
-import json
-import re
-import shlex
 import sys
 from pathlib import Path
 
 from .. import __version__
-from ..api.client import MARKS_REGION_FROM, NomadMania
 from ..api.errors import (
-    ApiError,
     PlanInvalid,
     WanderfillError,
 )
-from ..sources.photos_app import CAMERAS
-from . import common
 from .account import add_state_share, add_whoami_export
 from .common import (
     _CLIENTS,
-    AGAINST_CAMERA,
-    _check_dates,
-    _day_arg,
-    _exit_two,
-    _gap_arg,
-    _homes_arg,
-    _ids_arg,
-    _kmh_arg,
-    _map_errors,
-    _n,
-    _new_plan_path,
-    _now,
-    _print_paths,
-    _progress_printer,
     _shown,
-    _write_pair,
-    _write_plan,
 )
-from .photos import _photo_library, _print_glasses
 from .plans import add_apply, add_show_check
 from .reports import add_reports
 from .series import _series_parser
+from .trips import _trips_parser
 from .undo import add_undo
 
 # ---------------------------------------------------------------- commands
@@ -153,482 +128,42 @@ from .undo import add_undo
 
 
 
-RUN_ID = re.compile(r"\b\d+:\d{4}-\d\d-\d\d:\d{4}-\d\d-\d\d\b")
-TRIP_LEFT_OUT = {  # in the page's words
-    "other_origin": "from another camera or another app, which were not used",
-    "no_place": "with no coordinate, so that a day with one is not a day with no photo",
-    "no_utc": "with no absolute time",
-    "span_none": "in a stretch you said not to use",
-    "conflict": "beside an impossible jump",
-    "against_camera": AGAINST_CAMERA,
-    "fast": "taken at travel speed",
-    "span_airports": "in a layover you named",
-    "unread": "where the map could not be read",
-    "stale": "in a region that is not in the list of regions",
-    "nowhere": "with no land near",
-    "nearest": "beside a region and not in it",
-    "edge": "near the edge of a region, or of what could be read",
-    "clock": "with no clock, or one that cannot be the local one",
-}
-
-
-class _Tiles:
-    """A tile reader that remembers which tiles were asked for, and which ever failed.
-
-    A tile that comes at the second asking leaves the photo that asked first unplaced.
-    """
-
-    def __init__(self, reader):
-        self.reader, self.failed = reader, reader.failed
-        self.asked: set[tuple] = set()
-        self.unread: set[tuple] = set()
-
-    def shapes(self, layer: str, z: int, x: int, y: int) -> list:
-        out, key = self.reader.shapes(layer, z, x, y), (layer, z, x, y)
-        if 0 <= x < 2**z and 0 <= y < 2**z:
-            self.asked.add(key)
-            if key in self.failed:
-                self.unread.add(key)
-        return out
-
-
-def cmd_trips_review(args) -> int:
-    """Write the page of runs and its list. Reads only; see :mod:`wanderfill.plan.trips`.
-
-    Exits 3 if something could not be read: a map tile, a photo's place, a row of a track.
-    The two files are there, and the list in them is not complete. Any error is 2, and
-    leaves no file.
-    """
-    with _exit_two():
-        return _trips_review(args)
-
-
-def _trips_review(args) -> int:
-    from ..geo.resolve import RegionResolver
-    from ..geo.tiles import TileReader
-    from ..plan.review import default_speeds, grade_by_origin, load_spans
-    from ..plan.trip_list import build_list, home_ranges, left_out, render_page
-    from ..plan.trip_plan import trips_listed, visits_in
-    from ..plan.trips import (
-        SWEEP_GAPS,
-        ZOOM,
-        against_camera_in,
-        boundaries,
-        find_runs,
-        judge,
-        observe,
-        region_resolver,
-        regions_to_read,
-        sweep,
-    )
-
-    _check_dates(args)
-    spans = load_spans(args.spans) if args.spans else []
-    tracks = [(Path(p), _read_track(Path(p))) for p in args.track or ()]
-    speeds = default_speeds()
-    if args.fast_kmh is not None:
-        speeds["fast_kmh"] = args.fast_kmh
-
-    c = common._client(args)  # no cache: what is on the profile has to be what is there now
-    library, assets, unplaced = _photo_library(args, unplaced=True)
-    # All of it, whatever its date: a run from before `--since` may be the first half of one
-    # that is on the list, and what lies between two runs may be years back.
-    origins = sorted({"own-camera", *(args.origin or ())})  # the camera is always read
-    _print_glasses(assets, origins, "--origin glasses")
-    shots, _ = grade_by_origin(assets, spans, origins, since=dt.date.min, **speeds)
-    mine = {a.uuid: a for a in assets if a.origin in origins}
-    in_dates = lambda day: args.since <= day <= (args.until or day)  # noqa: E731
-    other = sum(a.origin not in origins and in_dates(a.date) for a in assets)
-    # They are of no place, and their days are not days with no photo.
-    nowhere = [p.date for p in unplaced if p.origin in origins]
-
-    catalogue = _catalogue(c)
-    homes = list(args.home or ())
-    for flag, ids in (("--focus", args.focus or ()), ("--home", [h.region for h in homes])):
-        if unknown := sorted({r for r in ids if r not in catalogue}):
-            raise WanderfillError(f"{flag}: region {', '.join(map(str, unknown))} is not in the "
-                                  "list of regions; give the id as NomadMania has it")
-    if not homes:
-        _home_hint(c, catalogue)
-    print("placing the photos on the map; the first run reads many map tiles, and later runs "
-          "find them on the disk...", file=sys.stderr)
-    show = _progress_printer()
-    with _map_errors():
-        tiles = _Tiles(TileReader())
-        resolve = region_resolver(
-            RegionResolver(catalogue, reader=tiles, zoom=ZOOM).from_tiles)
-        obs = observe(shots, resolve, on_progress=lambda n, of: show("photos placed", n, of))
-        # Near the camera, a glasses shot in another region is held against it by the map.
-        obs = against_camera_in(obs, speeds["fast_kmh"])
-        track = _track_rows(tracks, resolve)
-
-    gaps = sorted({*SWEEP_GAPS, args.gap_days})
-    when = {"since": args.since, "until": args.until, "track": track}
-    flights = {"flight_days": not args.no_flight_days}
-    how = {**flights, "unplaced": set(nowhere)}
-    regions = regions_to_read(obs, gaps=gaps, **when, **how)
-    print(f"reading the visits of {len(regions)} region(s)...", file=sys.stderr)
-    snapshot = c.snapshot(regions)
-    visits = visits_in(snapshot)
-    runs = judge(find_runs(obs, gap_days=args.gap_days, track=track, **how), obs, visits,
-                 assets=mine, home=homes, **when)
-    chosen = ({"focus": sorted(set(args.focus))} if args.focus else {}) | (
-        {"home": home_ranges(homes)} if homes else {})
-    fast = speeds["fast_kmh"]
-    trip_list = build_list(
-        runs, boundaries(runs, gap_days=args.gap_days, obs=obs, fast_kmh=fast),
-        account=snapshot["account"], created=_now(),
-        names={r: _region_name(row, r) for r, row in catalogue.items()},
-        visits=visits, trips=trips_listed(c, runs),
-        params={"since": args.since, "until": args.until, "gap_days": args.gap_days,
-                "speeds": speeds, "spans": bool(args.spans), **flights, **chosen,
-                **({"origins": origins} if origins != ["own-camera"] else {})},
-        sources=_trip_sources(args, library, mine.values(), tracks, spans),
-        no_track=args.no_track,
-        coverage={"tiles_read": len(tiles.asked - tiles.unread),
-                  "tiles_unread": len(tiles.unread),
-                  "unread_photos": sum(o.place.state == "unread" for o in obs)},
-        left_out=left_out(obs, since=args.since, until=args.until, other_origin=other,
-                          no_place=sum(map(in_dates, nowhere))),
-        sweep=sweep(obs, visits, gaps=gaps, fast_kmh=fast, home=homes, **when, **how),
-        assets=mine)
-    paths = _write_pair(Path(args.out), "trips", trip_list, render_page(trip_list))
-    _print_trips(trip_list)
-    _print_paths(paths)
-    print("\nNothing was sent. Answer it yourself: in a conversation, where `trips ask` prints "
-          "the questions and `trips answer` keeps your replies, or on the page. Then")
-    if str(paths[1]).isprintable():
-        print(f"  wanderfill trips ask {shlex.quote(str(paths[1]))}")
-        print(f"  wanderfill trips plan {shlex.quote(str(paths[1]))} trips-answers.json")
-    else:
-        print("run `trips plan` on the list and the answers. The command cannot be shown here, "
-              "for the name of the list has characters in it that a terminal does not show.")
-    return 3 if any(trip_list.not_read) else 0
-
-
-def _print_home_and_focus(m) -> None:
-    """What the owner's --home and --focus did, by region."""
-    from ..plan.model import one_line
-    from ..plan.trip_list import homes_of
-    from ..plan.trips import HOME_PART, in_focus
-
-    names = {r.region: one_line(r.name) for r in m.runs}
-    name = lambda region: f"{region} ({names.get(region, 'no run on this list')})"  # noqa: E731
-    for h in homes_of(m.params):
-        n = sum(h.holds(r) for r in m.runs)
-        print(f"  home {name(h.region)}, from {h.first or 'any day'} to {h.last or 'any day'}: "
-              f"{_n(n, 'run')} folded")
-    for r in (r for r in m.runs if HOME_PART in r.flags):
-        print(f"  {name(r.region)}, {r.first} to {r.last}: partly inside a home range you gave, "
-              "so it is asked about as any other")
-    if focus := m.params.get("focus"):
-        parts = in_focus(m.runs, m.boundaries, focus)
-        shown = sum(map(len, parts))
-        print(f"  focus on {', '.join(map(name, focus))}: {_n(len(parts), 'trip')} with "
-              f"{_n(shown, 'run')} shown, {_n(len(m.runs) - shown, 'run')} not shown")
-
-
-def _home_hint(c: NomadMania, catalogue: dict) -> None:
-    """One line, where the profile names a home and the owner gave none. Nothing is folded."""
-    try:
-        said = c.home_regions()
-    except (ApiError, KeyError, TypeError, ValueError):
-        return
-    if said:
-        names = ", ".join(f"{r} ({_region_name(catalogue.get(r, {}), r)})" for r in said)
-        print(f"your profile says home is {names}; pass --home ID[:FROM[:TO]] to fold it, with "
-              "the dates it was home. Nothing was folded.")
-
-
-def _catalogue(c: NomadMania) -> dict[int, dict]:
-    try:
-        catalogue = c.regions()
-    except (AttributeError, KeyError, TypeError, ValueError) as exc:
-        raise WanderfillError(f"the list of regions cannot be read: {exc!r}") from None
-    if not catalogue:  # every photo would be in a region that is not in it
-        raise WanderfillError("the list of regions came back empty")
-    return catalogue
-
-
-def _region_name(row: dict, region: int) -> str:
-    return str(row.get("name") or row.get("region_name") or f"region {region}")
-
-
-def _read_track(path: Path):
-    """A track, with every place of every day, for one that is lost is a barrier that is lost.
-
-    One that cannot be read is an error, and so is an empty one.
-    """
-    from ..sources.files import load_every
-
-    name = _shown(path)
-    try:
-        track = load_every(path)
-    except Exception as exc:  # whatever a parser makes of a file that is not its own
-        raise WanderfillError(f"{name} cannot be read as a track: {_shown(exc)}") from None
-    if not track.points:
-        raise WanderfillError(f"{name} has no day and coordinate in it that can be read")
-    for p in track.points:
-        if not (-90 <= p.lat <= 90 and -180 <= p.lon <= 180):  # nor is NaN
-            raise WanderfillError(f"{name}: the coordinate of {p.date} is not on this planet")
-    return track
-
-
-def _track_rows(tracks, resolve) -> list[tuple]:
-    """The rows as :func:`~wanderfill.plan.trips.find_runs` takes them.
-
-    Inside a region and beside it are both the region. A row that could not be placed in one
-    is ``None``, which is no region and is not a silent day either.
-    """
-    places: dict[tuple[float, float], int | None] = {}
-    for p in (p for _, track in tracks for p in track.points):
-        if (p.lat, p.lon) not in places:
-            r = resolve(p.lat, p.lon)
-            places[p.lat, p.lon] = None if r.unread or r.stale else r.region
-    return [(p.date, places[p.lat, p.lon]) for _, track in tracks for p in track.points]
-
-
-def _trip_sources(args, library: Path, photos, tracks, spans) -> list[dict]:
-    def source(kind: str, path: Path, firsts, lasts, sha256=None, skipped=0) -> dict:
-        firsts, lasts = list(firsts), list(lasts)
-        return {"kind": kind, "label": path.name or kind, "sha256": sha256,
-                "first": min(firsts, default=None), "last": max(lasts, default=None),
-                "count": len(firsts), "skipped": skipped}
-
-    days = [a.date for a in photos]
-    out = [source("photos", library, days, days)]
-    for path, track in tracks:
-        days = [p.date for p in track.points]
-        out.append(source("track", path, days, days, _sha256(path), track.skipped))
-    if args.spans:
-        path = Path(args.spans)
-        out.append(source("spans", path, [s.first for s in spans], [s.last for s in spans],
-                          _sha256(path)))
-    return out
-
-
-def _sha256(path: Path) -> str:
-    try:
-        return hashlib.sha256(path.read_bytes()).hexdigest()
-    except OSError as exc:
-        raise WanderfillError(f"{_shown(path)} cannot be read: {exc.strerror or exc}") from None
-
-
-def _print_trips(m) -> None:
-    """Counts, and what was read. The runs and their regions are on the page."""
-    from ..plan.model import one_line
-    from ..plan.trips import kind_of
-
-    p = m.params
-    print(f"account {m.account}: days from {p['since']} to {p['until'] or 'the newest one'}, "
-          f"over {p['speeds']['fast_kmh']:g} km/h is in the air")
-    print("\nsources:")
-    units = {"photos": ("Photos", "photos"), "track": ("track", "rows"),
-             "spans": ("spans", "spans")}
-    for s in m.sources:
-        kind, unit = units[s["kind"]]
-        span = f", {s['first']} to {s['last']}" if s["count"] else ""
-        lost = f", {_n(s['skipped'], 'row')} could not be read" if s["skipped"] else ""
-        print(f"  {kind} {one_line(s['label'])}: {s['count']} {unit}{span}{lost}")
-    if m.no_track:
-        print("  You said there is no day-by-day track for these dates.")
-    print("\nleft out, of the photos of these dates:")
-    for name, why in TRIP_LEFT_OUT.items():
-        if name in m.left_out:
-            print(f"  {m.left_out[name]:>7,}  {why}")
-
-    if m.runs:
-        print(f"\n{_n(len(m.runs), 'run')}, days of photos inside one region:")
-        for status, what in (
-            ("offered", "offered"), ("held", "held, which your own words can release"),
-            ("fixed", "that nothing releases"), ("there", "on the profile already"),
-            ("home", "at home, as you said: folded, and no answer is asked"),
-        ):
-            of = [r for r in m.runs if r.status == status]
-            if status == "home" and "home" not in p:
-                continue
-            print(f"  {len(of):>5}  {what}")
-            kinds = [kind for r in of
-                     for kind in {kind_of(x) for x in r.reasons} - {"there", "home"}]
-            for kind in sorted(set(kinds)):
-                print(f"         {kinds.count(kind):>5} {kind}")
-        _print_home_and_focus(m)
-        if "glasses" in p.get("origins", ()):
-            alone = sum(r.glasses == r.photos for r in m.runs)
-            mixed = sum(0 < r.glasses < r.photos for r in m.runs)
-            print(f"  {_n(alone, 'run')} resting on photos of your glasses alone, with the "
-                  f"phone's position; {_n(mixed, 'run')} on your glasses and your camera")
-        print(f"  {_n(sum(bool(r.flight) for r in m.runs), 'run')} with a flight day at an end"
-              if p["flight_days"] else "  flight days are not used, as you said")
-        if p["flight_days"]:
-            print(f"  {_n(sum(bool(r.includable) for r in m.runs), 'run')} with a day beside a "
-                  "jump, which is out unless you include it on the page")
-    else:
-        print("\nNothing is on this list: no photo of these dates is proof of a day in a region.")
-    print("\nthe same photos at other gaps, in days:")
-    print(f"  {'gap':>4}{'runs':>7}{'cuts to answer':>16}{'held':>7}")
-    for r in m.sweep:
-        print(f"  {r.gap_days:>4}{r.runs:>7}{r.suggested:>16}{r.held:>7}"
-              + ("  (this list)" if r.gap_days == p["gap_days"] else ""))
-
-    print(f"\ntrips on the profile that can be over these days: {len(m.trips)}")
-    for t in m.trips:
-        words = f": {one_line(t['description'])}" if t["description"] else ""
-        print(one_line(f"  trip {t['id']}, {t['date_from'] or 'no date'} to "
-                       f"{t['date_to'] or 'no date'}{words}"))
-    cov = m.coverage
-    print(f"\nmap tiles: {cov['tiles_read']:,} read, {cov['tiles_unread']:,} not read")
-    if any(m.not_read):
-        _, photos, rows = m.not_read
-        print(f"This list is incomplete: {_n(photos, 'photo')} could not be put in a region, and "
-              f"{_n(rows, 'row')} of a track could not be read and counts for nothing, so a day "
-              "that would end a run can be missing. Run it again, or mend the file first.")
-
-
-def cmd_trips_plan(args) -> int:
-    """The plan of the trips that the answers make. Writes one file, or none."""
-    from ..plan.trip_list import TripList, read_answers
-    from ..plan.trip_plan import plan_trips
-
-    path = _new_plan_path(args, "plan-trips.json")
-    m = TripList.load(args.list)
-    answers, sha256 = read_answers(args.answers, m)
-    got = plan_trips(m, answers, common._client(args), answers_sha256=sha256,
-                     max_rows=args.max_rows)
-    _print_not_made(m, got.not_made)
-    if any(m.not_read):
-        tiles, photos, skipped = m.not_read
-        print(f"The list was incomplete: {_n(tiles, 'map tile')}, the place of "
-              f"{_n(photos, 'photo')} and {_n(skipped, 'row')} of a track could not be read when "
-              "it was made.")
-    if not got.plan.ops:
-        print("No trip comes of these answers. No plan was written.")
-        return 0
-    rows = [r for op in got.plan.ops for r in op.regions]
-    _write_plan(path, got.plan, f"{_n(len(got.plan.ops), 'trip')}, {_n(len(rows), 'region visit')}")
-    print(f"{_n(len(got.marks), 'region')} will be marked that are not marked now.")
-    if stored := len(rows) - len(got.marks):
-        low = sum(r["quality"] < MARKS_REGION_FROM for r in rows)
-        print(f"{_n(stored, 'visit')} will be stored and mark nothing: {low} at quality 1, "
-              f"{stored - low} in a region that is marked already.")
-    print("one kind, trips; read it with `show -v`, then `check`")
-    return 0
-
-
-def cmd_trips_ask(args) -> int:
-    """What still takes an answer, for a conversation. Reads two files, writes nothing."""
-    from ..plan.trip_ask import questions
-    from ..plan.trip_list import TripList, read_answers
-
-    m = TripList.load(args.list)
-    answers = read_answers(args.answers, m)[0] if args.answers else None
-    q = questions(m, answers)
-    if args.json:
-        print(json.dumps(q, ensure_ascii=False, indent=1))
-    else:
-        _print_questions(m, q)
-    return 3 if not q["complete"] else 0
-
-
-def _print_questions(m, q) -> None:
-    from ..plan.model import one_line
-
-    done = q["done"]["runs"] + q["done"]["cuts"]
-    runs = sum(len(t["runs"]) for t in q["groups"])
-    cuts = sum(len(t["cuts"]) for t in q["groups"])
-    print(f"list {m.sha256[:12]}, account {m.account}: {_n(runs, 'stay')} and "
-          f"{_n(cuts, 'cut')} to answer, in {_n(len(q['groups']), 'group')}"
-          + (f"; {done} answered already" if done else ""))
-    if any(m.not_read):
-        print("This list is incomplete: something could not be read when it was made. Run "
-              "`trips review` again before asking.")
-    words = ", ".join(f"{k} {v}" for k, v in q["quality"].items())
-    print(f"A stay takes one of: {words}; no (it was not a visit); ? (not sure). Below "
-          f"{q['marks_from']} the visit is stored and the region is not marked. Blank is no "
-          "answer, and holds its whole trip. Between two stays blank is the same trip. A stay "
-          "that may not be over (open) starts a group of its own: the owner's words that it "
-          "is over join it to the group before.")
-    for t in q["groups"]:
-        print(f"\ngroup {t['first']} to {t['last']}")
-        for r in t["runs"]:
-            print(one_line(f"  [{r['id']}] {r['name']} ({r['region']}), {r['first']} to "
-                           f"{r['last']}: {r['status']}"))
-            silent = f", none on {', '.join(r['silent'])}" if r["silent"] else ""
-            print(f"      photos on {_n(r['days'], 'day')}{silent}; {_n(r['photos'], 'photo')}, "
-                  f"{r['first_photo']} to {r['last_photo']}; evidence {r['evidence']}")
-            if r["glasses_words"]:
-                print(f"      {r['glasses_words']}")
-            for line in (*r["flags"], *r["reasons"]):
-                print(one_line(f"      {line}"))
-            if r["flight_days"]:
-                print(f"      flight day, in unless left out: {', '.join(r['flight_days'])}")
-            if r["includable_days"]:
-                print(f"      day beside a jump, out unless included: "
-                      f"{', '.join(r['includable_days'])}")
-            for v in r["visits"]:
-                print(f"      on the profile: visit {v['id']}, {v['date_from'] or 'no date'} to "
-                      f"{v['date_to'] or 'no date'}, quality {v['quality']}")
-            if r["answer"]:
-                so_far = json.dumps(r["answer"], ensure_ascii=False)
-                print(one_line(f"      answered so far: {so_far}; still missing: "
-                               f"{', '.join(r['missing'])}"))
-            takes = ", ".join(r["takes"])
-            need = (" A quality needs the owner's own words." if r["needs_words"] else
-                    " A quality needs the owner's own words, except 1."
-                    if r["one_needs_no_words"] else "")
-            print(f"      takes: {takes}.{need}")
-        plain = [c for c in t["cuts"] if not c["suggestions"] and not c["between_groups"]]
-        if plain:
-            print(f"  {_n(len(plain), 'other place')} between two stays of this group, where "
-                  "nothing suggests a new trip: blank is the same trip; ids in --json")
-        for c in t["cuts"]:
-            if c in plain:
-                continue
-            why = f" ({', '.join(c['suggestions'])})" if c["suggestions"] else ""
-            note = (": blank is a new trip while the stay after it has no words, and the same "
-                    "trip once it has them" if c["between_groups"] else "")
-            print(f"  between [{c['before']}] and [{c['after']}]: cut or same{why}{note}")
-        for a in t["also"]:
-            print(one_line(f"  also in it, no answer: [{a['id']}] {a['name']}, {a['status']}"))
-
-
-def cmd_trips_answer(args) -> int:
-    """Write the owner's answers from a conversation into the answers file."""
-    from ..plan.trip_ask import days_of, pairs, record
-    from ..plan.trip_list import TripList
-
-    m = TripList.load(args.list)
-    runs: dict[str, dict] = {key: {"a": a} for key, a in pairs(args.run, "ANSWER").items()}
-    for key, words in pairs(args.words, "TEXT").items():
-        runs.setdefault(key, {})["words"] = words
-    for field, specs in (("out", args.out), ("in", args.include)):
-        for key, given in days_of(specs).items():
-            runs.setdefault(key, {})[field] = given
-    cuts = pairs(args.cut, "cut or ID=same")
-    got = record(args.answers, m, args.said, runs, cuts, replace=args.replace)
-    print(f"{args.answers}: {_n(len(got['runs']), 'stay')} and "
-          f"{_n(len(got['cuts']), 'cut')} answered; nothing was sent")
-    print(f"then: wanderfill trips plan {shlex.quote(str(args.list))} "
-          f"{shlex.quote(str(args.answers))}")
-    return 0
 
 
 
 
-def _print_not_made(m, not_made) -> None:
-    from ..plan.model import one_line
 
-    titles = {r.id: one_line(f"{r.name} ({r.region}), {r.first} to {r.last}") for r in m.runs}
 
-    def named(reason: str) -> str:
-        return one_line(RUN_ID.sub(lambda id: titles.get(id[0], id[0]), reason))
 
-    if not_made:
-        print("held, and in no trip of this plan:")
-    for n in not_made:
-        print("  " + "; ".join(titles[id] for id in n.runs))
-        for reason in n.reasons:
-            print(f"      {named(reason)}")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -672,134 +207,6 @@ def _print_not_made(m, not_made) -> None:
 
 
 
-def _trips_parser(sub) -> None:
-    tr = sub.add_parser(
-        "trips",
-        help="stays your photos show, to answer in a conversation or on a page, and a plan of "
-             "trips from your answers",
-        description="Reads the profile and your photos, writes local files, and sends nothing.",
-    )
-    tsub = tr.add_subparsers(dest="trips_command", required=True)
-    r = tsub.add_parser(
-        "review", help="write the page to answer: days of photos inside one region",
-        description=(
-            "Writes one page and the list behind it. You answer the page in a browser; it loads "
-            "and sends nothing. Your own camera only, and your glasses with --origin glasses. "
-            "The whole library is read and placed on "
-            "the map, so the first run reads many map tiles. Exits 3, with both files written, "
-            "if something could not be read and the list is not complete."
-        ),
-    )
-    r.add_argument("--since", required=True, type=_day_arg, metavar="DATE",
-                   help="YYYY-MM-DD, the first day, by the photo's own clock. A stay that began "
-                        "before it is held")
-    r.add_argument("--until", type=_day_arg, metavar="DATE",
-                   help="YYYY-MM-DD, the last day. A stay that ended after it is held")
-    r.add_argument("--gap-days", type=_gap_arg, default=2, metavar="N",
-                   help="with 1, every day with no photo ends a stay; with 2, one such day does "
-                        "not; with N, up to N-1 in a row do not (default: 2)")
-    r.add_argument("--fast-kmh", type=_kmh_arg, metavar="N",
-                   help="over this a photo is in the air (default: 150)")
-    r.add_argument("--no-flight-days", action="store_true",
-                   help="a stay ends on its last day with a photo on the ground; without this, "
-                        "one day beside it with photos at the airport, at speed, is in it, and "
-                        "you can leave it out on the page; and one with only photos beside an "
-                        "impossible jump is out, and you can include it")
-    r.add_argument("--spans", metavar="FILE",
-                   help="JSON list of your own: dates and boxes whose photos prove nothing "
-                        "(use none) or only an airport (use airports)")
-    r.add_argument("--focus", type=_ids_arg, action="extend", metavar="ID[,ID...]",
-                   help="region ids you name: the page shows only the trips with a stay in one "
-                        "of them, whole, with their other stays. What is not shown holds none "
-                        "of them")
-    r.add_argument("--home", type=_homes_arg, action="extend", metavar="ID[:FROM[:TO]]",
-                   help="a region that was your home, from FROM to TO (YYYY-MM-DD, inclusive; "
-                        "either may be left out), and may be given again. A stay with all its "
-                        "days on the ground in it takes no answer, and ends a trip and starts "
-                        "the next; a flight day beside it does not count. Only "
-                        "you say this: it is never read from your profile")
-    t = r.add_mutually_exclusive_group(required=True)
-    t.add_argument("--track", action="extend", nargs="+", metavar="FILE",
-                   help="a day-by-day track (.csv, .gpx, .json, .geojson), and may be given "
-                        "again. It proves nothing, and shows where you were on a day with no "
-                        "photo")
-    t.add_argument("--no-track", action="store_true",
-                   help="say that there is no track that covers these dates")
-    r.add_argument("--origin", action="append", choices=sorted(CAMERAS),
-                   help="glasses: count Meta glasses too (photos and videos the Meta AI app "
-                        "imported, with the phone's fix), each held against your camera. "
-                        "Your own camera is always read")
-    r.add_argument("--library", metavar="PATH",
-                   help="path to a .photoslibrary (default: the standard one)")
-    r.add_argument("--no-capture-source", action="store_true",
-                   help="a photo with no app recorded is not your camera's even where the "
-                        "library says a camera of this iCloud account took it: for an account "
-                        "that somebody else's phone or iPad was signed in to")
-    r.add_argument("--out", default="review/trips", metavar="DIR",
-                   help="directory for the two files. They hold where you were and when")
-    r.set_defaults(func=cmd_trips_review)
-
-    pl = tsub.add_parser(
-        "plan", help="make the plan of the trips that your answers make",
-        description=(
-            "Only stays you gave a quality are in it, each with its own days, and only whole "
-            "trips. The profile is read again: if it is not what the list shows, no plan is "
-            "made. The plan is read, checked and applied like any other."
-        ),
-    )
-    pl.add_argument("list", metavar="LIST", help="the .json that `review` wrote")
-    pl.add_argument("answers", metavar="ANSWERS",
-                    help="the answers file: the one the page saved, or `trips answer` wrote")
-    pl.add_argument("--plan", metavar="FILE",
-                    help="where to write it (default: plan-trips.json); an existing file is "
-                         "never replaced")
-    pl.add_argument("--max-rows", type=_gap_arg, default=50, metavar="N",
-                    help="refuse more region visits than this (default: 50)")
-    pl.set_defaults(func=cmd_trips_plan)
-
-    ak = tsub.add_parser(
-        "ask", help="print what still takes an answer, to ask in a conversation",
-        description=(
-            "The page as text: the stays that take an answer, by the trip they would be in, "
-            "with what the page shows of each, and the cuts between them. Nothing is suggested "
-            "and nothing is written."
-        ),
-    )
-    ak.add_argument("list", metavar="LIST", help="the .json that `review` wrote")
-    ak.add_argument("--answers", metavar="FILE",
-                    help="an answers file: what it answers is left out, and counted")
-    ak.add_argument("--json", action="store_true", help="the same, as JSON")
-    ak.set_defaults(func=cmd_trips_ask)
-
-    an = tsub.add_parser(
-        "answer", help="write answers the owner gave in a conversation into the answers file",
-        description=(
-            "Records the owner's own answers, with their reply word for word beside them, in "
-            "the file that `trips plan` reads. It answers nothing itself: every answer and "
-            "every word is the owner's. The file is checked as `trips plan` checks it before "
-            "it is written."
-        ),
-    )
-    an.add_argument("list", metavar="LIST", help="the .json that `review` wrote")
-    an.add_argument("answers", metavar="ANSWERS", help="the answers file; made if not there")
-    an.add_argument("--said", required=True, metavar="TEXT",
-                    help="the owner's reply, exactly as they wrote it")
-    an.add_argument("--run", action="append", default=[], metavar="ID=ANSWER",
-                    help="a stay and its answer: a quality 1 to 6, no, or ?")
-    an.add_argument("--words", action="append", default=[], metavar="ID=TEXT",
-                    help="the owner's own words that release a held stay, as they wrote them")
-    an.add_argument("--out", action="append", default=[], metavar="ID=DAY",
-                    help="a flight day of that stay that the owner leaves out; added to "
-                         "those given before")
-    an.add_argument("--in", dest="include", action="append", default=[], metavar="ID=DAY",
-                    help="a day beside a jump that the owner includes; added to those given "
-                         "before")
-    an.add_argument("--cut", action="append", default=[], metavar="ID=cut|same",
-                    help="a place between two stays: a new trip starts here, or not")
-    an.add_argument("--replace", action="store_true",
-                    help="the owner changed an answer they gave before; the days of --out "
-                         "and --in given with it are then all of them")
-    an.set_defaults(func=cmd_trips_answer)
 
 
 
