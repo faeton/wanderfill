@@ -384,7 +384,7 @@ def test_cache_files_are_private(tmp_path):
 
 # Which (module, function) of cli/ may ask for a cached client. Moving a command to another
 # module moves its row here, and nothing else does.
-CACHED_IN = {("main", "cmd_history"), ("main", "cmd_evidence"), ("main", "cmd_share")}
+CACHED_IN = {("main", "cmd_history"), ("main", "cmd_evidence"), ("account", "cmd_share")}
 
 
 def _client_calls():
