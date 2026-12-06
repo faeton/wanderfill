@@ -13,6 +13,7 @@ import hashlib
 import json
 import math
 from collections.abc import Mapping, Sequence
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
@@ -124,3 +125,47 @@ def no_repeats(pairs: list[tuple[str, Any]]) -> dict:
             raise ValueError(f"an object gives {_r(key)} twice")
         out[key] = value
     return out
+
+
+class Stored:
+    """What a list that is hashed, saved, shown and answered has, whatever is in it.
+
+    The trips list and the series list both have it. A class that takes it has ``created``
+    and ``_content()``: the content is what is hashed, and ``created`` is kept beside it,
+    unhashed, so that a list rebuilt with nothing changed is the same list.
+    """
+
+    created: str
+
+    def _content(self) -> dict:
+        raise NotImplementedError
+
+    @property
+    def sha256(self) -> str:
+        return sha256_of(self._content())
+
+    def _stored(self) -> dict:
+        """The file, and the page's data: the content, and what is not hashed beside it."""
+        return {"sha256": self.sha256, "created": self.created, **self._content()}
+
+    def to_json(self) -> str:
+        return json.dumps(self._stored(), indent=1, ensure_ascii=False, allow_nan=False)
+
+    def save(self, path: str | Path) -> Path:
+        p = Path(path)
+        p.write_text(self.to_json(), encoding="utf-8")
+        return p
+
+
+PAGE_DATA = "__DATA__"
+
+
+def fill_page(template: str, data: object) -> str:
+    """The page ``template`` of this package with ``data`` in it, by :func:`escape_data`.
+
+    The template has the marker exactly once, or it is another template.
+    """
+    text = files(__package__).joinpath(template).read_text(encoding="utf-8")
+    before, after = text.split(PAGE_DATA)
+    return before + escape_data(data) + after
+

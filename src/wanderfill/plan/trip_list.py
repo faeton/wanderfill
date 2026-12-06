@@ -15,11 +15,9 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
-import json
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields
-from importlib.resources import files
 from itertools import pairwise
 from pathlib import Path
 from typing import Any, get_args
@@ -29,7 +27,15 @@ from ..api.client import MARKS_REGION_FROM, QUALITY, Visit, When
 from ..api.client import _whole as _live_id
 from ..api.errors import PlanInvalid
 from ..sources.photos_app import CAMERAS, PhotoAsset
-from .manifest import canonical, date, escape_data, json_of, read_bytes, read_json, sha256_of
+from .manifest import (
+    Stored,
+    canonical,
+    date,
+    fill_page,
+    json_of,
+    read_bytes,
+    read_json,
+)
 from .manifest import fields as _fields
 from .manifest import number as _number
 from .manifest import text as _text
@@ -159,7 +165,7 @@ def glasses_words(run: ListedRun) -> str:
 
 
 @dataclass(frozen=True)
-class TripList:
+class TripList(Stored):
     """One list of runs, with everything the owner was told beside it.
 
     ``sha256`` is what an answer is bound to. It is of the canonical JSON of all the fields
@@ -242,22 +248,6 @@ class TripList:
             "runs": [_row_of(r, ListedRun, "runs") for r in self.runs],
             "boundaries": [_row_of(b, Boundary, "boundaries") for b in self.boundaries],
         }
-
-    @property
-    def sha256(self) -> str:
-        return sha256_of(self._content())
-
-    def _stored(self) -> dict:
-        """The file, and the page's data: the content, and what is not hashed beside it."""
-        return {"sha256": self.sha256, "created": self.created, **self._content()}
-
-    def to_json(self) -> str:
-        return json.dumps(self._stored(), indent=1, ensure_ascii=False, allow_nan=False)
-
-    def save(self, path: str | Path) -> Path:
-        p = Path(path)
-        p.write_text(self.to_json(), encoding="utf-8")
-        return p
 
     @classmethod
     def load(cls, path: str | Path) -> TripList:
@@ -872,7 +862,6 @@ def _listed_run(run: Run, name: str, grade: evidence.Grade) -> ListedRun:
 
 # -- the page, and what came back from it ----------------------------------------------------
 
-_DATA = "__DATA__"
 
 
 def render_page(trip_list: TripList) -> str:
@@ -893,9 +882,7 @@ def render_page(trip_list: TripList) -> str:
         "over": {run.id: [n for n, trip in enumerate(trip_list.trips) if _over(trip, run)]
                  for run in trip_list.runs},
     }
-    template = files(__package__).joinpath("trips_page.html").read_text(encoding="utf-8")
-    before, after = template.split(_DATA)  # exactly one, or this is another template
-    return before + escape_data({**trip_list._stored(), "page": page}) + after
+    return fill_page("trips_page.html", {**trip_list._stored(), "page": page})
 
 
 def words_problem(text: str) -> str | None:

@@ -4214,3 +4214,15 @@ def test_the_file_and_the_page_are_byte_for_byte_what_they_were(tmp_path):
         "8da5d3059f0c718373377ce9b2cf3a4ed086e194e526a06e3ebebe365b243154")
     assert hashlib.sha256(review.render_page(m).encode()).hexdigest() == (
         "762f5ec32f4fc99cd68c3b01e390d561ccf7b90f5807604c4edffb64cfc300d3")
+
+
+def test_both_lists_are_saved_and_shown_by_one_envelope():
+    """The hash, the file and the page's data of the trips list and the series list are one
+    code, in manifest.py: a fix to one cannot miss the other."""
+    from wanderfill.plan import manifest as shared
+    from wanderfill.plan import trip_list
+
+    for cls in (review.Manifest, trip_list.TripList):
+        assert issubclass(cls, shared.Stored)
+        for name in ("sha256", "_stored", "to_json", "save"):
+            assert name not in vars(cls), (cls, name)

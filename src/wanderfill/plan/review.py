@@ -41,7 +41,6 @@ import math
 from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
-from importlib.resources import files
 from itertools import groupby
 from pathlib import Path
 from typing import Any, Literal, get_args
@@ -51,9 +50,9 @@ from ..api.client import _whole as _live_id
 from ..api.errors import AccountMismatch, DriftError, PlanInvalid, VerificationFailed
 from ..geo.tiles import SeriesPoint, haversine_km, neighbourhood
 from ..sources.photos_app import ORIGINS, Origin, PhotoAsset
+from .manifest import Stored, fill_page
 from .manifest import canonical as _canonical
 from .manifest import date as _date
-from .manifest import escape_data, sha256_of
 from .manifest import fields as _fields
 from .manifest import json_of as _json_of
 from .manifest import no_repeats as _no_repeats
@@ -759,7 +758,7 @@ _RECALL = ("ticked", "located", "found", "no_photo")
 
 
 @dataclass(frozen=True)
-class Manifest:
+class Manifest(Stored):
     """One list of questions, with everything the owner was told beside it.
 
     ``sha256`` is what an answer is bound to. It is of the canonical JSON of all the
@@ -819,22 +818,6 @@ class Manifest:
             "coverage": self.coverage, "left_out": self.left_out,
             "candidates": [_row_of(c) for c in self.candidates],
         }
-
-    @property
-    def sha256(self) -> str:
-        return sha256_of(self._content())
-
-    def _stored(self) -> dict:
-        """The file, and the page's data: the content, and what is not hashed beside it."""
-        return {"sha256": self.sha256, "created": self.created, **self._content()}
-
-    def to_json(self) -> str:
-        return json.dumps(self._stored(), indent=1, ensure_ascii=False, allow_nan=False)
-
-    def save(self, path: str | Path) -> Path:
-        p = Path(path)
-        p.write_text(self.to_json(), encoding="utf-8")
-        return p
 
     @classmethod
     def load(cls, path: str | Path) -> Manifest:
@@ -1026,7 +1009,6 @@ def _by_id(value: object, what: str) -> dict[str, Any]:
 
 # -- the page, and what came back from it --------------------------------------
 
-_DATA = "__DATA__"
 
 
 def render_page(manifest: Manifest) -> str:
@@ -1035,9 +1017,7 @@ def render_page(manifest: Manifest) -> str:
     The manifest goes in with :func:`escape_data`, so nothing in a name can end the script
     element it is in. The page writes every text with ``textContent``.
     """
-    template = files(__package__).joinpath("review_page.html").read_text(encoding="utf-8")
-    before, after = template.split(_DATA)  # exactly one, or this is another template
-    return before + escape_data(manifest._stored()) + after
+    return fill_page("review_page.html", manifest._stored())
 
 
 def load_answers(path: str | Path, manifest: Manifest) -> dict[tuple[int, int], Answer]:
