@@ -326,6 +326,9 @@ def cmd_export(args) -> int:
     out = Path(args.out) if args.out else None
     text = json.dumps(data, indent=1, ensure_ascii=False, default=str)
     if out:
+        # `workspace/` is gitignored, so a fresh clone does not have it: without this, the
+        # first export would fail after all its reads, on the step that matters.
+        out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(text, encoding="utf-8")
         print(f"wrote {out} ({len(text):,} bytes)")
     else:

@@ -2,10 +2,16 @@
 
 **Import your location history into NomadMania.**
 
-Your photo library already knows where you have been. `wanderfill` turns that
-into a structured travel record — regions with real date ranges, trips, DARE
-areas, series — and writes it to your NomadMania profile through a plan you read
-and approve first.
+Your photo library already knows where you have been. `wanderfill` reads the
+Photos library on your Mac, asks you about the stays it finds, and turns your
+answers into a structured travel record (regions with real date ranges, trips,
+series ticks) that it writes to your NomadMania profile through a plan you read
+and approve first. Read-only, it also builds a proof dossier for verification,
+answers travel-history questions for visa and tax forms, and draws your numbers
+as a card.
+
+New here? Read [What you need](#what-you-need), then [Install](#install) and
+[First steps](#first-steps). The rest of this file is reference.
 
 > **Unofficial and unaffiliated.** NomadMania is a trademark of NomadMania OÜ.
 > This project is not affiliated with, endorsed by, or supported by NomadMania.
@@ -13,15 +19,224 @@ and approve first.
 
 ---
 
+## What you need
+
+- **A Mac with the Photos app, holding your photos.** Trips, series and the
+  proof dossier take their photos from the Photos library on that Mac
+  (`~/Pictures/Photos Library.photoslibrary`) and from nowhere else, beside your
+  profile (and a track, if you give `trips review` one). A phone on its
+  own is not enough: the photos have to be in the library of the Mac you run
+  this on, which with iCloud Photos happens by itself once it has synced. The
+  terminal app may need Full Disk Access (System Settings → Privacy & Security).
+- **Python 3.10 or later, and git.** `python3 --version` says which Python you have.
+- **A NomadMania account**, logged in in a browser, to copy the token from.
+- **An AI agent, if you want one; it is optional.** It has to run on that same
+  Mac with a shell: Claude Code (in a terminal, the desktop app or an IDE) or
+  the Codex CLI. A chat in a browser, or an agent in the cloud, cannot see
+  your library. Without an agent, the review commands write an HTML page that you
+  answer yourself.
+
+With the token alone, on any system, you can run `whoami`, `export`, `state`,
+`share`, and `history --no-photos` (which reads your profile, plus a track file
+if you give it one).
+
+A GPX, CSV or GeoJSON track never becomes a write on its own. `history` reads
+it, `trips review --track` puts it beside your photos, and `sweep` shows how it
+could be cut into trips. Immich and Google Timeline are not read directly:
+convert them to CSV first.
+
+## Risks — read this part
+
+- This uses NomadMania's **undocumented internal API**. It can break at any time,
+  without notice, and probably will.
+- It writes to your **real, publicly-ranked profile**, and only after you have
+  read a plan and said yes to it.
+- **NomadMania may suspend accounts at their sole discretion.** That, rather than
+  any legal exposure, is the real risk you are taking. Their terms make the
+  account holder responsible for all activity under the account, and running this
+  is your activity.
+- The token is a **full-power credential valid for a year**. Do not paste it into
+  an issue, a gist, or a chat with a language model.
+
+## Don't use this to cheat
+
+This exists so you do not have to re-enter travel you actually did. It is built
+so that claiming places you did not visit takes *more* effort than not doing so.
+If that is what you came for, this is the wrong tool.
+
+---
+
+## Install
+
+It is not on PyPI: `pip install wanderfill` gets you nothing, or somebody else's
+package. Install from a clone, which is also where an AI agent finds its
+instructions:
+
+```bash
+python3 --version                  # 3.10 or later
+git clone https://github.com/faeton/wanderfill && cd wanderfill
+python3 -m venv .venv && .venv/bin/pip install -e ".[all]"
+source .venv/bin/activate          # or type .venv/bin/wanderfill each time
+wanderfill --version
+```
+
+`[all]` adds the map libraries (shapely, mapbox-vector-tile), rich for the
+terminal, and Pillow for the share cards. Every command below assumes the venv
+is active and you are in this directory.
+
+## Getting a token
+
+The token is what the website itself uses, and it is valid for a year. It goes
+in your environment or in a `.env` in this directory, and nowhere else. If it
+ever ends up in a chat, an issue or a gist, log out of NomadMania and back in;
+that issues a new token.
+
+1. On nomadmania.com, logged in, open the browser's developer console (Chrome,
+   Edge, Safari and Firefox all have the `copy()` used here) and run:
+
+   ```js
+   copy(localStorage.getItem('token'))
+   ```
+
+   That puts the token on the clipboard without showing it on the screen.
+
+2. Store it. On macOS, Keychain keeps it out of a plaintext file that backups
+   would sweep up:
+
+   ```bash
+   security add-generic-password -s wanderfill -a nomadmania -w   # asks: paste, Enter
+   export NM_TOKEN=$(security find-generic-password -s wanderfill -a nomadmania -w)
+   ```
+
+   The `export` lasts for one shell. To use a file instead, run this in this directory:
+
+   ```bash
+   (umask 077; set -C; printf "NM_TOKEN='%s'\n" "$(pbpaste)" > .env)
+   pbcopy < /dev/null                 # and clear the clipboard
+   ```
+
+   The file is readable by you alone from the moment it exists, and `set -C`
+   refuses to overwrite a `.env` that is there already: delete that first if
+   you mean to replace it. Not on a Mac? Paste the token into `.env` with an
+   editor, as `NM_TOKEN='...'`, then `chmod 600 .env`. `.env` is gitignored.
+
+   The tool reads the environment first, then `.env` in this directory, and stops
+   at the repository root rather than climbing your home directory in search of
+   secrets.
+
+3. Check it:
+
+   ```bash
+   wanderfill whoami        # says which account, and where the token came from
+   ```
+
+   Make sure that is your account. Every plan is bound to that account's id. If
+   the token is refused, the browser was not logged in when you copied it.
+
+The password is never needed, and this tool will never ask for it.
+
+## First steps
+
+Nothing in this section changes your profile.
+
+```bash
+wanderfill whoami
+wanderfill export --full --out workspace/profile-$(date +%F).json
+```
+
+The export records your marked regions, DARE areas, countries and every visit
+(dates, quality, trip), kept locally so that you can compare against it later.
+It is a snapshot, not a backup: trips' own records, series, KYE and TCC are not
+in it, and nothing reads it back in. `workspace/` is gitignored.
+
+Then, depending on what you have:
+
+| you have | try | what you get |
+|---|---|---|
+| the token | `wanderfill share` | your UN / ATLAS / NM numbers as images, in `share/` |
+| the token | `wanderfill history list --since 2025 --no-photos` | your trips by country, from the profile |
+| Photos on this Mac | `wanderfill evidence --check-dates` | which of your regions your photos can back up, in `evidence/` |
+| Photos, and time to answer questions | `wanderfill trips review --since <a date you pick> --no-track` | the stays your photos show, to answer ([Trips](#trips-stays-to-answer)) |
+
+The first run that reads photos fetches a lot of map tiles, and the next runs
+reuse them. Every write goes the same way: a review, your answers, a plan, `show`,
+`check`, your yes, then `apply`, which reads the server back afterwards.
+
+## Working with an AI agent
+
+This is optional. An agent runs the commands, asks you the questions the reviews
+raise, and records your replies word for word. [`AGENTS.md`](AGENTS.md)
+(symlinked as `CLAUDE.md`) is its standing orders: how to get the token without
+touching a password, which state to read before planning, each API trap tied to
+the call that causes it, when to stop and ask, and what to do after getting it
+wrong. Its section 0a is a script for the first session with a new person.
+
+**Where it runs.** On the Mac that holds your Photos library, in this clone,
+with a shell: Claude Code (in a terminal, the desktop app or an IDE) or the Codex
+CLI. Claude Code reads `CLAUDE.md` and Codex reads `AGENTS.md` without being
+told. Tell any other local agent first: *"Read AGENTS.md before doing anything."*
+A chat on a website or an agent in the cloud is the wrong place: it cannot see
+your library, and your token would have to be sent to it. Then say:
+
+> Onboard me to wanderfill.
+
+**What the first session looks like.** Setup writes files on your machine and
+changes nothing on your profile, so you can stop at any step:
+
+1. It says what the tool is and what you are risking.
+2. It installs the package into `.venv`.
+3. It tells you how to store your token **yourself**, from the clipboard, so
+   that the token never appears in the conversation. Do not paste it into
+   the chat. If you did, log out of NomadMania and back in.
+4. `wanderfill whoami`: you confirm that the account is yours.
+5. A snapshot of your profile, kept locally, to compare against later.
+6. It asks what location history you have, and which years each source covers.
+7. You choose what to do: trips from your photos, series ticks, a proof dossier,
+   a travel history for a form, or a share card.
+
+**What it asks you, and what it will not.** For trips and series it asks you
+about the stays and the places your photos show, a group at a time, and keeps
+your reply word for word beside each answer. It will not suggest a place, a date
+or a route to fill a gap in your photos, and it accepts "I don't remember" as an
+answer. Every write is a plan it shows you first. You say yes to that plan, and
+after applying it the agent reads the server back and tells you what came out,
+including anything that went wrong.
+
+**Some other first prompts:**
+
+- *"Which of my regions could I actually prove? Read-only."* (`evidence`)
+- *"Which countries was I in over the last ten years, for a visa form?"* (`history`)
+- *"Turn my photos since 2025-01-01 into trips."* (`trips review`)
+- *"Which UNESCO sites near my photos aren't ticked yet?"* (`series review`)
+- *"Make me a card of my numbers."* (`share`)
+
+**What stays on your machine.** Plans, journals, reviews, dossiers, history and
+cards are written into gitignored directories (`workspace/`, `review/`,
+`evidence/`, `history/`, `share/`). The tool sends nothing anywhere except to
+NomadMania's own API. Your agent's provider does see whatever the agent reads,
+coordinates and dates included, so do not point an agent at a source you would
+not show its provider.
+
+**Without an agent.** `trips review` and `series review` write an HTML page into
+`review/`. Open it in a browser, answer it, and save the answers file it offers.
+Then `trips plan` or `series plan` turns that file into a plan, and you read it
+with `show -v` before `apply`.
+
+---
+
 ## What it does
 
-1. Reads a location history you already have — a photo library, a GPX folder, a
-   CSV, a Timeline export.
+1. Reads the Photos library on your Mac, and beside it, if you have one, a GPX,
+   CSV or GeoJSON track.
 2. Turns every coordinate into a NomadMania region, repairing the ids their
    reverse geocoder gets wrong.
-3. Cuts the track into trips, showing you the options rather than picking one.
-4. Writes a **plan file** — every intended change, with the evidence behind it.
-5. You read the plan. Then, and only then, `apply` executes it.
+3. Finds the stays your photos show and the series items near them, and asks you
+   about each: whether it was a visit, how good a one, and where a trip ends. It
+   suggests; you answer.
+4. Writes a **plan file** from your answers: every intended change, with the
+   evidence behind it.
+5. You read the plan. Then, and only then, `apply` executes it, and reads the
+   server back.
 6. Separately, and read-only: indexes the same library into a **proof dossier**,
    so that when NomadMania asks you to verify sixty regions you can answer.
 
@@ -50,6 +265,11 @@ left them alone rather than snapping them to the nearest land.
 
 Your numbers will look nothing like these, and that is the point: the shape of
 the work is the same whether you have seventeen years of photos or one holiday.
+
+That run came before today's commands: it worked from a day-level track with
+the library and one-off scripts. The commands start from the Photos library
+now, and ask you about each stay instead of cutting a track into trips by
+themselves.
 
 ---
 
@@ -166,8 +386,6 @@ behalf, and somebody would stop collecting evidence on the strength of it.
 Regions whose photos contradict the dates on your own profile count toward
 neither number.
 
----
-
 ## Sharing it — a card of the numbers
 
 ```bash
@@ -191,7 +409,7 @@ NomadMania reviews it every year. Every number on the card is `score_*` from
 earlier version counted UN+ from the 196-row SLOW/YES country list and put
 104 on the card of a profile showing 121; nothing here recomputes a score now.
 
-Needs Pillow (`pip install "wanderfill[share]"`), and the `geo` extra for the
+Needs Pillow (`.venv/bin/pip install -e ".[share]"`, which `[all]` includes), and the `geo` extra for the
 map; without it the card is numbers only. Fonts come from the machine — the
 faces macOS ships with, then the common Linux ones, then Pillow's built-in
 one — or pass `--font`.
@@ -243,7 +461,9 @@ country out is the dangerous mistake:
   `bridged`; a gap between two countries is left open ("left between Mar 3
   and Mar 9") rather than guessed.
 - Territories (the Canaries, Hong Kong, Bermuda…) are listed on their own
-  by default and are not removed by excluding their sovereign.
+  by default and are not removed by excluding their sovereign. `days` and
+  `absences` fold them into the sovereign by default; `--territories separate`
+  lists them on their own there too.
 - A region the live data ties to no country is listed as `unmapped: …`, never
   dropped. That is Antarctica, but also Greenland, French Polynesia and
   Somaliland, which NomadMania gives no second flag — so read those rows
@@ -291,7 +511,7 @@ they spent:
   closing `network: N requests, X KB` line.
 
 `plan`, `series`, `apply`, `check`, `delete`, `sync-header` and `export` never use the cache: a drift
-check, a deletion read-back or a rollback reference read from a cache would
+check, a deletion read-back or a profile snapshot read from a cache would
 pass for the wrong reason. A test fails if a cache reaches any of them.
 
 If the tiles name a region the cached catalogue does not have, the catalogue
@@ -301,18 +521,6 @@ is treated as stale and read again, rather than filing those points as
 A map tile that does not arrive is asked for twice and then given up on for that
 run. Points that needed it are placed nowhere, and the run says how many, in its
 files too. Run it again to retry them.
-
-## Risks — read this part
-
-- This uses NomadMania's **undocumented internal API**. It can break at any time,
-  without notice, and probably will.
-- It writes to your **real, publicly-ranked profile**.
-- **NomadMania may suspend accounts at their sole discretion.** That, rather than
-  any legal exposure, is the real risk you are taking. Their terms make the
-  account holder responsible for all activity under the account, and running this
-  is your activity.
-- The token is a **full-power credential valid for a year**. Do not paste it into
-  an issue, a gist, or a chat with a language model.
 
 ---
 
@@ -348,60 +556,13 @@ These are constraints in the code, not aspirations in a document.
   They are fetched at runtime and cached in your own directory.
 - **No hosted version.** Nothing that holds somebody else's token.
 
-## Don't use this to cheat
-
-This exists so you do not have to re-enter travel you actually did. It is built
-so that claiming places you did not visit takes *more* effort than not doing so.
-If that is what you came for, this is the wrong tool.
-
 ---
-
-## Install
-
-```bash
-pip install "wanderfill[all]"
-```
-
-## Getting a token
-
-Open nomadmania.com while logged in, and run this in the browser console:
-
-```js
-localStorage.getItem('token')
-```
-
-Then put it somewhere the tool can find it. It looks in the environment first,
-then in a `.env` beside the repo — and stops at the repository root rather than
-climbing your home directory hunting for secrets:
-
-```bash
-export NM_TOKEN='...'                              # this shell only
-
-printf "NM_TOKEN='...'\n" > .env && chmod 600 .env  # or persist it; .env is gitignored
-```
-
-On macOS, Keychain keeps it out of a plaintext file that backups will sweep up:
-
-```bash
-security add-generic-password -s wanderfill -a nomadmania -w '...'
-export NM_TOKEN=$(security find-generic-password -s wanderfill -a nomadmania -w)
-```
-
-```bash
-wanderfill whoami        # says which account, and where the token came from
-```
-
-`whoami` prints the uid on purpose. Once a token can come from a file, "the
-token works" stops being the same question as "this is the account I meant" —
-and every plan is bound to an account id.
-
-The password is never needed and this tool will never ask for it.
 
 ## Use
 
 ```bash
-# read-only: dump the whole profile. Also your rollback reference.
-wanderfill export --full --out profile.json
+# read-only: a snapshot of your regions, DARE and visits, to compare against later
+wanderfill export --full --out workspace/profile.json
 
 # read-only: which of your claimed regions could you actually prove?
 wanderfill evidence --check-dates --out evidence
@@ -412,8 +573,10 @@ wanderfill share --size all --out share
 # read-only: travel history for a visa form, ESTA, a tax year or plain recall
 wanderfill history trips --since 10y --exclude uk-form,uk --first
 
-# see what each trip-segmentation setting produces before choosing one
-wanderfill sweep track.csv regions.json
+# see what each trip-segmentation setting produces for a track. Writes nothing.
+# The second file maps coordinates to regions: the cache that `evidence` and
+# `history --track track.csv` fill, ~/.local/share/wanderfill/coords.json
+wanderfill sweep track.csv ~/.local/share/wanderfill/coords.json
 
 # unticked series items with one of your photos near; you answer them in a conversation
 # (ask, answer) or on the page, and the answers become a plan, one series each
@@ -856,28 +1019,21 @@ ignored by git.
 
 | Source | Status |
 |---|---|
-| CSV (date, lat, lon, optional place) | supported — also the escape hatch for hand-fixing |
-| GPX / XML | supported — covers Garmin, OsmAnd, Komoot, Gaia, and Strava *exports* |
-| GeoJSON | supported |
-| **macOS Photos.app** | supported — reads the local library, including a trip your phone has not synced yet |
+| **macOS Photos.app** | **the main source**: `trips review`, `series review`, `evidence`, and `history` by default. It reads the library on this Mac, which has your phone's photos once iCloud has synced them, often well before a server-side copy such as Immich does |
+| CSV (date, lat, lon, optional place) | a track: `history --track`, `trips review --track` beside the photos, `sweep`. Also the way in for anything else |
+| GPX / XML | a track, as CSV. Covers Garmin, OsmAnd, Komoot, Gaia, and Strava *exports* |
+| GeoJSON | a track, as CSV |
 | EXIF photo folders | planned |
 | Immich API | planned |
 | Google Timeline | planned, isolated, expect yearly breakage |
-| Strava API | **won't**. Restrictive terms, wrong data shape. Export GPX instead. |
+| Strava API | **won't**. Restrictive terms, wrong data shape. Export GPX and give it as a track. |
 | Polarsteps API | **won't**. That means reverse-engineering a second private API. |
+
+A track alone does not make a plan yet: every command that writes starts from
+the photos.
 
 **Rule for contributors:** a new source is a parser that emits `DayPoint`. It
 must not add an HTTP client for a third party's private API.
-
----
-
-## For AI agents
-
-[`AGENTS.md`](AGENTS.md) (symlinked as `CLAUDE.md`) is standing orders for a
-model driving this against a real profile: how to get the token without touching
-a password, which state to read before planning, each trap attached to the call
-that causes it, when to stop and ask, and what to do after getting it wrong. It
-is the most reusable thing in this repository.
 
 ---
 
