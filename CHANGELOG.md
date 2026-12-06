@@ -3,6 +3,18 @@
 What changed for somebody driving a profile with this package. The commit
 history has the rest.
 
+## 2026-12-06
+
+- **Meta glasses can count.** Photos and videos that the Meta AI app imports from
+  Ray-Ban, Oakley and other Meta glasses are an origin of their own, `glasses`. Before
+  this they were `other`, which the reviews never read. `trips review --origin glasses`
+  and `series review --origin own-camera --origin glasses` read them now; without the
+  flag nothing changes. The glasses have no GPS and carry the phone's position, which
+  can be stale, so each one 10 km or more from a photo of your own camera within the
+  hour, at travel speed between them, is a conflict and proves nothing. The reviews
+  print how many there are, by model.
+- `export --out` makes the directory it writes into.
+
 ## 2026-11-25
 
 - **Older photos from your own camera count again.** Until about 2024 Photos did not

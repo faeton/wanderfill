@@ -2608,7 +2608,7 @@ def test_unknown_is_never_own_camera(tmp_path):
     assets = {a.uuid: a for a in src.assets()}
     assert src.importer_column is True
     assert {u: a.origin for u, a in assets.items()} == {
-        "u1": "own-camera", "u2": "airdrop", "u3": "other", "u4": "unknown", "u5": "unknown",
+        "u1": "own-camera", "u2": "airdrop", "u3": "glasses", "u4": "unknown", "u5": "unknown",
         "u6": "own-camera", "u7": "airdrop"}
     assert assets["u3"].importer == "com.facebook.stella"
     assert assets["u4"].importer is None and assets["u5"].importer is None

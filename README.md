@@ -662,7 +662,7 @@ it came from, and either reading can be limited to it:
 ```python
 from wanderfill.sources import PhotosAppSource
 
-src = PhotosAppSource(origins=frozenset({"own-camera"}))   # or airdrop, other, unknown
+src = PhotosAppSource(origins=frozenset({"own-camera"}))   # or glasses, airdrop, other, unknown
 own = list(src.assets())
 src.importer_column                   # False when the library records no importer at all
 ```
@@ -720,12 +720,21 @@ changes only what is given, and every reply is kept in order. Nothing else ever 
 file for you.
 
 **`review`** reads the whole Photos library, places each photo of your own camera on the
-map, and finds **runs**: days with a photo on the ground and strictly inside one region,
+map (and of your Meta glasses, with `--origin glasses`), and finds **runs**: days with a photo on the ground and strictly inside one region,
 by a clock that can be the local one. Photos taken at speed, beside an impossible jump, on
 a border, or with no zone prove no day. A run goes on over a day with no photo at all, but
 not over a day with a photo somewhere else, or with photos that have no coordinate and no
 others. It reads every visit of those regions, and every trip of those years, and writes a
 page and its list into `review/trips/`.
+
+**Meta glasses.** Ray-Ban, Oakley and other Meta glasses come into Photos through the
+Meta AI app, photos and videos alike, and are not read unless you ask:
+`trips review --origin glasses` (and `series review --origin own-camera --origin
+glasses`). They have no GPS of their own: the app stamps each one with the phone's
+position, which can be stale. So each is held against your own camera: one 10 km or more
+from a photo of your camera taken within the hour, at more than `--fast-kmh` between
+them, is a conflict and proves no day. The review prints how many there are, by model;
+a pair that was not yours is yours to spot.
 
 A made-up journey, as the page shows it:
 
@@ -879,6 +888,7 @@ cost a wrong write or a wrong number the first time.
 | A phone can stamp one stale coordinate on every photo for hours in flight: 12 of them graded `ok` as ground speed, and two on two dates as two distinct days | `grade` counts consecutive photos with exactly one unrounded coordinate once and reports `Verdict.repeated`; held, not rejected, because a phone lying still looks the same; `test_grade_holds_a_frozen_fix` |
 | Photos taken standing still are legs of 0 km/h, and eleven of them outvoted the 6,600 km in the next twenty minutes | `looks_airborne` takes a leg only where the coordinate changes, rounded or not, timed from the last photo in one place; `test_standing_still_at_a_rounded_coordinate_does_not_outvote_a_flight` |
 | An AirDropped photo or a glasses import carries somebody else's coordinate or a stale one, and read like the owner's camera | `PhotoAsset.origin` from the importer Photos recorded, and `PhotosAppSource(origins=…)` for both readings; no importer and no camera capture source is `unknown`, never `own-camera`, and `records_origin` says when a library has neither; `test_unknown_is_never_own_camera` |
+| Meta glasses have no GPS: the Meta AI app stamps each photo and video with the phone's fix, and about 3% of those with a phone photo within the hour were 10 km or more from it, some by hundreds | an origin of their own, `glasses` (bundle id `com.facebook.stella…`), read by the reviews only with `--origin glasses`; each one 10 km or more from a photo of your own camera within the hour, faster than `--fast-kmh` between them, is a conflict and proves nothing; `test_glasses_far_from_the_camera_within_the_hour_are_a_conflict` |
 | Photos recorded no bundle id for years, so `trips review` (own camera only) saw nothing of 2019–2024: 43,774 of the owner's own iPhone photos read as `unknown` | with no bundle id, a capture source `ZIMPORTEDBY` of 1 or 2 (this library's back or front camera) and no mark of sharing is `own-camera`; AirDrop, apps, shared photos and a missing value stay `unknown`; the reviews print the camera models taken this way, year by year, because another person's device on the same iCloud account reads the same, and `--no-capture-source` turns it off; `test_no_bundle_id_but_this_librarys_camera_is_own_camera`, `test_the_reviews_name_the_models_they_take_by_capture_source` |
 | A photo's local clock runs backwards across the date line, so sorting by it puts the arrival before the departure | `PhotoAsset.taken_utc` is the absolute time; `taken` still dates the photo; `test_taken_utc_orders_photos_across_a_date_line_flight` |
 | Photos stores absolute time and the offset apart, so a date window cut at the Mac's midnight trims or pads the edge days when the Mac and the camera are in different zones | `WINDOW` cuts on the photo's own wall clock; `test_since_is_the_photos_date_not_the_macs` |
@@ -958,7 +968,7 @@ came from is refused.
 |---|---|
 | `--since`, `--until` | the first and the last day, by the photo's own clock. `--until` is for a stay that is not over |
 | `--radius KM` | how near a photo has to be; 2 unless you say, 20 at most |
-| `--origin NAME` | `own-camera`, `airdrop`, `other` or `unknown`, and again for another. All but the first may be somebody else's photos |
+| `--origin NAME` | `own-camera`, `glasses`, `airdrop`, `other` or `unknown`, and again for another. The last three may be somebody else's photos |
 | `--spans FILE` | stretches of photos that prove nothing, or only an airport |
 | `--series ID` | only this series, and again for another |
 | `--library`, `--out` | another Photos library, another directory |

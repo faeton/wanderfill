@@ -332,16 +332,60 @@ def grade_by_origin(
     by the photo from before it.
     """
     mine: dict[str, list[PhotoAsset]] = {o: [] for o in sorted(origins)}
+    camera: list[PhotoAsset] = []
     other = 0
     for a in assets:
+        if a.origin == "own-camera" and a.taken_utc is not None:
+            camera.append(a)
         if a.origin in mine:
             mine[a.origin].append(a)
         else:
             other += a.date >= since
-    shots = [s for photos in mine.values()
+    camera.sort(key=lambda a: a.taken_utc)
+    times = [a.taken_utc for a in camera]
+    fast = speeds.get("fast_kmh", grade_shots.__kwdefaults__["fast_kmh"])
+    shots = [s for o, photos in mine.items()
              for s in grade_shots(photos, spans, until=until, **speeds)
              if s.taken.date() >= since]
-    return shots, other
+    return [_held_against(s, camera, times, fast) for s in shots], other
+
+
+CROSS_KM = 10.0
+"""How far a photo of the glasses may be from the owner's camera before the speed
+between them is looked at. Nearer is the same place, give or take a phone's fix."""
+
+CROSS_HOURS = 1.0
+"""How far apart in time a photo of the owner's camera is still a witness to the glasses'."""
+
+
+def _held_against(
+    shot: Shot, camera: Sequence[PhotoAsset], times: Sequence[dt.datetime], fast_kmh: float
+) -> Shot:
+    """A shot of the owner's glasses, held against the owner's camera.
+
+    The glasses have no GPS: the app stamps them with the paired phone's fix, which can be
+    stale. They are on the owner's face and the phone is in the owner's pocket, so the two
+    are in one place at one time. A glasses shot ``CROSS_KM`` or more from a photo of the
+    owner's camera taken within ``CROSS_HOURS`` of it, at a speed over ``fast_kmh``
+    between them, cannot be where it says: it is a conflict, and shows no day. The camera
+    is believed, for it took its own fix. Grading the glasses on their own (above) cannot
+    see this, for a stale fix repeated is slow on its own device.
+
+    Only glasses. A photo somebody AirDropped was taken by another person, who may well
+    have been elsewhere; it stays graded on its own, as before.
+    """
+    if shot.origin != "glasses" or shot.taken_utc is None or shot.kind == "conflict":
+        return shot
+    window = dt.timedelta(hours=CROSS_HOURS)
+    for a in camera[bisect_left(times, shot.taken_utc - window):
+                    bisect_right(times, shot.taken_utc + window)]:
+        km = haversine_km(shot.lat, shot.lon, a.lat, a.lon)
+        if km < CROSS_KM:
+            continue
+        hours = abs((a.taken_utc - shot.taken_utc).total_seconds()) / 3600
+        if hours == 0 or km / hours > fast_kmh:
+            return replace(shot, kind="conflict")
+    return shot
 
 
 _LEFT_OUT = ("fast", "conflict", "span_none", "span_airports", "after_until", "no_utc")

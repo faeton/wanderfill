@@ -4135,3 +4135,37 @@ def test_series_plan_quotes_the_replies_of_the_read_it_hashed(site, capsys, monk
     (op,) = Plan.load("plan-series-22.json").ops
     assert {"kind": "memory", "detail": "the owner's reply: был"} in op.proof
     capsys.readouterr()
+
+
+GLASSES = "com.facebook.stellaapp"
+
+
+def test_glasses_are_read_only_when_asked_for():
+    """Meta glasses come in through the Meta AI app: an origin of their own, off by default."""
+    seen = [photo(10.0, 20.0, 0, importer=GLASSES, uuid="g")]
+    shots, other = review.grade_by_origin(seen, (), {"own-camera"}, since=dt.date(2026, 1, 1))
+    assert shots == [] and other == 1
+    shots, other = review.grade_by_origin(seen, (), {"own-camera", "glasses"},
+                                          since=dt.date(2026, 1, 1))
+    assert [(s.origin, s.kind) for s in shots] == [("glasses", "ground")] and other == 0
+
+
+def test_glasses_far_from_the_camera_within_the_hour_are_a_conflict():
+    """The app stamps the phone's fix, which can be stale: the phone's own camera is believed."""
+    camera = [photo(10.0, 20.0, 0, uuid="c")]
+    stale = photo(10.5, 20.0, 20, importer=GLASSES, uuid="far")   # ~55 km in 20 minutes
+    near = photo(10.02, 20.0, 60, importer=GLASSES, uuid="near")   # ~2 km
+    later = photo(10.5, 20.0, 180, importer=GLASSES, uuid="later")  # no camera photo near
+    shots, _ = review.grade_by_origin([*camera, stale, near, later], (),
+                                      {"own-camera", "glasses"}, since=dt.date(2026, 1, 1))
+    assert {s.uuid: s.kind for s in shots} == {
+        "c": "ground", "far": "conflict", "near": "ground", "later": "ground"}
+
+
+def test_airdrop_is_not_held_against_the_camera():
+    """Somebody else's photo may well be from elsewhere: only the glasses carry the phone's fix."""
+    camera = [photo(10.0, 20.0, 0, uuid="c")]
+    sent = photo(10.5, 20.0, 20, importer="com.apple.sharingd", uuid="sent")
+    shots, _ = review.grade_by_origin([*camera, sent], (), {"own-camera", "airdrop"},
+                                      since=dt.date(2026, 1, 1))
+    assert {s.uuid: s.kind for s in shots} == {"c": "ground", "sent": "ground"}

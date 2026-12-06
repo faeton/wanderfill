@@ -28,7 +28,7 @@ from .. import evidence
 from ..api.client import MARKS_REGION_FROM, QUALITY, Visit, When
 from ..api.client import _whole as _live_id
 from ..api.errors import PlanInvalid
-from ..sources.photos_app import PhotoAsset
+from ..sources.photos_app import CAMERAS, PhotoAsset
 from .manifest import canonical, date, escape_data, json_of, read_bytes, read_json, sha256_of
 from .manifest import fields as _fields
 from .manifest import number as _number
@@ -79,7 +79,7 @@ _KINDS = _REASONS | _FLAGS | _SUGGESTIONS
 
 _PARAMS = ("since", "until", "gap_days", "speeds", "spans", "flight_days")
 # Only where the owner gave them, so that a list made without them keeps its hash.
-_OPTIONAL_PARAMS = ("focus", "home")
+_OPTIONAL_PARAMS = ("focus", "home", "origins")
 _SOURCES = ("photos", "track", "spans")
 _COVERAGE = ("tiles_read", "tiles_unread", "unread_photos")
 _LEFT_OUT = ("other_origin", "no_place", "no_utc", "span_none", "conflict", "fast",
@@ -462,6 +462,14 @@ def _params_of(raw: object) -> dict:
         extra["focus"] = focus
     if "home" in raw:
         extra["home"] = _homes(raw["home"])
+    if "origins" in raw:
+        # Only where the owner asked for more than their camera: the glasses.
+        origins = _listed(raw["origins"], "params.origins")
+        if (not origins or origins != sorted(set(origins))
+                or not CAMERAS.issuperset(origins) or "own-camera" not in origins
+                or origins == ["own-camera"]):
+            raise ValueError("params.origins must be own-camera and the glasses, in order")
+        extra["origins"] = origins
     return {
         "since": date(raw["since"], "params.since"),
         "until": None if raw["until"] is None else date(raw["until"], "params.until"),
@@ -769,7 +777,7 @@ def left_out(
 
 def _why_not(o: Obs) -> str | None:
     s = o.shot
-    if s.origin != "own-camera":
+    if s.origin not in CAMERAS:
         return "other_origin"
     if s.taken_utc is None:
         return "no_utc"

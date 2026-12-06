@@ -96,8 +96,24 @@ APPLE_EPOCH_OFFSET = 978307200  # 2001-01-01 in unix seconds
 
 DEFAULT_LIBRARY = Path.home() / "Pictures" / "Photos Library.photoslibrary"
 
-Origin = Literal["own-camera", "airdrop", "other", "unknown"]
+Origin = Literal["own-camera", "glasses", "airdrop", "other", "unknown"]
 ORIGINS: frozenset[str] = frozenset(get_args(Origin))
+
+GLASSES_PREFIX = "com.facebook.stella"
+"""The Meta AI app (formerly Meta View), which imports what Ray-Ban, Oakley and other Meta
+glasses take: ``com.facebook.stellaapp`` on one library, photos and videos alike.
+
+The glasses have no GPS of their own. The app stamps each one with the paired phone's
+position, and on one library about 3% of them that had a photo of the phone's own camera
+within the hour were 10 km or more away from it, some by hundreds: a stale fix. So they
+are an origin of their own, read only when asked for, and
+:func:`wanderfill.plan.review.grade_by_origin` holds each one against the phone's camera.
+"""
+
+CAMERAS: frozenset[str] = frozenset({"own-camera", "glasses"})
+"""The origins that are a device of the owner's taking the picture, and never a photo sent
+or saved from somebody else. Only these can show a day of a stay; a review reads the
+second only when the owner asks for it."""
 
 
 def origin_of(importer: str | None, captured: object = False) -> Origin:
@@ -117,6 +133,8 @@ def origin_of(importer: str | None, captured: object = False) -> Origin:
         return "own-camera"
     if importer == "com.apple.sharingd":
         return "airdrop"
+    if importer.startswith(GLASSES_PREFIX):
+        return "glasses"
     return "other"
 
 
@@ -337,7 +355,7 @@ class PhotosAppSource:
     precision:
         Decimal places to round coordinates to. 3 is roughly 110 m.
     origins:
-        Read only photos of these origins (``own-camera``, ``airdrop``, ``other``,
+        Read only photos of these origins (``own-camera``, ``glasses``, ``airdrop``, ``other``,
         ``unknown``), in ``points()`` and ``assets()`` alike. ``None`` reads them
         all; an empty set is refused. Not a filter to apply blind: where neither a
         bundle id nor a camera capture source was recorded the photo is ``unknown``,
@@ -416,7 +434,7 @@ class PhotosAppSource:
                 origin = ""
                 if names is not None:
                     con.create_function("origin_of", 2, origin_of)
-                    keep = ", ".join(f"'{n}'" for n in names)  # four known names, checked above
+                    keep = ", ".join(f"'{n}'" for n in names)  # known names, checked above
                     origin = f"  AND origin_of({importer}, {captured}) IN ({keep})\n"
                 tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master")}
                 has_model = "ZEXTENDEDATTRIBUTES" in tables and any(

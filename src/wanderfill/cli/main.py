@@ -75,7 +75,7 @@ from ..evidence import (
     MIN_SMALL_SPOTS,
     SMALL_REGION_KM,
 )
-from ..sources.photos_app import ORIGINS
+from ..sources.photos_app import CAMERAS, ORIGINS
 
 # A radius in metres would ask for a great many map tiles.
 MAX_RADIUS_KM = 20.0
@@ -1011,6 +1011,25 @@ def _photo_library(args, *, unplaced: bool = False) -> tuple[Path, list, list]:
     return library, assets, others
 
 
+def _print_glasses(assets, origins, hint: str) -> None:
+    """How many photos and videos of glasses there are, by model, and whether they count.
+
+    Read it out: the models are as the app wrote them, and a pair that was not the owner's
+    is theirs to see. With them counted, each is held against the phone's own camera.
+    """
+    from collections import Counter
+
+    seen = Counter((a.camera or "model not recorded") for a in assets if a.origin == "glasses")
+    if not seen:
+        return
+    how = ("counted, each held against your camera" if "glasses" in origins
+           else f"not counted; {hint} counts them")
+    print(f"glasses: {sum(seen.values())} photo(s) and video(s) with a place, {how}",
+          file=sys.stderr)
+    for name, n in seen.most_common():
+        print(f"  {_shown(name)} {n}", file=sys.stderr)
+
+
 def _print_capture_source(assets, *, off: bool) -> None:
     """Which camera models count as yours only because the library says a camera of this account.
 
@@ -1116,6 +1135,7 @@ def _series_review(args) -> int:
     c = _client(args)  # no cache: what is ticked has to be what is ticked now
 
     _, assets, _ = _photo_library(args)
+    _print_glasses(assets, origins, "--origin own-camera --origin glasses")
     shots, other = grade_by_origin(
         assets, spans, origins, since=args.since, until=args.until, **speeds)
 
@@ -1503,12 +1523,14 @@ def _trips_review(args) -> int:
     library, assets, unplaced = _photo_library(args, unplaced=True)
     # All of it, whatever its date: a run from before `--since` may be the first half of one
     # that is on the list, and what lies between two runs may be years back.
-    shots, _ = grade_by_origin(assets, spans, ["own-camera"], since=dt.date.min, **speeds)
-    mine = {a.uuid: a for a in assets if a.origin == "own-camera"}
+    origins = sorted({"own-camera", *(args.origin or ())})  # the camera is always read
+    _print_glasses(assets, origins, "--origin glasses")
+    shots, _ = grade_by_origin(assets, spans, origins, since=dt.date.min, **speeds)
+    mine = {a.uuid: a for a in assets if a.origin in origins}
     in_dates = lambda day: args.since <= day <= (args.until or day)  # noqa: E731
-    other = sum(a.origin != "own-camera" and in_dates(a.date) for a in assets)
+    other = sum(a.origin not in origins and in_dates(a.date) for a in assets)
     # They are of no place, and their days are not days with no photo.
-    nowhere = [p.date for p in unplaced if p.origin == "own-camera"]
+    nowhere = [p.date for p in unplaced if p.origin in origins]
 
     catalogue = _catalogue(c)
     homes = list(args.home or ())
@@ -1547,7 +1569,8 @@ def _trips_review(args) -> int:
         names={r: _region_name(row, r) for r, row in catalogue.items()},
         visits=visits, trips=trips_listed(c, runs),
         params={"since": args.since, "until": args.until, "gap_days": args.gap_days,
-                "speeds": speeds, "spans": bool(args.spans), **flights, **chosen},
+                "speeds": speeds, "spans": bool(args.spans), **flights, **chosen,
+                **({"origins": origins} if origins != ["own-camera"] else {})},
         sources=_trip_sources(args, library, mine.values(), tracks, spans),
         no_track=args.no_track,
         coverage={"tiles_read": len(tiles.asked - tiles.unread),
@@ -2618,7 +2641,8 @@ def _trips_parser(sub) -> None:
         "review", help="write the page to answer: days of photos inside one region",
         description=(
             "Writes one page and the list behind it. You answer the page in a browser; it loads "
-            "and sends nothing. Your own camera only. The whole library is read and placed on "
+            "and sends nothing. Your own camera only, and your glasses with --origin glasses. "
+            "The whole library is read and placed on "
             "the map, so the first run reads many map tiles. Exits 3, with both files written, "
             "if something could not be read and the list is not complete."
         ),
@@ -2658,6 +2682,10 @@ def _trips_parser(sub) -> None:
                         "photo")
     t.add_argument("--no-track", action="store_true",
                    help="say that there is no track that covers these dates")
+    r.add_argument("--origin", action="append", choices=sorted(CAMERAS),
+                   help="glasses: count Meta glasses too (photos and videos the Meta AI app "
+                        "imported, with the phone's fix), each held against your camera. "
+                        "Your own camera is always read")
     r.add_argument("--library", metavar="PATH",
                    help="path to a .photoslibrary (default: the standard one)")
     r.add_argument("--no-capture-source", action="store_true",
@@ -2754,7 +2782,8 @@ def _series_parser(sub) -> None:
                    help="how near a photo has to be, in km, 20 at most (default: 2)")
     r.add_argument("--origin", action="append", choices=sorted(ORIGINS),
                    help="whose photos count, and may be given again (default: own-camera). "
-                        "Others may be somebody else's photos")
+                        "glasses: Meta glasses, through the Meta AI app, with the phone's "
+                        "fix and held against your camera. Others may be somebody else's")
     r.add_argument("--spans", metavar="FILE",
                    help="JSON list of your own: dates and boxes whose photos prove nothing "
                         "(use none) or only an airport (use airports)")

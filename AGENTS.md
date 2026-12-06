@@ -475,7 +475,8 @@ own and does not read one: do not save the page over a file `trips answer` wrote
    region visits; `--max-rows` is the owner's to say.
 
 A run is days of photos strictly inside one region, taken on the ground by the owner's
-own camera with a clock that can be the local one. It is not a visit: only the profile
+own camera (and their Meta glasses, with `--origin glasses`) with a clock that can be
+the local one. It is not a visit: only the profile
 and the owner know those. Every other photo proves nothing and may still stand between
 two days.
 
@@ -552,7 +553,7 @@ for series alike.
   choose between a narrower `--since`/`--until`/`--focus`, several sittings, or the page.
   Do not choose for them.
 
-`--gap-days`, `--fast-kmh`, `--spans`, `--until`, `--home` and `--focus` are theirs to
+`--gap-days`, `--fast-kmh`, `--spans`, `--until`, `--home`, `--origin` and `--focus` are theirs to
 choose, as for series. With a larger gap more days without a photo are inside a stay, and
 the gap table says what that changes. `--focus ID[,ID...]` is the regions they named: the
 page then shows only the trips with a stay there, whole, neighbours included, and the trip
@@ -642,7 +643,11 @@ after the others and before those. The ticked airports with no photo near are na
 show what the list misses, and are no questions.
 
 What the flags mean. `--origin` other than `own-camera` lets in photos that may be
-somebody else's, so only when the owner asks. `--spans` is the owner's file of
+somebody else's, so only when the owner asks. `glasses` is the owner's Meta glasses,
+through the Meta AI app: theirs to turn on, for trips and series alike. Each glasses
+photo carries the phone's fix, and one that is 10 km or more from a photo of the
+phone's own camera within the hour, at travel speed between them, is a `conflict`.
+Read out the models `review` prints for them, as for the capture source. `--spans` is the owner's file of
 stretches that prove nothing (`use: none`) or an airport only (`use: airports`); you
 may write down what they say, and do not decide it. `--until` leaves out a stay that
 is not over. `--radius` is theirs to choose, and 20 km at most.
@@ -797,8 +802,9 @@ The technical parts that are easy to get wrong:
   glasses importer stamped a stale coordinate from another country on photos
   taken a sea away, and AirDrop put a second person in one capital while the
   camera was still in another country. Before a write, split the days by
-  `PhotoAsset.origin` (`own-camera`, `airdrop`, `other` or `unknown`; the bundle
-  id itself is `importer`): when the own camera (`com.apple.camera`) is
+  `PhotoAsset.origin` (`own-camera`, `glasses`, `airdrop`, `other` or `unknown`;
+  the bundle id itself is `importer`; `glasses` is `com.facebook.stella…`, the
+  Meta AI app): when the own camera (`com.apple.camera`) is
   somewhere else the same day, the other photo is not evidence.
   `PhotosAppSource(origins=frozenset({"own-camera"}))` reads one origin only, in
   `points()` and `assets()` alike. Nothing uses it by default: `evidence` and

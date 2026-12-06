@@ -38,7 +38,7 @@ from ..api.client import Visit, When, YearOnly
 from ..api.errors import PlanInvalid
 from ..geo.resolve import Resolution
 from ..geo.tiles import deg2tile, haversine_km
-from ..sources.photos_app import PhotoAsset, zone_fits
+from ..sources.photos_app import CAMERAS, PhotoAsset, zone_fits
 from .model import _r
 from .review import Shot, default_speeds
 
@@ -179,12 +179,13 @@ class Obs:
     def proof(self) -> bool:
         """Whether it shows a day in its region (2, 2b).
 
-        A ground photo of the owner's own camera, not set aside by a span, strictly inside,
+        A ground photo of the owner's own camera (or glasses, when the review was asked
+        to read them), not set aside by a span, strictly inside,
         with a clock that can be trusted to date it.
         """
         s = self.shot
         return (s.kind == "ground" and s.use == "all" and s.taken_utc is not None
-                and s.origin == "own-camera" and self.place.state == "inside"
+                and s.origin in CAMERAS and self.place.state == "inside"
                 and zone_fits(s.zone, s.lon))
 
     @property
@@ -235,7 +236,7 @@ def _by_tile(at: tuple[float, float]) -> tuple:
 
 
 def _own(obs: Iterable[Obs]) -> Iterator[Obs]:
-    return (o for o in obs if o.shot.origin == "own-camera")
+    return (o for o in obs if o.shot.origin in CAMERAS)
 
 
 # -- runs --------------------------------------------------------------------------

@@ -2099,3 +2099,15 @@ def test_ask_counts_as_done_only_what_lacks_nothing(site, capsys):
     assert run_cli("trips", "answer", path, "a.json", "--said", "уехал",
                    "--words", f"{run.id}=уехал") == 0
     assert ask_json(path, "--answers", "a.json", capsys=capsys)["done"]["runs"] == 1
+
+
+def test_glasses_show_a_stay_only_with_origin_glasses(site):
+    """Region 5 seen through Meta glasses alone: no run unless the owner asks for the glasses."""
+    glasses = "com.facebook.stellaapp"
+    photos(*[dataclasses.replace(p, importer=glasses) if p.uuid.split("-")[1] == "5" else p
+             for p in JOURNEY])
+    m, _ = listed()
+    assert 5 not in by_region(m) and m.left_out["other_origin"] > 0
+    m, _ = listed("--origin", "glasses", out="out2")
+    assert 5 in by_region(m) and m.params["origins"] == ["glasses", "own-camera"]
+    assert m.left_out["other_origin"] == 0
