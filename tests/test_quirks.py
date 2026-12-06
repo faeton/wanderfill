@@ -2697,7 +2697,7 @@ def test_a_library_with_a_capture_source_and_no_bundle_id_column_is_read(tmp_pat
     """Codex's case: ``ZIMPORTEDBY`` without the bundle-id column must not be refused as mute."""
     import sqlite3
 
-    from wanderfill.cli.main import _photo_library
+    from wanderfill.cli.photos import _photo_library
     from wanderfill.sources import PhotosAppSource
 
     noon = dt.datetime(2022, 5, 13, 12)
@@ -2728,7 +2728,7 @@ def test_the_reviews_name_the_models_they_take_by_capture_source(tmp_path, capsy
     """
     import sqlite3
 
-    from wanderfill.cli.main import _photo_library
+    from wanderfill.cli.photos import _photo_library
 
     noon = dt.datetime(2022, 5, 13, 12)
     lib = _photos_library(tmp_path, [(noon, 0, 1.0, 1.0), (noon, 0, 2.0, 2.0),

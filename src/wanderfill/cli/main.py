@@ -43,7 +43,6 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import dataclasses
 import datetime as dt
 import hashlib
 import json
@@ -96,6 +95,7 @@ from .common import (
     _write_pair,
     _write_plan,
 )
+from .photos import _photo_library, _print_glasses
 
 # Kept here rather than imported so ``--help`` does not load the history module.
 TAX_YEAR_CHOICES = (
@@ -884,84 +884,10 @@ def cmd_check(args) -> int:
     return 0
 
 
-def _photo_library(args, *, unplaced: bool = False) -> tuple[Path, list, list]:
-    """Every photo in the Photos library, read once, whatever its date and its origin.
-
-    Those that have a location, and with ``unplaced`` those that have none. The photo before
-    `--since` says whether the first one after it had just landed, and another origin's
-    photos are counted. A library that does not record the origins is refused.
-    """
-    import sqlite3
-
-    from ..sources.photos_app import DEFAULT_LIBRARY, PhotosAppSource
-
-    library = Path(args.library) if args.library else DEFAULT_LIBRARY
-    if not library.exists():
-        raise WanderfillError(f"there is no Photos library at {_shown(library)}")
-    src = PhotosAppSource(library=library)
-    print(f"reading {_shown(library)}...", file=sys.stderr)
-    try:
-        assets = list(src.assets())
-        others = list(src.without_location()) if unplaced else []
-    except (OSError, sqlite3.Error, ValueError, OverflowError) as exc:
-        raise WanderfillError(f"{_shown(library)} cannot be read: {_shown(exc)}") from None
-    off = getattr(args, "no_capture_source", False)
-    _print_capture_source(assets, off=off)
-    if off:
-        assets = [dataclasses.replace(a, captured=False) for a in assets]
-        others = [dataclasses.replace(p, origin="unknown", by_capture=False)
-                  if p.by_capture else p for p in others]
-    if not src.records_origin:
-        raise WanderfillError(
-            f"{_shown(library)} records neither which app imported a photo nor which camera "
-            "took it, so it cannot say "
-            "which are from your own camera. Nothing was written."
-        )
-    return library, assets, others
 
 
-def _print_glasses(assets, origins, hint: str) -> None:
-    """How many photos and videos of glasses there are, by model, and whether they count.
-
-    Read it out: the models are as the app wrote them, and a pair that was not the owner's
-    is theirs to see. With them counted, each is held against the phone's own camera.
-    """
-    from collections import Counter
-
-    seen = Counter((a.camera or "model not recorded") for a in assets if a.origin == "glasses")
-    if not seen:
-        return
-    how = ("counted, each held against your camera" if "glasses" in origins
-           else f"not counted; {hint} counts them")
-    print(f"glasses: {sum(seen.values())} photo(s) and video(s) with a place, {how}",
-          file=sys.stderr)
-    for name, n in seen.most_common():
-        print(f"  {_shown(name)} {n}", file=sys.stderr)
 
 
-def _print_capture_source(assets, *, off: bool) -> None:
-    """Which camera models count as yours only because the library says a camera of this account.
-
-    Read it: a model that was not yours in that year is another person's device on the
-    same iCloud account, and ``--no-capture-source`` takes all of them out.
-    """
-    from ..sources.photos_app import by_capture_source
-
-    table = by_capture_source(assets)
-    if not table:
-        return
-    total = sum(sum(m.values()) for m in table.values())
-    if off:
-        print(f"capture source off: {total} photo(s) with no app recorded are not counted as "
-              "your camera", file=sys.stderr)
-        return
-    print(f"your camera by capture source only (no app recorded): {total} photo(s). "
-          "Check that every model was yours that year; if one was not, run again with "
-          "--no-capture-source", file=sys.stderr)
-    for year in sorted(table):
-        models = ", ".join(f"{name} {n}" for name, n in
-                           sorted(table[year].items(), key=lambda kv: -kv[1]))
-        print(f"  {year}: {models}", file=sys.stderr)
 
 
 
