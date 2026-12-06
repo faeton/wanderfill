@@ -26,6 +26,7 @@ import pytest
 
 from wanderfill.api.client import NomadMania
 from wanderfill.api.errors import DriftError, PlanInvalid, VerificationFailed
+from wanderfill.cli import common
 from wanderfill.cli import main as cli
 from wanderfill.geo.tiles import SeriesPoint, deg2tile, haversine_km
 from wanderfill.plan import review
@@ -2766,8 +2767,8 @@ def site(monkeypatch, tmp_path):
         s.asked.append(kw)
         return s.client()
 
-    monkeypatch.setattr(cli, "_client", client_for)
-    monkeypatch.setattr(cli, "DEFAULT_WORKDIR", tmp_path / "home")
+    monkeypatch.setattr(common, "_client", client_for)
+    monkeypatch.setattr(common, "DEFAULT_WORKDIR", tmp_path / "home")
     (tmp_path / "cwd").mkdir()
     monkeypatch.chdir(tmp_path / "cwd")
     return s
@@ -3281,11 +3282,11 @@ def test_a_temporary_file_somebody_else_made_stays(world, capsys):
     theirs = Path(f".x.html.{os.getpid()}.part")
     theirs.write_text("theirs")
     with pytest.raises(FileExistsError):
-        cli._write_private(path, "mine")
+        common._write_private(path, "mine")
     assert theirs.read_text() == "theirs" and not path.exists()
 
 
-@pytest.mark.parametrize("write", [cli._write_private, lambda p, t: cli._write_new(p, t)])
+@pytest.mark.parametrize("write", [common._write_private, lambda p, t: common._write_new(p, t)])
 def test_a_file_cut_short_is_removed(tmp_path, monkeypatch, write):
     def full(fd, mode):
         os.close(fd)
@@ -3307,7 +3308,7 @@ def test_a_new_file_is_there_whole_or_not_at_all(tmp_path, monkeypatch):
         return fdopen(fd, mode)
 
     monkeypatch.setattr(os, "fdopen", halfway)
-    cli._write_new(path, "mine")
+    common._write_new(path, "mine")
     assert seen == [(False, True, 0o600)]
     assert list(tmp_path.iterdir()) == [path] and path.read_text() == "mine"
     assert path.stat().st_mode & 0o777 == 0o600 and path.stat().st_nlink == 1
@@ -3326,7 +3327,7 @@ def test_a_new_file_never_replaces_what_came_to_be_there(tmp_path, monkeypatch, 
 
     monkeypatch.setattr(os, "fdopen", meanwhile)
     with pytest.raises(FileExistsError):
-        cli._write_new(path, "mine")
+        common._write_new(path, "mine")
     assert list(tmp_path.iterdir()) == [path]
     assert path.is_symlink() or path.is_dir() or path.read_text() == "theirs"
     assert not (tmp_path / "elsewhere").exists()
@@ -3340,9 +3341,9 @@ def test_what_a_killed_run_left_does_not_stop_the_next_and_is_not_committed(tmp_
         m.setattr(os, "fdopen", killed)
         m.setattr(Path, "unlink", lambda *a, **kw: None)
         with pytest.raises(KeyboardInterrupt):
-            cli._write_new(tmp_path / "plan.json", "mine")
+            common._write_new(tmp_path / "plan.json", "mine")
     (part,) = tmp_path.iterdir()
-    cli._write_new(tmp_path / "plan.json", "mine")
+    common._write_new(tmp_path / "plan.json", "mine")
     assert (tmp_path / "plan.json").read_text() == "mine"
     ignored = (Path(__file__).parents[1] / ".gitignore").read_text().split()
     assert part.suffix == ".part" and "*.part" in ignored

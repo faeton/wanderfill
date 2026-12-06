@@ -768,6 +768,7 @@ def test_cli_end_to_end_reads_only(tmp_path, monkeypatch):
     from test_quirks import FakeTransport
 
     from wanderfill.api.client import NomadMania
+    from wanderfill.cli import common
     from wanderfill.cli import main as cli
     from wanderfill.geo.resolve import Resolution
 
@@ -808,7 +809,7 @@ def test_cli_end_to_end_reads_only(tmp_path, monkeypatch):
         },
     }
     t = FakeTransport(replies)
-    monkeypatch.setattr(cli, "_client", lambda args, **kw: NomadMania(token="fake", transport=t))
+    monkeypatch.setattr(common, "_client", lambda args, **kw: NomadMania(token="fake", transport=t))
     monkeypatch.setattr(
         cli,
         "_resolve_coords",
@@ -850,9 +851,10 @@ def test_cli_tax_year_choices_match_the_table():
 
 
 def test_cli_rejects_unknown_group_before_any_request(monkeypatch):
+    from wanderfill.cli import common
     from wanderfill.cli import main as cli
 
-    monkeypatch.setattr(cli, "_client", lambda args: pytest.fail("no request expected"))
+    monkeypatch.setattr(common, "_client", lambda args: pytest.fail("no request expected"))
     with pytest.raises(SystemExit, match="unknown country or group"):
         cli.main(["history", "trips", "--exclude", "eea,schengn"])
 

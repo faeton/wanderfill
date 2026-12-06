@@ -20,6 +20,7 @@ import pytest
 
 from wanderfill.api.client import NomadMania
 from wanderfill.api.errors import AccountMismatch, DriftError, PlanInvalid, WanderfillError
+from wanderfill.cli import common
 from wanderfill.cli import main as cli
 from wanderfill.geo.tiles import deg2tile, tile_bounds
 from wanderfill.plan import trips
@@ -218,8 +219,8 @@ def site(monkeypatch, tmp_path):
         s.asked.append(kw)
         return s.client()
 
-    monkeypatch.setattr(cli, "_client", client_for)
-    monkeypatch.setattr(cli, "DEFAULT_WORKDIR", tmp_path / "home")
+    monkeypatch.setattr(common, "_client", client_for)
+    monkeypatch.setattr(common, "DEFAULT_WORKDIR", tmp_path / "home")
     monkeypatch.setattr(photos_app, "PhotosAppSource", Library)
     monkeypatch.setattr(tiles, "TileReader", lambda *a, **kw: s.map)
     monkeypatch.setattr(Library, "opened", [])
@@ -1141,7 +1142,7 @@ def test_an_interrupt_after_any_step_leaves_no_half_of_a_pair(site, monkeypatch)
         with monkeypatch.context() as broken:
             count = steps(broken, at)
             try:
-                cli._write_pair(out, "trips", made_up, html)
+                common._write_pair(out, "trips", made_up, html)
                 ended = True
             except KeyboardInterrupt:
                 ended = False
@@ -1167,7 +1168,7 @@ def test_a_failure_removes_only_what_this_run_put_there(site, monkeypatch):
 
     monkeypatch.setattr(Path, "replace", another)
     with pytest.raises(WanderfillError):
-        cli._write_pair(out, "trips", m, html)
+        common._write_pair(out, "trips", m, html)
     (left,) = out.iterdir()
     assert left.read_text() == "theirs"
 

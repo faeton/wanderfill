@@ -65,9 +65,9 @@ def client(replies=None):
 @pytest.fixture(autouse=True)
 def _no_home_directory(monkeypatch, tmp_path):
     """The CLI always scans and locks the default workdir: never the real one here."""
-    from wanderfill.cli import main as cli
+    from wanderfill.cli import common
 
-    monkeypatch.setattr(cli, "DEFAULT_WORKDIR", tmp_path)
+    monkeypatch.setattr(common, "DEFAULT_WORKDIR", tmp_path)
 
 
 # --------------------------------------------------------------------------
@@ -468,9 +468,10 @@ class FakeClient:
 
 
 def _run_delete(monkeypatch, tmp_path, fake, *argv):
+    from wanderfill.cli import common
     from wanderfill.cli import main as cli
 
-    monkeypatch.setattr(cli, "_client", lambda args: fake)
+    monkeypatch.setattr(common, "_client", lambda args: fake)
     return cli.main(["delete", *argv, "--workdir", str(tmp_path)])
 
 
@@ -946,6 +947,7 @@ def test_replanning_does_not_hide_an_open_write(tmp_path):
 
 def test_an_open_write_blocks_a_delete_and_the_reverse(monkeypatch, tmp_path, capsys):
     """Applies were journalled in --workdir, the deletion in the default directory."""
+    from wanderfill.cli import common
     from wanderfill.cli import main as cli
 
     work, default = tmp_path / "work", tmp_path / "default"
@@ -958,8 +960,8 @@ def test_an_open_write_blocks_a_delete_and_the_reverse(monkeypatch, tmp_path, ca
     # The same through the CLI, which has to name the default directory itself.
     plan = _dare_plan().save(tmp_path / "p.json")
     c, t = client(STATE)
-    monkeypatch.setattr(cli, "_client", lambda args: c)
-    monkeypatch.setattr(cli, "DEFAULT_WORKDIR", default)
+    monkeypatch.setattr(common, "_client", lambda args: c)
+    monkeypatch.setattr(common, "DEFAULT_WORKDIR", default)
     assert cli.main(["apply", str(plan), "--confirm", "--workdir", str(work)]) == 2
     assert t.sent == ACCOUNT_READ and str(stuck) in capsys.readouterr().err
 
@@ -972,13 +974,14 @@ def test_an_open_write_blocks_a_delete_and_the_reverse(monkeypatch, tmp_path, ca
 
 
 def test_check_prints_every_open_entry_and_writes_nothing(monkeypatch, tmp_path, capsys):
+    from wanderfill.cli import common
     from wanderfill.cli import main as cli
 
     work, default = tmp_path / "work", tmp_path / "default"
     plan = _dare_plan().save(tmp_path / "p.json")
     c, _ = client(STATE)
-    monkeypatch.setattr(cli, "_client", lambda args: c)
-    monkeypatch.setattr(cli, "DEFAULT_WORKDIR", default)
+    monkeypatch.setattr(common, "_client", lambda args: c)
+    monkeypatch.setattr(common, "DEFAULT_WORKDIR", default)
     assert cli.main(["check", str(plan), "--workdir", str(work)]) == 0
     assert not work.exists() and not default.exists(), "check is read-only on disk too"
 
@@ -1571,7 +1574,7 @@ def test_visit_still_reads_a_dated_row():
 # --------------------------------------------------------------------------
 
 def test_dotenv_reads_both_shapes_people_write(tmp_path):
-    from wanderfill.cli.main import read_dotenv
+    from wanderfill.cli.common import read_dotenv
 
     f = tmp_path / ".env"
     f.write_text(
@@ -1591,7 +1594,7 @@ def test_dotenv_reads_both_shapes_people_write(tmp_path):
 
 def test_dotenv_never_raises_on_a_file_it_cannot_read(tmp_path):
     """Failing to start because of a stray character is a bad half-hour."""
-    from wanderfill.cli.main import read_dotenv
+    from wanderfill.cli.common import read_dotenv
 
     assert read_dotenv(tmp_path / "absent") == {}
     weird = tmp_path / ".env"
@@ -1605,7 +1608,7 @@ def test_the_environment_beats_a_file(tmp_path, monkeypatch):
     A file on disk is not, and a token the user forgot they wrote is how the
     wrong account gets written to.
     """
-    from wanderfill.cli.main import find_token
+    from wanderfill.cli.common import find_token
 
     (tmp_path / ".env").write_text("NM_TOKEN=from-file\n")
     (tmp_path / ".git").mkdir()
@@ -1622,7 +1625,7 @@ def test_the_environment_beats_a_file(tmp_path, monkeypatch):
 
 def test_the_search_stops_at_the_repository_root(tmp_path, monkeypatch):
     """Never climb out of the project hunting for somebody else's secrets."""
-    from wanderfill.cli.main import find_token
+    from wanderfill.cli.common import find_token
 
     (tmp_path / ".env").write_text("NM_TOKEN=outside-the-repo\n")
     repo = tmp_path / "repo"
@@ -3267,9 +3270,10 @@ class TripServer(FakeTransport):
 
 
 def _sync_cli(monkeypatch, tmp_path, t, *argv, trip="7"):
+    from wanderfill.cli import common
     from wanderfill.cli import main as cli
 
-    monkeypatch.setattr(cli, "_client", lambda args: NomadMania(token="fake", transport=t))
+    monkeypatch.setattr(common, "_client", lambda args: NomadMania(token="fake", transport=t))
     return cli.main(["sync-header", trip, *argv, "--workdir", str(tmp_path)])
 
 
@@ -3906,7 +3910,7 @@ def test_a_dry_run_says_what_would_block_the_confirm(monkeypatch, tmp_path, caps
     """It invited a --confirm that an open or torn journal entry then refused."""
     default, work = tmp_path / "default", tmp_path / "work"
     default.mkdir()
-    monkeypatch.setattr("wanderfill.cli.main.DEFAULT_WORKDIR", default)
+    monkeypatch.setattr("wanderfill.cli.common.DEFAULT_WORKDIR", default)
     visit = SequencedTransport({READ: [visits(ROW)] * 9, "trips/get-trip": [TRIP] * 9,
                                 "kye/get-kye": [{"visited": [570]}] * 9},
                                {**DELETE_STATE})
@@ -4174,10 +4178,11 @@ def test_an_invalid_late_op_sends_nothing(tmp_path):
 
 
 def test_dry_run_apply_reports_invalid_plans(monkeypatch, tmp_path, capsys):
+    from wanderfill.cli import common
     from wanderfill.cli import main as cli
 
     c, t = client()
-    monkeypatch.setattr(cli, "_client", lambda args: c)
+    monkeypatch.setattr(common, "_client", lambda args: c)
     path = _vplan(_vop(region=2)).save(tmp_path / "p.json")
     assert cli.main(["apply", str(path), "--workdir", str(tmp_path / "w")]) == 1
     assert "ops[0]" in capsys.readouterr().out and t.sent == []
@@ -4186,10 +4191,11 @@ def test_dry_run_apply_reports_invalid_plans(monkeypatch, tmp_path, capsys):
 
 
 def test_check_lists_validation_problems_as_blockers(monkeypatch, tmp_path, capsys):
+    from wanderfill.cli import common
     from wanderfill.cli import main as cli
 
     c, t = client()
-    monkeypatch.setattr(cli, "_client", lambda args: c)
+    monkeypatch.setattr(common, "_client", lambda args: c)
     path = _vplan(_vop(region=2)).save(tmp_path / "p.json")
     assert cli.main(["check", str(path), "--workdir", str(tmp_path)]) == 1
     assert "ops[0]" in capsys.readouterr().out and t.sent == []
@@ -4629,6 +4635,7 @@ def test_a_trip_open_under_the_old_key_blocks_and_can_be_closed(tmp_path):
 
 
 def test_check_reports_a_trip_done_under_the_old_key(monkeypatch, tmp_path, capsys):
+    from wanderfill.cli import common
     from wanderfill.cli import main as cli
 
     trip = _jan()
@@ -4637,7 +4644,7 @@ def test_check_reports_a_trip_done_under_the_old_key(monkeypatch, tmp_path, caps
         work.mkdir()
         plan, path, c, t = _done_before(work, *keys, rows=[_stored(**JAN)] if not rc else ())
         saved = plan.save(tmp_path / "p.json")
-        monkeypatch.setattr(cli, "_client", lambda args, c=c: c)
+        monkeypatch.setattr(common, "_client", lambda args, c=c: c)
         assert cli.main(["check", str(saved), "--workdir", str(work)]) == rc
         out = capsys.readouterr().out
         assert (str(path) in out and trip.legacy_key in out) == bool(rc)
@@ -4678,9 +4685,10 @@ def _refused(plan, c, t, workdir, exc=DriftError):
 
 
 def _checked(monkeypatch, capsys, plan, c, tmp_path, rc):
+    from wanderfill.cli import common
     from wanderfill.cli import main as cli
 
-    monkeypatch.setattr(cli, "_client", lambda args: c)
+    monkeypatch.setattr(common, "_client", lambda args: c)
     saved = plan.save(tmp_path / "p.json")
     capsys.readouterr()
     assert cli.main(["check", str(saved), "--workdir", str(tmp_path / "none")]) == rc
@@ -4917,6 +4925,7 @@ def test_a_tick_whose_item_is_not_in_the_series_now_sends_nothing(monkeypatch, t
 
 def test_check_names_a_missing_item_and_what_is_gone(monkeypatch, tmp_path, capsys):
     """The one blocker does not hide the other."""
+    from wanderfill.cli import common
     from wanderfill.cli import main as cli
     from wanderfill.plan.apply import Journal
     from wanderfill.plan.model import fingerprint
@@ -4924,7 +4933,7 @@ def test_check_names_a_missing_item_and_what_is_gone(monkeypatch, tmp_path, caps
     plan, c, _ = _rebuilt(_vop("tick_series", series=1, item=77),
                           _vop("mark_kye", item=5, label="taken back"), replies=_tick_replies())
     Journal(tmp_path / f"journal-7-{fingerprint(plan.basis)[:12]}.ndjson").note(plan.ops[1], "OK")
-    monkeypatch.setattr(cli, "_client", lambda args: c)
+    monkeypatch.setattr(common, "_client", lambda args: c)
     saved = plan.save(tmp_path / "p.json")
     assert cli.main(["check", str(saved), "--workdir", str(tmp_path)]) == 1
     out = capsys.readouterr().out
@@ -4999,6 +5008,7 @@ def test_the_read_back_asks_only_whether_the_item_is_ticked():
 def test_a_done_tick_is_judged_by_the_tick_and_not_by_the_series_items(
         monkeypatch, tmp_path, capsys):
     """As `gone` judges it: the tick is there, so it is done, and nothing is sent for it."""
+    from wanderfill.cli import common
     from wanderfill.cli import main as cli
     from wanderfill.plan.apply import Journal, apply_plan
     from wanderfill.plan.model import fingerprint
@@ -5008,7 +5018,7 @@ def test_a_done_tick_is_judged_by_the_tick_and_not_by_the_series_items(
     t.replies["V2/"]["items2"] = _rows(5)
     journal = Journal(tmp_path / f"journal-7-{fingerprint(plan.basis)[:12]}.ndjson")
     journal.note(plan.ops[0], "OK")
-    monkeypatch.setattr(cli, "_client", lambda args: c)
+    monkeypatch.setattr(common, "_client", lambda args: c)
     saved = plan.save(tmp_path / "p.json")
     assert cli.main(["check", str(saved), "--workdir", str(tmp_path)]) == 0
     assert "Left to send: 1 of 2 op(s)" in capsys.readouterr().out
@@ -5175,6 +5185,7 @@ def test_ticked_before_reads_a_snapshots_ids_as_strictly_as_the_servers(field, o
 def test_a_read_answered_with_html_is_a_wanderfill_error(monkeypatch, tmp_path, capsys, body):
     """A captive portal's page on ``user/status-quick`` was a traceback."""
     from wanderfill.api.errors import WanderfillError
+    from wanderfill.cli import common
     from wanderfill.cli import main as cli
     from wanderfill.plan.apply import apply_plan
 
@@ -5189,7 +5200,7 @@ def test_a_read_answered_with_html_is_a_wanderfill_error(monkeypatch, tmp_path, 
             strict()
     assert not any(Transport._is_write(r.full_url) for r in calls)
     assert not (tmp_path / "w").exists()
-    monkeypatch.setattr(cli, "_client", lambda args: c)
+    monkeypatch.setattr(common, "_client", lambda args: c)
     path = _dare_plan().save(tmp_path / "p.json")
     assert cli.main(["check", str(path), "--workdir", str(tmp_path / "w")]) == 2
     assert "not JSON" in capsys.readouterr().err
@@ -5252,9 +5263,10 @@ def _run_failing(plan, c, workdir, **kw):
 
 
 def _apply_cli(monkeypatch, capsys, plan, c, tmp_path, workdir="cli"):
+    from wanderfill.cli import common
     from wanderfill.cli import main as cli
 
-    monkeypatch.setattr(cli, "_client", lambda args: c)
+    monkeypatch.setattr(common, "_client", lambda args: c)
     path = plan.save(tmp_path / "p.json")
     capsys.readouterr()
     rc = cli.main(["apply", str(path), "--confirm", "--workdir", str(tmp_path / workdir)])
@@ -6312,7 +6324,7 @@ def test_every_command_says_the_same_about_an_open_entry(monkeypatch, tmp_path, 
     assert CLOSE_BY_HAND in str(exc)
     plan, c, t = _rebuilt(*_four_ticks(), replies=_tick_replies())
     _live(t, lose=3, error=_lost())
-    monkeypatch.setattr("wanderfill.cli.main.DEFAULT_WORKDIR", tmp_path / "none")
+    monkeypatch.setattr("wanderfill.cli.common.DEFAULT_WORKDIR", tmp_path / "none")
     _, said = _apply_cli(monkeypatch, capsys, plan, c, tmp_path)
     assert CLOSE_BY_HAND in said.out and "journal-7-" in said.out
 
@@ -6320,10 +6332,11 @@ def test_every_command_says_the_same_about_an_open_entry(monkeypatch, tmp_path, 
 @pytest.mark.parametrize("command", [["apply"], ["apply", "--confirm"], ["check"], ["show"]])
 def test_a_plan_file_that_cannot_load_exits_one(monkeypatch, tmp_path, capsys, command):
     """It exited 2, which is an error that ended or refused a run; this is not a plan."""
+    from wanderfill.cli import common
     from wanderfill.cli import main as cli
 
     c, t = client()
-    monkeypatch.setattr(cli, "_client", lambda args: c)
+    monkeypatch.setattr(common, "_client", lambda args: c)
     path = tmp_path / "p.json"
     for text in ("{", '{"account": 7, "surprise": 1}', None):
         path.unlink() if text is None else path.write_text(text)
@@ -6374,8 +6387,9 @@ def test_a_trip_deleted_after_it_landed_is_not_skipped_as_done(monkeypatch, tmp_
         assert wanted in str(info.value)
     assert _writes(t) == [] and Journal(path).unresolved() == set()
 
+    from wanderfill.cli import common
     from wanderfill.cli import main as cli
-    monkeypatch.setattr(cli, "_client", lambda args: c)
+    monkeypatch.setattr(common, "_client", lambda args: c)
     saved = plan.save(tmp_path / "p.json")
     capsys.readouterr()
     assert cli.main(["check", str(saved), "--workdir", str(tmp_path)]) == 1
@@ -6472,9 +6486,10 @@ def test_a_directory_that_cannot_be_used_is_a_refusal_not_a_traceback(
     fake = FakeClient()
     assert _run_delete(monkeypatch, bad, fake, *UNMARK) == 2
     assert fake.calls == [] and str(bad) in capsys.readouterr().err
+    from wanderfill.cli import common
     from wanderfill.cli import main as cli
     c, _ = client(STATE)
-    monkeypatch.setattr(cli, "_client", lambda args: c)
+    monkeypatch.setattr(common, "_client", lambda args: c)
     plan = _dare_plan().save(tmp_path / "p.json")
     assert cli.main(["check", str(plan), "--workdir", str(bad)]) == 1
     out = capsys.readouterr().out
@@ -6523,6 +6538,7 @@ def test_an_error_under_the_lock_is_not_taken_for_the_lock_failing(tmp_path):
 
 def test_check_counts_only_what_would_be_sent(monkeypatch, tmp_path, capsys):
     """A finished plan of nine ops printed "9 already applied", then "9 would execute"."""
+    from wanderfill.cli import common
     from wanderfill.cli import main as cli
     from wanderfill.plan.apply import Journal
     from wanderfill.plan.model import fingerprint
@@ -6534,7 +6550,7 @@ def test_check_counts_only_what_would_be_sent(monkeypatch, tmp_path, capsys):
     plan, c, t = _rebuilt(*ops, replies=_tick_replies())
     journal = Journal(tmp_path / f"journal-7-{fingerprint(plan.basis)[:12]}.ndjson")
     journal.note(ops[0], {"result": "OK"})
-    monkeypatch.setattr(cli, "_client", lambda args: c)
+    monkeypatch.setattr(common, "_client", lambda args: c)
     saved = plan.save(tmp_path / "p.json")
 
     def check(rc):
@@ -6566,6 +6582,7 @@ def test_check_calls_everything_at_most_when_the_profile_cannot_be_read(
 
 def test_the_old_key_guidance_is_said_once(monkeypatch, tmp_path, capsys):
     """A paragraph for every trip: thirty trips, thirty copies of it."""
+    from wanderfill.cli import common
     from wanderfill.cli import main as cli
     from wanderfill.plan.apply import apply_plan
     from wanderfill.plan.model import basis_of, fingerprint
@@ -6578,7 +6595,7 @@ def test_the_old_key_guidance_is_said_once(monkeypatch, tmp_path, capsys):
     path.rename(tmp_path / f"journal-7-{fingerprint(plan.basis)[:12]}.ndjson")
     with pytest.raises(DriftError) as info:
         apply_plan(c, plan, workdir=tmp_path, confirm=True)
-    monkeypatch.setattr(cli, "_client", lambda args: c)
+    monkeypatch.setattr(common, "_client", lambda args: c)
     saved = plan.save(tmp_path / "p.json")
     assert cli.main(["check", str(saved), "--workdir", str(tmp_path)]) == 1
     for said in (str(info.value), capsys.readouterr().out):

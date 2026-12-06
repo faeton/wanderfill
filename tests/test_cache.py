@@ -19,6 +19,7 @@ from wanderfill.api import cache as cache_mod
 from wanderfill.api import transport as tr
 from wanderfill.api.cache import ReadCache, summary_of
 from wanderfill.api.client import NomadMania
+from wanderfill.cli import common
 from wanderfill.cli import main as cli
 
 # --------------------------------------------------------------------------
@@ -381,22 +382,39 @@ def test_cache_files_are_private(tmp_path):
 # --------------------------------------------------------------------------
 
 
+# Which (module, function) of cli/ may ask for a cached client. Moving a command to another
+# module moves its row here, and nothing else does.
+CACHED_IN = {("main", "cmd_history"), ("main", "cmd_evidence"), ("main", "cmd_share")}
+
+
+def _client_calls():
+    """Every call of ``_client`` or ``common._client`` in every module of cli/, by function."""
+    for path in sorted(Path(cli.__file__).parent.glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for fn in (n for n in tree.body if isinstance(n, ast.FunctionDef)):
+            for call in (n for n in ast.walk(fn) if isinstance(n, ast.Call)):
+                f = call.func
+                bare = isinstance(f, ast.Name) and f.id == "_client"
+                through = (isinstance(f, ast.Attribute) and f.attr == "_client"
+                           and isinstance(f.value, ast.Name) and f.value.id == "common")
+                if bare or through:
+                    yield path.stem, fn.name, call
+
+
 def test_only_reporting_commands_get_a_cache():
     """plan, apply, check, state, export and delete must see the server.
 
     Drift checks and deletion read-backs against a cached answer would pass
-    for the wrong reason. Asserted on the source so a new ``cached=True``
-    has to be argued for here.
+    for the wrong reason. Asserted on the source of every module of cli/, so a
+    new ``cached=True`` has to be argued for here. A walk that found no ordinary
+    call has read nothing, and must not pass.
     """
-    tree = ast.parse(Path(cli.__file__).read_text())
-    cached_in = set()
-    for fn in (n for n in tree.body if isinstance(n, ast.FunctionDef)):
-        for call in (n for n in ast.walk(fn) if isinstance(n, ast.Call)):
-            if getattr(call.func, "id", None) == "_client" and any(
-                k.arg == "cached" and getattr(k.value, "value", False) for k in call.keywords
-            ):
-                cached_in.add(fn.name)
-    assert cached_in == {"cmd_history", "cmd_evidence", "cmd_share"}
+    calls = list(_client_calls())
+    cached_in = {(module, fn) for module, fn, call in calls if any(
+        k.arg == "cached" and getattr(k.value, "value", False) for k in call.keywords)}
+    assert cached_in == CACHED_IN
+    plain = {(module, fn) for module, fn, call in calls if not call.keywords}
+    assert len(plain) >= 10, plain
 
 
 # --------------------------------------------------------------------------
@@ -806,7 +824,7 @@ def test_history_and_evidence_say_how_many_points_could_not_be_read(
     fine = (10.0, 25.0)
     net.at = {_home(): TimeoutError(), _east(): _tile(2), _home(fine): _tile(1),
               _home(fine, 8): TimeoutError()}
-    monkeypatch.setattr(cli, "_client", lambda args, **kw: NomadMania(
+    monkeypatch.setattr(common, "_client", lambda args, **kw: NomadMania(
         "fake", transport=FakeTransport({
             "regions/get-regions-list-2": {"data": {"1": {"name": "Istanbul"},
                                                     "2": {"name": "Madrid"}}},
@@ -892,7 +910,7 @@ def test_form_queries_read_visits_live_unless_asked(tmp_path, monkeypatch, argv,
         "user/status-quick": {"uid": 5},
         "quickEnter/get-visits-to-region": _visits_reply(9),
     })
-    monkeypatch.setattr(cli, "_client", lambda args, **kw: NomadMania(
+    monkeypatch.setattr(common, "_client", lambda args, **kw: NomadMania(
         "fake", transport=t, cache=ReadCache(tmp_path / "c")))
     rc = cli.main(["history", *argv, "--no-photos", "--out", str(tmp_path / "o")])
     assert rc == 0

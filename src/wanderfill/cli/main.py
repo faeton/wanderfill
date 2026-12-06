@@ -47,12 +47,9 @@ import dataclasses
 import datetime as dt
 import hashlib
 import json
-import os
 import re
-import secrets
 import shlex
 import sys
-import time
 from pathlib import Path
 
 from .. import __version__
@@ -76,132 +73,44 @@ from ..evidence import (
     SMALL_REGION_KM,
 )
 from ..sources.photos_app import CAMERAS, ORIGINS
+from . import common
+from .common import (
+    _CLIENTS,
+    AGAINST_CAMERA,
+    _check_dates,
+    _day_arg,
+    _exit_two,
+    _gap_arg,
+    _homes_arg,
+    _ids_arg,
+    _km_arg,
+    _kmh_arg,
+    _map_errors,
+    _n,
+    _net_flags,
+    _new_plan_path,
+    _now,
+    _print_paths,
+    _progress_printer,
+    _shown,
+    _write_pair,
+    _write_plan,
+)
 
-# A radius in metres would ask for a great many map tiles.
-MAX_RADIUS_KM = 20.0
-DEFAULT_WORKDIR = Path.home() / ".local" / "share" / "wanderfill"
 # Kept here rather than imported so ``--help`` does not load the history module.
 TAX_YEAR_CHOICES = (
     "calendar", "uk", "au", "nz", "in", "za", "us", "es", "pt", "de", "fr", "it", "nl",
 )
 
 
-def read_dotenv(path: Path) -> dict[str, str]:
-    """Parse a ``.env`` file. Deliberately tiny, deliberately not a dependency.
-
-    Handles the two shapes people actually write — ``NM_TOKEN=x`` and
-    ``export NM_TOKEN='x'`` — plus comments and blank lines. It does not do
-    interpolation, multi-line values or ``${OTHER}`` expansion: this file holds
-    one secret, and a parser with features is a parser with surprises.
-
-    Never raises. A malformed line is skipped, because failing to start over a
-    stray character in a file the user cannot see the contents of is a bad
-    half-hour.
-    """
-    out: dict[str, str] = {}
-    try:
-        text = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        # Unreadable, or saved in some other encoding by an editor that meant
-        # well. Either way it is not a token, and it is not worth dying over.
-        return out
-    for line in text.splitlines():
-        s = line.strip()
-        if not s or s.startswith("#"):
-            continue
-        if s.startswith("export "):
-            s = s[7:].lstrip()
-        key, sep, value = s.partition("=")
-        if not sep:
-            continue
-        value = value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
-            value = value[1:-1]
-        out[key.strip()] = value
-    return out
 
 
-def find_token() -> tuple[str, str]:
-    """The token and where it came from, searched in order of explicitness.
-
-    The environment wins, because an explicitly exported variable is somebody
-    saying "this one, now" and a file on disk is not. After that: ``.env`` in
-    the working directory, then in the repository root, so running from a
-    subdirectory still works.
-
-    The source is returned so the CLI can *say* which one it used. A token
-    coming from a file the user forgot they wrote is exactly how the wrong
-    account gets written to, and the plan protocol's account check is the last
-    line of defence, not the first.
-    """
-    env = os.environ.get("NM_TOKEN")
-    if env:
-        return env, "NM_TOKEN in the environment"
-    here = Path.cwd()
-    for folder in (here, *here.parents):
-        candidate = folder / ".env"
-        if candidate.exists():
-            token = read_dotenv(candidate).get("NM_TOKEN", "")
-            if token:
-                return token, str(candidate)
-        if (folder / ".git").exists():
-            break  # do not climb out of the repository looking for secrets
-    return "", ""
 
 
-_CLIENTS: list[NomadMania] = []
 
 
-def _progress_printer():
-    """A ``progress(label, done, total)`` that speaks every ~2 s, and once at the end.
-
-    Line-buffered to stderr so it shows even when stdout is piped somewhere.
-    """
-    last = {"t": 0.0}
-    started = time.monotonic()
-
-    def show(label: str, done: int, total: int) -> None:
-        now = time.monotonic()
-        if done < total and now - last["t"] < 2.0:
-            return
-        last["t"] = now
-        kb = sum(c.t.traffic.wire_bytes for c in _CLIENTS if hasattr(c.t, "traffic"))
-        print(f"  {label} {done}/{total} · {kb / 1024:,.0f} KB · {now - started:.0f}s",
-              file=sys.stderr, flush=True)
-
-    return show
 
 
-def _client(args, *, cached: bool = False) -> NomadMania:
-    """The one place clients are made, and so the one place a cache can be attached.
-
-    ``cached=True`` is for commands that only read and only report: ``history``,
-    ``evidence`` and ``share``. Anything that plans, applies, checks drift,
-    deletes or replaces must see the server, so it never passes it — see api/cache.
-    """
-    token, source = find_token()
-    if not token:
-        sys.exit(
-            "No token. Open nomadmania.com while logged in, run\n"
-            "    localStorage.getItem('token')\n"
-            "in the browser console, and put the value in NM_TOKEN — either\n"
-            "exported in your shell, or in a .env file next to this repo:\n"
-            "    printf \"NM_TOKEN='...'\\n\" > .env && chmod 600 .env\n"
-            "Never paste it into an issue, a gist, or a chat with a model."
-        )
-    if source != "NM_TOKEN in the environment" and not getattr(args, "quiet", False):
-        print(f"token from {_shown(source)}", file=sys.stderr)
-    cache = None
-    if cached:
-        from ..api.cache import ReadCache
-
-        cache = ReadCache(Path(getattr(args, "workdir", None) or DEFAULT_WORKDIR) / "cache",
-                          refresh=getattr(args, "refresh", False))
-    c = NomadMania(token, cache=cache)
-    c.t.traffic.verbose = getattr(args, "verbose_net", False)
-    c.progress = _progress_printer()
-    _CLIENTS.append(c)
-    return c
 
 
 def _resolve_coords(args, catalogue: dict, coords, client: NomadMania | None = None):
@@ -291,13 +200,13 @@ def cmd_whoami(args) -> int:
     whole question: now that a token can come from a file, "the token works" is
     not the same as "the token is the account you think it is".
     """
-    c = _client(args)
+    c = common._client(args)
     print(json.dumps(c.status_quick(), indent=1, ensure_ascii=False)[:2000])
     return 0
 
 
 def cmd_export(args) -> int:
-    c = _client(args)
+    c = common._client(args)
     print("reading catalogue and profile state...", file=sys.stderr)
     regions = c.regions()
     visited = sorted(c.visited_region_ids())
@@ -424,7 +333,7 @@ def cmd_evidence(args) -> int:
         small_spots=args.min_small_spots,
     )
 
-    c = _client(args, cached=True)
+    c = common._client(args, cached=True)
     account = c.account_id()
     print(f"account {account}: reading catalogue and claimed regions...", file=sys.stderr)
     catalogue = c.regions()
@@ -650,7 +559,7 @@ def cmd_history(args) -> int:
     if args.cached is None:
         # Recall can tolerate a stale record; a form cannot. See AGENTS.md §6c.
         args.cached = q == "where"
-    c = _client(args, cached=True)
+    c = common._client(args, cached=True)
     print("reading the country list and region catalogue...", file=sys.stderr)
     catalogue = c.regions()
     flags = c.region_years()
@@ -892,7 +801,7 @@ def cmd_check(args) -> int:
               "This wrote nothing.")
         return 1
 
-    c = _client(args)
+    c = common._client(args)
     ops = plan.to_apply()
     problems = []
     hints = []  # what to do about them, said once
@@ -922,7 +831,7 @@ def cmd_check(args) -> int:
     workdir = Path(args.workdir)
     journal = Journal(workdir / f"journal-{plan.account}-{fingerprint(plan.basis)[:12]}.ndjson")
     try:
-        stuck = open_entries((workdir, DEFAULT_WORKDIR), plan.account)
+        stuck = open_entries((workdir, common.DEFAULT_WORKDIR), plan.account)
         if stuck:
             problems += describe_open(stuck)
             hints.append(CLOSE_BY_HAND)
@@ -1055,41 +964,14 @@ def _print_capture_source(assets, *, off: bool) -> None:
         print(f"  {year}: {models}", file=sys.stderr)
 
 
-def _shown(value: object) -> str:
-    """A path, a name or an error as the terminal gets it: one line, and none of it an order."""
-    from ..plan.model import one_line
-
-    return one_line(str(value).encode("utf-8", "replace").decode("utf-8"))
 
 
-@contextlib.contextmanager
-def _map_errors():
-    """What reading map tiles can raise, as an error in plain words."""
-    try:
-        yield
-    except ImportError as exc:
-        raise WanderfillError(f"map tiles need the geo extra: pip install 'wanderfill[geo]' ({exc})"
-                              ) from None
-    except OSError as exc:
-        raise WanderfillError(f"the map tile cache cannot be used: {exc}") from None
 
 
-@contextlib.contextmanager
-def _exit_two():
-    """Any error of a review is 2: 1 is for the files that its ``plan`` is given."""
-    try:
-        yield
-    except PlanInvalid as exc:
-        raise WanderfillError(str(exc)) from None
 
 
-def _check_dates(args) -> None:
-    if args.until and args.until < args.since:
-        raise WanderfillError(f"--until {args.until} is before --since {args.since}")
 
 
-def _now() -> str:
-    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
 
 def cmd_series_review(args) -> int:
@@ -1132,7 +1014,7 @@ def _series_review(args) -> int:
     radii = sorted({r for r in (0.2, 0.5, 1.0, 2.0) if r < radius} | {radius})
     speeds = default_speeds()
 
-    c = _client(args)  # no cache: what is ticked has to be what is ticked now
+    c = common._client(args)  # no cache: what is ticked has to be what is ticked now
 
     _, assets, _ = _photo_library(args)
     _print_glasses(assets, origins, "--origin own-camera --origin glasses")
@@ -1185,99 +1067,16 @@ def _series_review(args) -> int:
     return 3 if unread else 0
 
 
-def _print_paths(paths: tuple[Path, Path]) -> None:
-    print("\nthe page, if you would rather answer in a browser, and the list it was made from:")
-    for path in paths:
-        print(f"  {_shown(path)}")
 
 
-def _write_pair(out: Path, what: str, made, html: str) -> tuple[Path, Path]:
-    """The page and the list, named by the list's hash, so that no other list is replaced."""
-    name = f"{what}-{made.sha256[:12]}"
-    page, stored = out / f"{name}.html", out / f"{name}.json"
-    text = made.to_json()
-    try:
-        out.mkdir(mode=0o700, parents=True, exist_ok=True)
-        for path in (page, stored):
-            if path.is_symlink():
-                raise WanderfillError(
-                    f"{_shown(path)} is a symbolic link; nothing is written through one")
-        if stored.exists():
-            try:
-                same = type(made).load(stored).sha256 == made.sha256
-            except PlanInvalid:
-                same = False
-            if not same:
-                raise WanderfillError(
-                    f"{_shown(stored)} is there and is not this list; move it away")
-        written: list[tuple[Path, tuple[int, int]]] = []
-        try:
-            for path, content in ((stored, text), (page, html)):
-                new = not os.path.lexists(path)
-                _write_private(path, content, *[written] * new)
-        except BaseException:  # half of a list is none
-            for path, ours in written:
-                if _file_id(path) == ours:
-                    path.unlink(missing_ok=True)
-            raise
-    except OSError as exc:
-        raise WanderfillError(f"{_shown(out)} cannot be written: {_shown(exc)}") from None
-    return page, stored
 
 
-def _file_id(path: Path) -> tuple[int, int] | None:
-    with contextlib.suppress(OSError):
-        st = path.lstat()
-        return st.st_dev, st.st_ino
-    return None
 
 
-def _write_private(
-    path: Path, text: str, owned: list[tuple[Path, tuple[int, int]]] | None = None
-) -> None:
-    """Replace ``path`` whole, by a file nobody else can read.
-
-    Before anything is at ``path``, ``owned`` says which file it will be. An interrupt may
-    come at any moment, and whoever cleans up must not have to guess whose it is.
-    """
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.part")
-    try:
-        _write_part(tmp, text)
-        if owned is not None and (ours := _file_id(tmp)):
-            owned.append((path, ours))
-        tmp.replace(path)
-    except FileExistsError:  # not ours to remove
-        raise
-    except BaseException:
-        tmp.unlink(missing_ok=True)
-        raise
 
 
-def _write_new(path: Path, text: str) -> None:
-    """Make ``path``, whole and private, or raise :class:`FileExistsError` if anything is there.
-
-    A hard link is made only if the name is free, and the file it names is complete: a run
-    that is killed leaves a ``.part``, and never half a file that the next would not replace.
-    """
-    tmp = path.with_name(f".{secrets.token_hex(8)}.part")
-    _write_part(tmp, text)
-    try:
-        os.link(tmp, path)
-    finally:
-        with contextlib.suppress(OSError):  # whichever way that went, it is settled
-            tmp.unlink(missing_ok=True)
 
 
-def _write_part(path: Path, text: str) -> None:
-    """Write a file that is nothing yet, private, where nothing was."""
-    data = text.encode("utf-8")
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(data)
-    except BaseException:
-        path.unlink(missing_ok=True)
-        raise
 
 
 def _print_review(m, ground: int) -> None:
@@ -1350,7 +1149,7 @@ def cmd_series_plan(args) -> int:
     path = _new_plan_path(args, f"plan-series-{args.series}.json")
     manifest = Manifest.load(args.manifest)
     answers, sha256, said = read_answers_said(args.answers, manifest)
-    c = _client(args)
+    c = common._client(args)
     plan = plan_for_series(manifest, answers, args.series, c, answers_sha256=sha256,
                            said=said)
     planned = {op.item for op in plan.ops}
@@ -1415,7 +1214,7 @@ def cmd_series_named(args) -> int:
     from ..plan.review import plan_for_named, shown
 
     path = _new_plan_path(args, f"plan-series-{args.series}.json")
-    plan = plan_for_named(args.series, args.name, args.said, _client(args))
+    plan = plan_for_named(args.series, args.name, args.said, common._client(args))
     if not plan.ops:
         print(f"{shown(args.name)} is already ticked in series {args.series}. "
               "No plan was written.")
@@ -1423,13 +1222,6 @@ def cmd_series_named(args) -> int:
     return _write_series_plan(path, plan, args.series)
 
 
-def _new_plan_path(args, default: str) -> Path:
-    """Where the plan goes. Never where something is, a dangling link included."""
-    path = Path(args.plan or default)
-    if os.path.lexists(path):
-        raise WanderfillError(
-            f"{_shown(path)} exists and is not replaced; name another with --plan")
-    return path
 
 
 def _write_series_plan(path: Path, plan, series: int) -> int:
@@ -1438,16 +1230,8 @@ def _write_series_plan(path: Path, plan, series: int) -> int:
     return 0
 
 
-def _write_plan(path: Path, plan, what: str) -> None:
-    try:
-        _write_new(path, plan.to_json())
-    except OSError as exc:  # also if something came to be there meanwhile
-        raise WanderfillError(
-            f"{_shown(path)} cannot be written: {_shown(exc.strerror or exc)}") from None
-    print(f"{_shown(path)}: {what} for account {plan.account}. Nothing was sent.")
 
 
-AGAINST_CAMERA = "of your glasses, where your phone's camera was not at the time"
 RUN_ID = re.compile(r"\b\d+:\d{4}-\d\d-\d\d:\d{4}-\d\d-\d\d\b")
 TRIP_LEFT_OUT = {  # in the page's words
     "other_origin": "from another camera or another app, which were not used",
@@ -1524,7 +1308,7 @@ def _trips_review(args) -> int:
     if args.fast_kmh is not None:
         speeds["fast_kmh"] = args.fast_kmh
 
-    c = _client(args)  # no cache: what is on the profile has to be what is there now
+    c = common._client(args)  # no cache: what is on the profile has to be what is there now
     library, assets, unplaced = _photo_library(args, unplaced=True)
     # All of it, whatever its date: a run from before `--since` may be the first half of one
     # that is on the list, and what lies between two runs may be years back.
@@ -1788,7 +1572,8 @@ def cmd_trips_plan(args) -> int:
     path = _new_plan_path(args, "plan-trips.json")
     m = TripList.load(args.list)
     answers, sha256 = read_answers(args.answers, m)
-    got = plan_trips(m, answers, _client(args), answers_sha256=sha256, max_rows=args.max_rows)
+    got = plan_trips(m, answers, common._client(args), answers_sha256=sha256,
+                     max_rows=args.max_rows)
     _print_not_made(m, got.not_made)
     if any(m.not_read):
         tiles, photos, skipped = m.not_read
@@ -1907,8 +1692,6 @@ def cmd_trips_answer(args) -> int:
     return 0
 
 
-def _n(n: int, one: str) -> str:
-    return f"{n} {one}" + ("" if n == 1 else "s")
 
 
 def _print_not_made(m, not_made) -> None:
@@ -1934,7 +1717,7 @@ def cmd_state(args) -> int:
     profile with 391 regions: nothing fills KYE or a series in from your visits,
     so an unread list looks identical to a list you have nothing for.
     """
-    c = _client(args)
+    c = common._client(args)
 
     kye = c.kye()
     ticked, total = len(kye.get("visited", [])), kye.get("max", 0)
@@ -2003,7 +1786,7 @@ def cmd_share(args) -> int:
 
     # The cache only ever supplies the catalogue here (its size, for "of 1,381");
     # every number on the card is read live.
-    c = _client(args, cached=True)
+    c = common._client(args, cached=True)
     stats = sh.collect(c, name=args.name)
     if args.anonymous:
         stats.name = ""
@@ -2097,7 +1880,7 @@ def cmd_apply(args) -> int:
         for p in problems:
             print(f"  ✗ {p}")
         return 1
-    c = _client(args)
+    c = common._client(args)
     if not args.confirm:
         print(
             "\nDry run. Nothing was sent.\n"
@@ -2124,7 +1907,7 @@ def cmd_apply(args) -> int:
             confirm=True,
             max_writes=args.max_writes,
             on_progress=progress,
-            also=(DEFAULT_WORKDIR,),
+            also=(common.DEFAULT_WORKDIR,),
             on_read_back=lambda line: print(f"\n{line}", flush=True),
             on_skip=skipped,
         )
@@ -2231,7 +2014,7 @@ def _undo(
         print(line)
     c = args._client
     workdir = Path(args.workdir)
-    dirs = (workdir, DEFAULT_WORKDIR)
+    dirs = (workdir, common.DEFAULT_WORKDIR)
     if not args.confirm:
         try:
             blocks = describe_open(open_entries(dirs, c.account_id()))
@@ -2316,7 +2099,7 @@ def cmd_delete(args) -> int:
     and country counts follow at once; YES and the country row lag by up to an
     hour. The preview prints enough to put each thing back by hand.
     """
-    c = _client(args)
+    c = common._client(args)
     args._client = c
     kind, ident = args.kind, args.id
 
@@ -2474,7 +2257,7 @@ def cmd_sync_header(args) -> int:
     What it costs: every id listed in the preview is dead afterwards, and so is any
     saved plan that names one.
     """
-    c = _client(args)
+    c = common._client(args)
     args._client = c
     ident = args.trip_id
     try:
@@ -2573,75 +2356,18 @@ def cmd_sync_header(args) -> int:
 # ------------------------------------------------------------------ parser
 
 
-def _net_flags(parser) -> None:
-    """``--refresh`` and ``--verbose`` for the commands that may read from the cache."""
-    parser.add_argument("--refresh", action="store_true",
-                        help="ignore the local cache and re-read everything from the server "
-                             "(do this before copying into a form). Coordinates already "
-                             "placed in a region keep it; delete the --cache file to re-ask")
-    parser.add_argument("-v", "--verbose", dest="verbose_net", action="store_true",
-                        help="print every request with its size and time")
 
 
-def _day_arg(text: str) -> dt.date:
-    """One spelling of a day: Python's own parser reads more than one."""
-    with contextlib.suppress(ValueError):
-        if (day := dt.date.fromisoformat(text)).isoformat() == text:
-            return day
-    raise argparse.ArgumentTypeError(f"{text!r} is not YYYY-MM-DD")
 
 
-def _km_arg(text: str) -> float:
-    with contextlib.suppress(ValueError):
-        if 0 < (km := float(text)) <= MAX_RADIUS_KM:  # nor is NaN
-            return km
-    raise argparse.ArgumentTypeError(
-        f"{text!r} is not a distance over 0 and up to {MAX_RADIUS_KM:g} km")
 
 
-def _ids_arg(text: str) -> list[int]:
-    """Region ids, one or more, with commas between."""
-    out = []
-    for part in text.split(","):
-        part = part.strip()
-        if not (part.lstrip("-").isascii() and part.lstrip("-").isdigit() and len(part) <= 9):
-            raise argparse.ArgumentTypeError(f"{part!r} is not a region id")
-        out.append(int(part))
-    return out
 
 
-def _homes_arg(text: str) -> list:
-    """``ID[:FROM[:TO]]``, one or more, with commas between. FROM and TO are inclusive."""
-    from ..plan.trips import Home
-
-    out = []
-    for part in text.split(","):
-        bits = part.strip().split(":")
-        if len(bits) > 3:
-            raise argparse.ArgumentTypeError(f"{part!r} is not ID[:FROM[:TO]]")
-        (region,) = _ids_arg(bits[0])
-        first, last = (_day_arg(b) if b else None for b in [*bits[1:], "", ""][:2])
-        if first and last and first > last:
-            raise argparse.ArgumentTypeError(f"{part!r}: {first} is after {last}")
-        out.append(Home(region, first, last))
-    return out
 
 
-def _gap_arg(text: str) -> int:
-    if text.isascii() and text.isdigit() and len(text) <= 4 and (n := int(text)) >= 1:
-        return n
-    raise argparse.ArgumentTypeError(f"{text!r} is not a whole number of 1 or more")
 
 
-def _kmh_arg(text: str) -> float:
-    """A speed up to the one that no aircraft makes: beyond it nothing would be fast."""
-    from ..plan.review import default_speeds
-
-    top = default_speeds()["impossible_kmh"]
-    with contextlib.suppress(ValueError):
-        if 0 < (kmh := float(text)) <= top:  # nor is NaN
-            return kmh
-    raise argparse.ArgumentTypeError(f"{text!r} is not a speed over 0 and up to {top:g} km/h")
 
 
 def _trips_parser(sub) -> None:
@@ -2919,7 +2645,7 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--until", help="YYYY-MM-DD, latest photo to consider")
     ev.add_argument(
         "--cache",
-        default=str(DEFAULT_WORKDIR / "coords.json"),
+        default=str(common.DEFAULT_WORKDIR / "coords.json"),
         help="coordinate -> region cache, reused between runs and by sweep",
     )
     ev.add_argument("--exhibits", type=int, default=5, help="photos to shortlist per region")
@@ -2976,30 +2702,30 @@ def build_parser() -> argparse.ArgumentParser:
             "history, cross-checked. Writes local files only."
         ),
     )
-    common = argparse.ArgumentParser(add_help=False)
-    _net_flags(common)
-    common.add_argument(
+    shared = argparse.ArgumentParser(add_help=False)
+    _net_flags(shared)
+    shared.add_argument(
         "--cached", action=argparse.BooleanOptionalAction, default=None,
         help="reuse visit records from the local cache. Much less traffic, but an edit "
              "made on the website may not show. Default: on for `where`, off for the "
              "form queries (trips, check, days, absences, list)")
-    common.add_argument("--track", help="CSV/GPX/GeoJSON day-level track")
-    common.add_argument("--library", help="path to a .photoslibrary (default: the standard one)")
-    common.add_argument("--no-photos", action="store_true", help="do not read the Photos library")
-    common.add_argument("--no-profile", action="store_true", help="do not read NomadMania visits")
-    common.add_argument("--bridge", type=int, default=7,
+    shared.add_argument("--track", help="CSV/GPX/GeoJSON day-level track")
+    shared.add_argument("--library", help="path to a .photoslibrary (default: the standard one)")
+    shared.add_argument("--no-photos", action="store_true", help="do not read the Photos library")
+    shared.add_argument("--no-profile", action="store_true", help="do not read NomadMania visits")
+    shared.add_argument("--bridge", type=int, default=7,
                         help="fill same-country gaps of up to N days, labelled 'bridged' (0 = off)")
-    common.add_argument("--fast-kmh", type=float, default=200.0,
+    shared.add_argument("--fast-kmh", type=float, default=200.0,
                         help="timed points faster than this are treated as airborne")
-    common.add_argument("--territories", choices=("separate", "sovereign"),
+    shared.add_argument("--territories", choices=("separate", "sovereign"),
                         help="list territories (Greenland, Canaries…) on their own, or fold "
                              "them into the sovereign (default: separate; sovereign for "
                              "days and absences)")
-    common.add_argument("--out", default="history", help="directory for the output files")
-    common.add_argument("--cache", default=str(DEFAULT_WORKDIR / "coords.json"))
-    common.add_argument("--zoom", type=int, default=10)
-    common.add_argument("--tolerance", type=float, default=0.30)
-    common.add_argument("--no-resolve", action="store_true",
+    shared.add_argument("--out", default="history", help="directory for the output files")
+    shared.add_argument("--cache", default=str(common.DEFAULT_WORKDIR / "coords.json"))
+    shared.add_argument("--zoom", type=int, default=10)
+    shared.add_argument("--tolerance", type=float, default=0.30)
+    shared.add_argument("--no-resolve", action="store_true",
                         help="use only the coordinate cache; do not fetch tiles")
     window = argparse.ArgumentParser(add_help=False)
     window.add_argument("--since",
@@ -3011,22 +2737,22 @@ def build_parser() -> argparse.ArgumentParser:
     pick.add_argument("--exclude", help="leave these out, e.g. eea,ch,uk,us (- subtracts)")
 
     hsub = hs.add_subparsers(dest="query", required=True)
-    w = hsub.add_parser("where", parents=[common], help="a timeline of one period")
+    w = hsub.add_parser("where", parents=[shared], help="a timeline of one period")
     w.add_argument("period", help="2024-03-01..2024-04-15, 2024-03, or 2024")
     w.add_argument("--by", choices=("region", "country"), default="region")
-    t = hsub.add_parser("trips", parents=[common, window, pick],
+    t = hsub.add_parser("trips", parents=[shared, window, pick],
                         help="countries with entry/exit dates (visa forms)")
     t.add_argument("--first", action="store_true", help="only the first trip to each country")
-    hsub.add_parser("check", parents=[common, window, pick],
+    hsub.add_parser("check", parents=[shared, window, pick],
                     help="yes / no evidence for named countries (ESTA)")
-    d = hsub.add_parser("days", parents=[common], help="days present per country in a tax year")
+    d = hsub.add_parser("days", parents=[shared], help="days present per country in a tax year")
     d.add_argument("--year", type=int, help="the year the tax year starts in (default: this year)")
     d.add_argument("--tax-year", default="calendar", choices=sorted(TAX_YEAR_CHOICES))
     d.add_argument("--tax-year-start", help="MM-DD, for a tax year not in the list")
-    a_ = hsub.add_parser("absences", parents=[common, window],
+    a_ = hsub.add_parser("absences", parents=[shared, window],
                          help="time away from a home country (residence, citizenship)")
     a_.add_argument("--home", help="home country code (default: your NomadMania homebase)")
-    hsub.add_parser("list", parents=[common, window, pick], help="every trip, chronologically")
+    hsub.add_parser("list", parents=[shared, window, pick], help="every trip, chronologically")
     hs.set_defaults(func=cmd_history)
 
     sh = sub.add_parser("show", help="print a plan file")
@@ -3037,7 +2763,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     ck = sub.add_parser("check", help="read-only: is this plan still safe to apply?")
     ck.add_argument("plan")
-    ck.add_argument("--workdir", default=str(DEFAULT_WORKDIR))
+    ck.add_argument("--workdir", default=str(common.DEFAULT_WORKDIR))
     ck.set_defaults(func=cmd_check)
 
     _series_parser(sub)
@@ -3094,7 +2820,7 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--allow-trip-owned", action="store_true",
                    help="visit/region: proceed even if a visit belongs to a trip "
                         "(it leaves the trip too)")
-    d.add_argument("--workdir", default=str(DEFAULT_WORKDIR))
+    d.add_argument("--workdir", default=str(common.DEFAULT_WORKDIR))
     d.set_defaults(func=cmd_delete)
 
     y = sub.add_parser(
@@ -3110,14 +2836,14 @@ def build_parser() -> argparse.ArgumentParser:
     y.add_argument("trip_id", type=int, help="the trip, e.g. from `wanderfill export --full`")
     y.add_argument("--confirm", action="store_true", help="actually send it (needs --reason)")
     y.add_argument("--reason", help="why; written into the deletion journal")
-    y.add_argument("--workdir", default=str(DEFAULT_WORKDIR))
+    y.add_argument("--workdir", default=str(common.DEFAULT_WORKDIR))
     y.set_defaults(func=cmd_sync_header)
 
     a = sub.add_parser("apply", help="execute a plan file")
     a.add_argument("plan")
     a.add_argument("--confirm", action="store_true", help="actually write")
     a.add_argument("--max-writes", type=int, default=200)
-    a.add_argument("--workdir", default=str(DEFAULT_WORKDIR))
+    a.add_argument("--workdir", default=str(common.DEFAULT_WORKDIR))
     a.set_defaults(func=cmd_apply)
 
     return p
