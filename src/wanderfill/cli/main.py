@@ -46,169 +46,14 @@ import sys
 from pathlib import Path
 
 from .. import __version__
-from ..api.errors import (
-    PlanInvalid,
-    WanderfillError,
-)
+from ..api.errors import PlanInvalid, WanderfillError
 from .account import add_state_share, add_whoami_export
-from .common import (
-    _CLIENTS,
-    _shown,
-)
+from .common import _CLIENTS, _shown
 from .plans import add_apply, add_show_check
 from .reports import add_reports
 from .series import _series_parser
 from .trips import _trips_parser
 from .undo import add_undo
-
-# ---------------------------------------------------------------- commands
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-# ------------------------------------------------------------------ parser
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 class _Parser(argparse.ArgumentParser):
@@ -229,19 +74,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"wanderfill {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
 
+    # Each module adds its own subcommands, in this order, which is the order of --help.
     add_whoami_export(sub)
-
     add_reports(sub)
-
     add_show_check(sub)
-
     _series_parser(sub)
     _trips_parser(sub)
-
     add_state_share(sub)
-
     add_undo(sub)
-
     add_apply(sub)
 
     return p

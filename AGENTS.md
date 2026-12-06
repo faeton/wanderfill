@@ -1202,6 +1202,14 @@ Left to right, and the invariant is structural rather than a convention:
 | `evidence.py` | read-only. `plan/trips.py` and `plan/trip_list.py` import it for the grade of a run; `plan/apply.py` and `api/` do not |
 | `share.py` | a read-only leaf; nothing in the write path imports it |
 | `api/cache.py` | the slow-link cache for `history`, `evidence` and `share` only |
+| `cli/main.py` | `build_parser`, which has each module add its subcommands in the order of `--help`, `main` and the error printing. Re-exports nothing |
+| `cli/common.py` | the token, `_client` (the one place a client is made, and the cache switch), `DEFAULT_WORKDIR`, the private-file writers, the output helpers, the argument types |
+| `cli/photos.py` | reading the Photos library for the reviews, and what is printed about the glasses and the capture source |
+| `cli/account.py` | `whoami`, `export`, `state`, `share` |
+| `cli/reports.py` | `evidence`, `history`, `sweep`, and `_resolve_coords`, which places their coordinates |
+| `cli/plans.py` | `show`, `check`, `apply` |
+| `cli/undo.py` | `delete`, `sync-header`: the only two ways off the profile |
+| `cli/series.py`, `cli/trips.py` | the `series` and `trips` commands and their parsers; `trips.py` also reads the map tiles, the catalogue and the tracks |
 
 ### Six things that are load-bearing and do not look it
 
@@ -1217,9 +1225,14 @@ Left to right, and the invariant is structural rather than a convention:
 - **The core is stdlib-only.** `shapely`, `mapbox_vector_tile`, `rich` and
   `PIL` are extras, and every one of their imports sits inside the function that
   needs it. Hoisting one to module level breaks the bare install.
-- **A cache reaches only `history`, `evidence` and `share`.** `_client(args,
+- **A cache reaches only `history`, `evidence` and `share`.** `common._client(args,
   cached=True)` is the one switch, and `test_only_reporting_commands_get_a_cache`
-  reads the source to check nobody else flips it. Planning, applying, checking,
+  reads the source of every module of `cli/` to check nobody else flips it: it names
+  the (module, function) pairs, sees `_client` and `common._client` alike, and fails
+  if it found no ordinary call. Every module calls `common._client(...)` and reads
+  `common.DEFAULT_WORKDIR` through the module, never as a copied name, because that
+  is where the tests patch them: a `from .common import _client` would keep its own
+  name and the patch would miss it without a sign. Planning, applying, checking,
   deleting and exporting against a cache would verify against yesterday.
   `client._many` runs reads four at a time; a write must never go through it.
 - **Two tests guard the ethos rather than a behaviour** —

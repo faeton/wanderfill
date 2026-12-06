@@ -20,10 +20,7 @@ import sys
 from pathlib import Path
 
 from ..api.client import MARKS_REGION_FROM, NomadMania
-from ..api.errors import (
-    ApiError,
-    WanderfillError,
-)
+from ..api.errors import ApiError, WanderfillError
 from ..sources.photos_app import CAMERAS
 from . import common
 from .common import (

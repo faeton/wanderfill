@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" class="pmap" role="img" aria-label="An atlas tile of eight regions: two filled, one hatched as transit, one dashed as still open">
+  <defs>
+    <pattern id="HATCH" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="7" height="7" fill="var(--atlas)"/>
+      <line x1="0" y1="0" x2="0" y2="7" stroke="var(--unread)" stroke-width="2.4"/>
+    </pattern>
+    <clipPath id="CLIP"><rect x="10" y="10" width="380" height="280" rx="22"/></clipPath>
+  </defs>
+  <g clip-path="url(#CLIP)" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path class="p-fill" d="M10 10H150L140 70 165 120 90 140 10 120Z"/>
+    <path fill="none" d="M150 10H290L270 60 210 95 165 120 140 70Z"/>
+    <path class="p-fill" d="M290 10H390V130L330 140 300 100 270 60Z"/>
+    <path fill="none" d="M165 120 210 95 270 60 300 100 330 140 280 190 220 170Z"/>
+    <path fill="none" d="M10 120 90 140 165 120 220 170 180 230 120 290H10Z"/>
+    <path fill="url(#HATCH)" d="M220 170 280 190 270 240 200 250 180 230Z"/>
+    <path fill="none" d="M180 230 200 250 270 240 300 290H120Z"/>
+    <path fill="none" stroke-dasharray="2 9" d="M330 140 390 130V290H300L270 240 280 190Z"/>
+  </g>
+  <rect x="10" y="10" width="380" height="280" rx="22" fill="none" stroke="currentColor" stroke-width="7"/>
+  <g class="pmap-l" fill="currentColor">
+    <text x="62" y="82">Aldmoor</text>
+    <text x="318" y="72">Berrow</text>
+    <text x="206" y="219" class="halo">Kestrel</text>
+    <text x="296" y="214">Harrowgate</text>
+    <text x="330" y="258" class="q">?</text>
+  </g>
+</svg>

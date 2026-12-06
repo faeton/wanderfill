@@ -12,12 +12,8 @@ import dataclasses
 import sys
 from pathlib import Path
 
-from ..api.errors import (
-    WanderfillError,
-)
-from .common import (
-    _shown,
-)
+from ..api.errors import WanderfillError
+from .common import _shown
 
 
 def _photo_library(args, *, unplaced: bool = False) -> tuple[Path, list, list]:

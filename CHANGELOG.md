@@ -24,6 +24,11 @@ history has the rest.
 - `series review --origin other` used to read Meta glasses too, for they were `other`.
   It no longer does: add `--origin glasses` to get them back.
 - `export --out` makes the directory it writes into.
+- For anyone changing the package: `cli/main.py` is split into `cli/common.py`,
+  `photos.py`, `account.py`, `reports.py`, `plans.py`, `undo.py`, `series.py` and
+  `trips.py`, with no change in what any command does or says. The entry point is still
+  `wanderfill.cli.main:main`. Code that imported a helper from `cli.main` imports it from
+  its module now, and a test patches `_client` and `DEFAULT_WORKDIR` on `cli.common`.
 
 ## 2026-11-25
 

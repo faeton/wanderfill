@@ -12,9 +12,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ..api.errors import (
-    WanderfillError,
-)
+from ..api.errors import WanderfillError
 from ..sources.photos_app import ORIGINS
 from . import common
 from .common import (

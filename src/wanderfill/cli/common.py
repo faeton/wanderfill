@@ -20,10 +20,7 @@ import time
 from pathlib import Path
 
 from ..api.client import NomadMania
-from ..api.errors import (
-    PlanInvalid,
-    WanderfillError,
-)
+from ..api.errors import PlanInvalid, WanderfillError
 
 # A radius in metres would ask for a great many map tiles.
 MAX_RADIUS_KM = 20.0

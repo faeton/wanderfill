@@ -16,7 +16,7 @@ What it holds, and why each is safe to hold:
 What it will never hold is anything a write is planned or checked against.
 ``plan``, ``apply``, ``check``, ``delete`` and ``sync-header`` build their client without a
 cache, so a drift check or a deletion read-back always sees the server. That
-is enforced where clients are made (``cli.main._client``), not by convention
+is enforced where clients are made (``cli.common._client``), not by convention
 inside this module.
 
 The visit files are a dated record of where somebody was; they are written

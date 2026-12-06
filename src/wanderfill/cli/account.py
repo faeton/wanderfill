@@ -11,9 +11,7 @@ import json
 import sys
 from pathlib import Path
 
-from ..api.errors import (
-    VerificationFailed,
-)
+from ..api.errors import VerificationFailed
 from . import common
 from .common import _net_flags
 
