@@ -4786,3 +4786,14 @@ def test_a_run_on_the_glasses_says_so(tmp_path):
     assert "1 of the 5 photos are of your glasses" in mixed
     plain = run(tmp_path, small(), "return open().runs().map((r) => r.textContent);")
     assert not any("glasses" in t for t in plain)
+
+
+def test_the_file_and_the_page_are_byte_for_byte_what_they_were(tmp_path):
+    """Pinned before the envelope moved to manifest.py: what is saved and shown is unchanged."""
+    m = small()
+    saved = m.save(tmp_path / "t.json").read_bytes()
+    assert saved == m.to_json().encode("utf-8")
+    assert hashlib.sha256(saved).hexdigest() == (
+        "7881234d5b02802cd792df1ad7449698698d7fcf428d7f42cd3a0564e8589327")
+    assert hashlib.sha256(render_page(m).encode()).hexdigest() == (
+        "e7395ab578a22e01ae7810198bc8664e09e8e626c94e7366201f2dd42bc063cb")

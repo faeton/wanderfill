@@ -4202,3 +4202,15 @@ def test_airdrop_is_not_held_against_the_camera():
     shots, _ = review.grade_by_origin([*camera, sent], (), {"own-camera", "airdrop"},
                                       since=dt.date(2026, 1, 1))
     assert {s.uuid: s.kind for s in shots} == {"c": "ground", "sent": "ground"}
+
+
+def test_the_file_and_the_page_are_byte_for_byte_what_they_were(tmp_path):
+    """Pinned before the envelope moved to manifest.py: what is saved and shown is unchanged."""
+    m = manifest(EVERYTHING, coverage=COVERAGE | {"skipped": {12: 3}},
+                 left_out=LEFT_OUT | {"other_origin": 8})
+    saved = m.save(tmp_path / "m.json").read_bytes()
+    assert saved == m.to_json().encode("utf-8")
+    assert hashlib.sha256(saved).hexdigest() == (
+        "8da5d3059f0c718373377ce9b2cf3a4ed086e194e526a06e3ebebe365b243154")
+    assert hashlib.sha256(review.render_page(m).encode()).hexdigest() == (
+        "762f5ec32f4fc99cd68c3b01e390d561ccf7b90f5807604c4edffb64cfc300d3")
