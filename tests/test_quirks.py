@@ -4018,11 +4018,11 @@ def test_sync_trip_header_has_no_caller_but_the_sync_header_command():
         whole = [n for n in ast.walk(tree) if isinstance(n, ast.Constant)
                  and n.value == "sync_trip_header"]
         # the journal's kind; getattr(client, "sync_trip_header") would be a second one
-        assert len(whole) <= (path.name == "main.py"), path
+        assert len(whole) <= (path.name == "undo.py"), path
         assert not any(isinstance(loop, (ast.For, ast.While, ast.comprehension)) and any(
             isinstance(n, ast.Attribute) and n.attr == "sync_trip_header" for n in ast.walk(loop))
             for loop in ast.walk(tree)), path
-    assert set(uses) == {("main.py", "cmd_sync_header"), ("main.py", "run_sync")}
+    assert set(uses) == {("undo.py", "cmd_sync_header"), ("undo.py", "run_sync")}
     assert len(uses) == 2, "one call, seen from the command and from the closure inside it"
     assert posts == [("client.py", "sync_trip_header")]
 
