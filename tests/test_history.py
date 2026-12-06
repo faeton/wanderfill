@@ -810,8 +810,10 @@ def test_cli_end_to_end_reads_only(tmp_path, monkeypatch):
     }
     t = FakeTransport(replies)
     monkeypatch.setattr(common, "_client", lambda args, **kw: NomadMania(token="fake", transport=t))
+    from wanderfill.cli import reports
+
     monkeypatch.setattr(
-        cli,
+        reports,
         "_resolve_coords",
         lambda args, cat, coords, c=None: (
             {k: Resolution(*k, 1, "tile_interior") for k in coords}, cat),
@@ -845,7 +847,7 @@ def test_cli_end_to_end_reads_only(tmp_path, monkeypatch):
 
 
 def test_cli_tax_year_choices_match_the_table():
-    from wanderfill.cli.main import TAX_YEAR_CHOICES
+    from wanderfill.cli.reports import TAX_YEAR_CHOICES
 
     assert set(TAX_YEAR_CHOICES) == set(h.TAX_YEARS)
 

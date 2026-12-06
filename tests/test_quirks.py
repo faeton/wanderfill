@@ -2168,7 +2168,7 @@ def test_regions_touched_includes_trip_members():
 
 def test_year_only_visit_widens_to_a_whole_year_for_date_checks():
     """Comparing a YearOnly to a date raised TypeError and broke `evidence`."""
-    from wanderfill.cli.main import _visit_window
+    from wanderfill.cli.reports import _visit_window
 
     class V:
         def __init__(self, a, b): self.date_from, self.date_to = a, b

@@ -19,7 +19,7 @@ from wanderfill.api import cache as cache_mod
 from wanderfill.api import transport as tr
 from wanderfill.api.cache import ReadCache, summary_of
 from wanderfill.api.client import NomadMania
-from wanderfill.cli import common
+from wanderfill.cli import common, reports
 from wanderfill.cli import main as cli
 
 # --------------------------------------------------------------------------
@@ -384,7 +384,7 @@ def test_cache_files_are_private(tmp_path):
 
 # Which (module, function) of cli/ may ask for a cached client. Moving a command to another
 # module moves its row here, and nothing else does.
-CACHED_IN = {("main", "cmd_history"), ("main", "cmd_evidence"), ("account", "cmd_share")}
+CACHED_IN = {("reports", "cmd_history"), ("reports", "cmd_evidence"), ("account", "cmd_share")}
 
 
 def _client_calls():
@@ -497,7 +497,7 @@ def test_a_stale_catalogue_is_reread_when_the_tiles_know_more(tmp_path, monkeypa
     assert 99 not in stale and cache.served_catalogue
     args = SimpleNamespace(cache=str(tmp_path / "coords.json"), zoom=10, tolerance=0.3,
                            no_resolve=False, refresh=False)
-    known, catalogue = cli._resolve_coords(args, stale, [(7.0, 80.0)], c)
+    known, catalogue = reports._resolve_coords(args, stale, [(7.0, 80.0)], c)
     assert 99 in catalogue
     assert known[(7.0, 80.0)].region == 99
 
@@ -523,10 +523,10 @@ def test_refresh_asks_unresolved_points_again(tmp_path, monkeypatch):
                       {"zoom": 10, "tolerance_deg": 0.3})
     args = SimpleNamespace(cache=str(path), zoom=10, tolerance=0.3, no_resolve=False,
                            refresh=False)
-    cli._resolve_coords(args, {1: {}}, [(7.0, 80.0)])
+    reports._resolve_coords(args, {1: {}}, [(7.0, 80.0)])
     assert asked == []
     args.refresh = True
-    known, _ = cli._resolve_coords(args, {1: {}}, [(7.0, 80.0)])
+    known, _ = reports._resolve_coords(args, {1: {}}, [(7.0, 80.0)])
     assert asked == [(7.0, 80.0)] and known[(7.0, 80.0)].region == 1
 
 
@@ -782,11 +782,11 @@ def test_tile_errors_are_not_saved_to_the_coordinate_cache(tmp_path, monkeypatch
     net = _Tiles(monkeypatch)
     net.at = {_home(): TimeoutError(), _east(): _tile(2), _home(fine): _tile(1)}
     args = _coords_args(tmp_path)
-    known, _ = cli._resolve_coords(args, {1: {}, 2: {}}, [HERE, fine])
+    known, _ = reports._resolve_coords(args, {1: {}, 2: {}}, [HERE, fine])
     assert known[HERE].method == "tile_error" and known[fine].region == 1
     assert set(rs.load_coord_map(args.cache)) == {fine}
     net.at[_home()] = _tile(1)
-    known, _ = cli._resolve_coords(args, {1: {}, 2: {}}, [HERE, fine])
+    known, _ = reports._resolve_coords(args, {1: {}, 2: {}}, [HERE, fine])
     assert known[HERE].region == 1
     assert rs.load_coord_map(args.cache)[HERE].region == 1
 
@@ -808,7 +808,8 @@ def test_a_tile_error_does_not_hide_a_stale_catalogue(tmp_path, monkeypatch):
     cache.put_catalogue({"1": {"id": 1}})
     t = FakeTransport({"regions/get-regions-list-2": {"data": {"1": {"id": 1}, "99": {"id": 99}}}})
     c = NomadMania("fake", transport=t, cache=cache)
-    known, catalogue = cli._resolve_coords(_coords_args(tmp_path), c.regions(), [HERE, inland], c)
+    known, catalogue = reports._resolve_coords(
+        _coords_args(tmp_path), c.regions(), [HERE, inland], c)
     assert 99 in catalogue
     assert known[inland].region == 99 and known[HERE].method == "tile_error"
 
