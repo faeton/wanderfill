@@ -2095,8 +2095,36 @@ def cmd_apply(args) -> int:
                 _print_apply_report(exc.report)
         raise
     _print_apply_report(report)
+    if not report.errors and (hint := _series_hint(ops)):
+        print(hint)
     seen = report.verified
     return 1 if report.errors or seen.get("mismatches") or seen.get("unproven") else 0
+
+
+VISIT_KINDS = ("add_visit", "update_visit", "create_trip")
+
+
+def _series_hint(ops) -> str | None:
+    """The command that asks about the series near the days these visits cover.
+
+    A visit ticks nothing in a series, and the owner asked (2026-12-06) to be
+    reminded of them whenever regions go on, so that none is forgotten. Only a
+    hint: it reads nothing and suggests no item. Full dates only; a year-only or
+    undated visit has no days to look at.
+    """
+    days = []
+    for op in ops:
+        if op.kind not in VISIT_KINDS:
+            continue
+        for d in (op.date_from, op.date_to):
+            if isinstance(d, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
+                days.append(d)
+    if not days:
+        return None
+    return (
+        "\nseries near these days are not ticked by a visit; to be asked about them:\n"
+        f"  wanderfill series review --since {min(days)} --until {max(days)}"
+    )
 
 
 def _visit_snapshot(v) -> dict:

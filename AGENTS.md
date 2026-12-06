@@ -500,6 +500,10 @@ ticked by hand, and let them choose the threshold. Do not pick it for them. That
 from a track. For series from photos, next, a radius only filters the list: it is never
 a yes to the items inside it, whoever chose it, and each item has its own answer.
 
+A visit ticks nothing in a series. When a plan's visits or trips go on, `apply` ends with the
+`series review` command over the days they cover (owner, 2026-12-06): run it then, so that the
+items near new regions are asked about and not forgotten. It is a hint and suggests no item.
+
 **Series from photos are answered by the owner, in the conversation**, as trips are
 ("Asking in the conversation", §5). No command here writes to the profile:
 

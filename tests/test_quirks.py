@@ -6750,3 +6750,16 @@ def test_no_directory_is_ever_removed(monkeypatch, tmp_path, ours):
     exc, _ = _apply(work)
     assert isinstance(exc, DriftError) and "Nothing was sent" in str(exc)
     assert work.is_dir()
+
+
+def test_apply_points_at_the_series_near_the_days_it_wrote():
+    """Owner, 2026-12-06: series near new regions were forgotten until asked for."""
+    from wanderfill.cli.main import _series_hint
+    from wanderfill.plan.model import Op
+
+    trip = Op(kind="create_trip", date_from="2026-12-02", date_to="2026-12-05")
+    visit = Op(kind="add_visit", region=1, date_from="2026-11-30", date_to="2026-12-01")
+    hint = _series_hint([trip, visit, Op(kind="tick_series", series=1, item=2)])
+    assert "series review --since 2026-11-30 --until 2026-12-05" in hint
+    assert _series_hint([Op(kind="add_visit", region=1, date_from="2019")]) is None
+    assert _series_hint([Op(kind="mark_kye", item=570)]) is None
