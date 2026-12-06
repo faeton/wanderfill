@@ -50,7 +50,7 @@ from ..api.client import _whole as _live_id
 from ..api.errors import AccountMismatch, DriftError, PlanInvalid, VerificationFailed
 from ..geo.tiles import SeriesPoint, haversine_km, neighbourhood
 from ..sources.photos_app import ORIGINS, Origin, PhotoAsset
-from .manifest import Stored, fill_page
+from .manifest import Stored, check_answers_header, fill_page
 from .manifest import canonical as _canonical
 from .manifest import date as _date
 from .manifest import fields as _fields
@@ -1050,17 +1050,8 @@ def read_answers_said(
     raw = _json_of(data, path, "answers file")
     known = {_key(c): (c.series, c.item) for c in manifest.candidates}
     try:
-        _fields(raw, ("format", "account", "manifest", "answers"), "the answers file",
-                ("via", "said"))
-        if type(raw["format"]) is not int or raw["format"] != ANSWERS_FORMAT:
-            raise ValueError(f"format {_r(raw['format'])} is not {ANSWERS_FORMAT}, "
-                             "the one this reads")
-        if type(raw["account"]) is not int or raw["account"] != manifest.account:
-            raise ValueError(f"these are answers for account {_r(raw['account'])}, and the list "
-                             f"is for account {manifest.account}")
-        if raw["manifest"] != manifest.sha256:
-            raise ValueError("these are answers to another list than this one; open the page that "
-                             "was made with this list, and answer that")
+        check_answers_header(raw, ("answers",), account=manifest.account,
+                             sha256=manifest.sha256, answers_format=ANSWERS_FORMAT)
         answers = raw["answers"]
         if not isinstance(answers, dict):
             raise ValueError(f"answers must be an object, not {_r(answers)}")

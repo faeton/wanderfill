@@ -169,3 +169,22 @@ def fill_page(template: str, data: object) -> str:
     before, after = text.split(PAGE_DATA)
     return before + escape_data(data) + after
 
+
+def check_answers_header(
+    raw: object, body: Sequence[str], *, account: int, sha256: str, answers_format: int
+) -> None:
+    """The fields every answers file has, of whichever list: or :class:`ValueError`.
+
+    ``body`` are the fields of its own kind; ``via`` and ``said`` may be there too. The
+    file is in the format this reads, for this account, and to the list of this hash.
+    """
+    fields(raw, ("format", "account", "manifest", *body), "the answers file", ("via", "said"))
+    if type(raw["format"]) is not int or raw["format"] != answers_format:
+        raise ValueError(f"format {_r(raw['format'])} is not {answers_format}, "
+                         "the one this reads")
+    if type(raw["account"]) is not int or raw["account"] != account:
+        raise ValueError(f"these are answers for account {_r(raw['account'])}, and the list "
+                         f"is for account {account}")
+    if raw["manifest"] != sha256:
+        raise ValueError("these are answers to another list than this one; open the page that "
+                         "was made with this list, and answer that")

@@ -4797,3 +4797,20 @@ def test_the_file_and_the_page_are_byte_for_byte_what_they_were(tmp_path):
         "7881234d5b02802cd792df1ad7449698698d7fcf428d7f42cd3a0564e8589327")
     assert hashlib.sha256(render_page(m).encode()).hexdigest() == (
         "e7395ab578a22e01ae7810198bc8664e09e8e626c94e7366201f2dd42bc063cb")
+
+
+
+@pytest.mark.parametrize("wrong, says", [
+    ({"format": 2}, "format 2 is not 1"),
+    ({"account": 99}, "answers for account 99"),
+    ({"manifest": "0" * 64}, "answers to another list"),
+    ({"extra": 1}, "a field 'extra'"),
+])
+def test_an_answers_file_for_another_list_is_refused_as_for_the_series(tmp_path, wrong, says):
+    """In the same words as tests/test_review.py ANOTHER_LIST: one code checks both."""
+    m = small()
+    raw = {"format": 1, "account": m.account, "manifest": m.sha256, "runs": {}, "cuts": {}} | wrong
+    path = tmp_path / "a.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(PlanInvalid, match=re.escape(says)):
+        read_answers(path, m)

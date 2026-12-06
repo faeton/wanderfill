@@ -30,6 +30,7 @@ from ..sources.photos_app import CAMERAS, PhotoAsset
 from .manifest import (
     Stored,
     canonical,
+    check_answers_header,
     date,
     fill_page,
     json_of,
@@ -920,17 +921,8 @@ def read_answers(path: str | Path, trip_list: TripList) -> tuple[Answers, str]:
     data = read_bytes(path, "answers file", limit=MAX_ANSWERS_BYTES)
     raw = json_of(data, path, "answers file")
     try:
-        _fields(raw, ("format", "account", "manifest", "runs", "cuts"), "the answers file",
-                ("via", "said"))
-        if type(raw["format"]) is not int or raw["format"] != ANSWERS_FORMAT:
-            raise ValueError(f"format {_r(raw['format'])} is not {ANSWERS_FORMAT}, "
-                             "the one this reads")
-        if type(raw["account"]) is not int or raw["account"] != trip_list.account:
-            raise ValueError(f"these are answers for account {_r(raw['account'])}, and the list "
-                             f"is for account {trip_list.account}")
-        if raw["manifest"] != trip_list.sha256:
-            raise ValueError("these are answers to another list than this one; open the page that "
-                             "was made with this list, and answer that")
+        check_answers_header(raw, ("runs", "cuts"), account=trip_list.account,
+                             sha256=trip_list.sha256, answers_format=ANSWERS_FORMAT)
         runs_in, cuts_in = in_view(trip_list)
         runs = _read_each(raw["runs"], "runs", {r.id: r for r in runs_in}, _run_answer,
                           hidden={r.id for r in trip_list.runs})

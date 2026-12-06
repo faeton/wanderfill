@@ -4226,3 +4226,22 @@ def test_both_lists_are_saved_and_shown_by_one_envelope():
         assert issubclass(cls, shared.Stored)
         for name in ("sha256", "_stored", "to_json", "save"):
             assert name not in vars(cls), (cls, name)
+
+
+
+ANOTHER_LIST = [  # the same words for the trips list: tests/test_trips.py
+    ({"format": 2}, "format 2 is not 1"),
+    ({"account": 99}, "answers for account 99"),
+    ({"manifest": "0" * 64}, "answers to another list"),
+    ({"extra": 1}, "a field 'extra'"),
+]
+
+
+@pytest.mark.parametrize("wrong, says", ANOTHER_LIST)
+def test_an_answers_file_for_another_list_is_refused(tmp_path, wrong, says):
+    m = manifest([candidate(1)])
+    raw = {"format": 1, "account": m.account, "manifest": m.sha256, "answers": {}} | wrong
+    path = tmp_path / "a.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(PlanInvalid, match=re.escape(says)):
+        review.read_answers(path, m)
