@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wanderfill: keep your NomadMania profile true to where you've been</title>
+<meta name="description" content="An unofficial, open-source tool that reads the Photos library on your Mac, asks you about each stay it finds, and updates your NomadMania profile only through a plan you approve.">
+<meta property="og:title" content="wanderfill">
+<meta property="og:description" content="Keep your NomadMania profile true to where you've been. It asks; it never guesses.">
+<meta property="og:image" content="https://faeton.github.io/wanderfill/og.png">
+<meta property="og:url" content="https://faeton.github.io/wanderfill/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#EEF1EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121815" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="site-head"><div class="wrap">
+  <a class="brand" href="./" aria-label="wanderfill, home"><picture><source srcset="brand/lockup-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="brand/lockup-on-light.svg" alt="wanderfill" width="332" height="64"></picture></a>
+  <nav class="site-nav" aria-label="Main"><a href="start.html">Get started</a><a href="agent.html">Your agent</a><a href="guide.html">Guide</a><a href="faq.html">FAQ</a><a href="https://github.com/faeton/wanderfill">GitHub</a></nav>
+</div></header>
+
+<main id="main">
+<div class="wrap">
+  <section class="hero">
+    <div>
+      <h1>Fill in the map you <em>actually</em> travelled.</h1>
+      <p class="lede">wanderfill reads the Photos library on your Mac, finds the stays in it, and asks you about each one. Your NomadMania profile changes only after you have read the plan and said yes.</p>
+      <div class="btns"><a class="btn pri" href="start.html">Get started</a><a class="btn sec" href="agent.html">See a session with an agent</a></div>
+    </div>
+    <div class="mapbox">
+{{MAP}}
+      <div class="legend">
+        <div><span class="key f"></span><span><b>Aldmoor, Berrow</b><br>Photos on 5 and on 2 days. You answered: a good visit, a minimal one.</span></div>
+        <div><span class="key h"></span><span><b>Kestrel</b><br>Photos at travel speed. A transit is stored and does not mark the region.</span></div>
+        <div><span class="key o"></span><span><b>Harrowgate</b><br>No later photo shows you left. It waits for your words.</span></div>
+      </div>
+      <p class="muted" style="margin:0;font-size:13px">A made-up journey. Nothing on this site comes from a real profile.</p>
+    </div>
+  </section>
+
+  <section class="steps" aria-label="How it works">
+    <div class="step"><b>Read</b><h3>Your photos</h3><p>Days on the ground strictly inside one region, by your own camera, placed on NomadMania's live map.</p></div>
+    <div class="step"><b>Ask</b><h3>Your answers</h3><p>Each stay is a question to you. "I don't remember" is a final answer, and a blank is never a guess.</p></div>
+    <div class="step"><b>Plan</b><h3>Your yes</h3><p>Every change goes into a file you read before anything is sent, bound to your account.</p></div>
+    <div class="step"><b>Check</b><h3>The read-back</h3><p>After writing, it reads your profile back and tells you what came out, including what went wrong.</p></div>
+  </section>
+
+  <section class="band">
+    <header>
+      <p class="kick">What it does</p>
+      <h2>Five jobs, two of them writes</h2>
+      <p class="lede">The jobs that write to your profile go through a plan and your yes. The other three only read your profile and your photos, and write files on your Mac.</p>
+    </header>
+    <div class="jobs">
+      <a class="job" href="guide.html#trips"><span class="tag w">writes, after your yes</span><h3>Trips from your photos</h3><p>The stays your photos show become trips with real dates, once you have said what each one was.</p></a>
+      <a class="job" href="guide.html#series"><span class="tag w">writes, after your yes</span><h3>Series ticks</h3><p>UNESCO sites, capitals and the other series, near your photos. You say which ones you saw.</p></a>
+      <a class="job" href="guide.html#evidence"><span class="tag">read-only</span><h3>A proof dossier</h3><p>For NomadMania's verification: which of your regions your photos can back up, and which are thin.</p></a>
+      <a class="job" href="guide.html#history"><span class="tag">read-only</span><h3>Travel history for forms</h3><p>Countries and dates for a visa form, ESTA or a tax year, without dropping a row to make it tidy.</p></a>
+      <a class="job" href="guide.html#share"><span class="tag">read-only</span><h3>A card of your numbers</h3><p>UN, ATLAS and NM regions, rank, DARE and KYE, with a map, as images to post yourself.</p></a>
+      <a class="job" href="agent.html"><span class="tag">optional</span><h3>With an AI agent</h3><p>Claude Code or Codex runs the commands, asks you the questions and keeps your replies word for word.</p></a>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="split">
+      <div class="note">
+        <h3>What it will never do</h3>
+        <ul>
+          <li>Name a place, a date or a route you did not give it.</li>
+          <li>Fill the gap between two photos, however obvious the route looks.</li>
+          <li>Delete anything, except one item you name by its id and confirm.</li>
+          <li>Ask for your password, or send your token anywhere but NomadMania.</li>
+          <li>Send anything at all to anyone else. No telemetry, no hosted version.</li>
+        </ul>
+      </div>
+      <div class="warn">
+        <h3>Before you start</h3>
+        <ul>
+          <li>It is <strong>unofficial</strong> and uses NomadMania's undocumented API, which can change without notice.</li>
+          <li>It writes to your <strong>real, publicly ranked profile</strong>.</li>
+          <li>NomadMania may suspend accounts at their discretion. That risk is yours.</li>
+          <li>The token it uses is a full-power credential, valid for a year.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <header>
+      <p class="kick">Who it is for</p>
+      <h2>Travel you did, not travel you wish you had</h2>
+      <p class="lede">It exists so you don't have to re-enter years of travel by hand. It is built so that claiming a place you never visited takes more effort than leaving it out. If that is what you came for, this is the wrong tool.</p>
+    </header>
+    <div class="btns"><a class="btn pri" href="start.html">Get started</a><a class="btn sec" href="faq.html">Read the FAQ</a></div>
+  </section>
+</div>
+</main>
+
+<footer class="site-foot"><div class="wrap">
+  <p>Unofficial and unaffiliated. NomadMania is a trademark of NomadMania OÜ, who do not endorse or support this project. Please don't contact them about it.</p>
+  <nav aria-label="Footer"><a href="https://github.com/faeton/wanderfill">Source on GitHub</a><a href="https://github.com/faeton/wanderfill#readme">README</a><a href="https://github.com/faeton/wanderfill/blob/main/LICENSE">Apache 2.0</a></nav>
+</div></footer>
+</body>
+</html>

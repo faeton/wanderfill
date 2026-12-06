@@ -94,3 +94,22 @@ def _print_capture_source(assets, *, off: bool) -> None:
         models = ", ".join(f"{name} {n}" for name, n in
                            sorted(table[year].items(), key=lambda kv: -kv[1]))
         print(f"  {year}: {models}", file=sys.stderr)
+
+
+def _graded(args, origins, *, hint: str, spans, speeds, since, until=None,
+            unplaced: bool = False) -> tuple[Path, list, list, list, int]:
+    """The library read, its glasses said, and the shots of ``origins`` graded, for a review.
+
+    One place for the start of both reviews, so that the glasses are printed as counted
+    exactly when they are graded. ``since`` and ``until`` are what
+    :func:`~wanderfill.plan.review.grade_by_origin` takes; ``hint`` is how to count the
+    glasses with this command. Returns the library's path, its photos, those with no
+    place (with ``unplaced`` only), the shots, and how many photos of other origins.
+    """
+    from ..plan.review import grade_by_origin
+
+    library, assets, nowhere = _photo_library(args, unplaced=unplaced)
+    _print_glasses(assets, origins, hint)
+    shots, other = grade_by_origin(assets, spans, origins, since=since, until=until, **speeds)
+    return library, assets, nowhere, shots, other
+

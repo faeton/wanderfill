@@ -42,7 +42,7 @@ from .common import (
     _write_pair,
     _write_plan,
 )
-from .photos import _photo_library, _print_glasses
+from .photos import _graded
 
 RUN_ID = re.compile(r"\b\d+:\d{4}-\d\d-\d\d:\d{4}-\d\d-\d\d\b")
 
@@ -99,7 +99,7 @@ def cmd_trips_review(args) -> int:
 def _trips_review(args) -> int:
     from ..geo.resolve import RegionResolver
     from ..geo.tiles import TileReader
-    from ..plan.review import default_speeds, grade_by_origin, load_spans
+    from ..plan.review import default_speeds, load_spans
     from ..plan.trip_list import build_list, home_ranges, left_out, render_page
     from ..plan.trip_plan import trips_listed, visits_in
     from ..plan.trips import (
@@ -123,12 +123,12 @@ def _trips_review(args) -> int:
         speeds["fast_kmh"] = args.fast_kmh
 
     c = common._client(args)  # no cache: what is on the profile has to be what is there now
-    library, assets, unplaced = _photo_library(args, unplaced=True)
+    origins = sorted({"own-camera", *(args.origin or ())})  # the camera is always read
     # All of it, whatever its date: a run from before `--since` may be the first half of one
     # that is on the list, and what lies between two runs may be years back.
-    origins = sorted({"own-camera", *(args.origin or ())})  # the camera is always read
-    _print_glasses(assets, origins, "--origin glasses")
-    shots, _ = grade_by_origin(assets, spans, origins, since=dt.date.min, **speeds)
+    library, assets, unplaced, shots, _ = _graded(
+        args, origins, hint="--origin glasses", spans=spans, speeds=speeds, since=dt.date.min,
+        unplaced=True)
     mine = {a.uuid: a for a in assets if a.origin in origins}
     in_dates = lambda day: args.since <= day <= (args.until or day)  # noqa: E731
     other = sum(a.origin not in origins and in_dates(a.date) for a in assets)

@@ -2133,3 +2133,17 @@ def test_a_stay_on_the_glasses_alone_says_so_in_ask_and_in_the_plan(site, capsys
     (op,) = Plan.load("plan-trips.json").ops
     proof = " ".join(p["detail"] for p in op.proof)
     assert proof.count("none of your camera") == 1
+
+
+def test_both_reviews_start_from_one_reading_of_the_library():
+    """The glasses are printed as counted exactly where they are graded, in both reviews."""
+    import ast
+
+    from wanderfill.cli import photos as cli_photos
+
+    for module in ("series", "trips"):
+        source = (Path(cli_photos.__file__).parent / f"{module}.py").read_text(encoding="utf-8")
+        called = {n.func.id for n in ast.walk(ast.parse(source))
+                  if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+        assert "_graded" in called, module
+        assert not called & {"_photo_library", "_print_glasses", "grade_by_origin"}, module

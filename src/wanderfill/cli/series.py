@@ -30,7 +30,7 @@ from .common import (
     _write_pair,
     _write_plan,
 )
-from .photos import _photo_library, _print_glasses
+from .photos import _graded
 
 
 def cmd_series_review(args) -> int:
@@ -52,7 +52,6 @@ def _series_review(args) -> int:
         count_skipped,
         default_speeds,
         find_candidates,
-        grade_by_origin,
         harvest,
         left_out,
         load_spans,
@@ -75,10 +74,9 @@ def _series_review(args) -> int:
 
     c = common._client(args)  # no cache: what is ticked has to be what is ticked now
 
-    _, assets, _ = _photo_library(args)
-    _print_glasses(assets, origins, "--origin own-camera --origin glasses")
-    shots, other = grade_by_origin(
-        assets, spans, origins, since=args.since, until=args.until, **speeds)
+    _, _, _, shots, other = _graded(
+        args, origins, hint="--origin own-camera --origin glasses", spans=spans, speeds=speeds,
+        since=args.since, until=args.until)
 
     tiles = 0
     show = _progress_printer()

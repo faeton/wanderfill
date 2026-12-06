@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get started · wanderfill</title>
+<meta name="description" content="What you need, how to install wanderfill, how to store your NomadMania token safely, and the first commands to run. Nothing here changes your profile.">
+<meta property="og:title" content="Get started with wanderfill">
+<meta property="og:image" content="https://faeton.github.io/wanderfill/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#EEF1EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121815" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="site-head"><div class="wrap">
+  <a class="brand" href="./" aria-label="wanderfill, home"><picture><source srcset="brand/lockup-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="brand/lockup-on-light.svg" alt="wanderfill" width="332" height="64"></picture></a>
+  <nav class="site-nav" aria-label="Main"><a href="start.html" aria-current="page">Get started</a><a href="agent.html">Your agent</a><a href="guide.html">Guide</a><a href="faq.html">FAQ</a><a href="https://github.com/faeton/wanderfill">GitHub</a></nav>
+</div></header>
+
+<main id="main" class="wrap">
+  <header class="page-head">
+    <p class="kick">Get started</p>
+    <h1>From nothing to a first look</h1>
+    <p class="lede">About fifteen minutes. Nothing on this page changes your NomadMania profile: it installs the tool, stores your token, and reads.</p>
+  </header>
+
+  <div class="layout">
+    <nav class="toc" aria-label="On this page">
+      <p>On this page</p>
+      <a href="#need">What you need</a>
+      <a href="#install">Install</a>
+      <a href="#token">Your token</a>
+      <a href="#check">Check the account</a>
+      <a href="#snapshot">A snapshot</a>
+      <a href="#first">First things to try</a>
+      <a href="#next">Next</a>
+    </nav>
+
+    <div class="prose">
+      <p>With an AI agent you can skip most of this: open Claude Code or Codex in the folder after the install step and say <em>"Onboard me to wanderfill."</em> It walks you through the same steps. See <a href="agent.html">Your agent</a>.</p>
+
+      <h2 id="need">What you need</h2>
+      <ul>
+        <li><strong>A Mac with the Photos app, holding your photos.</strong> Trips, series and the proof dossier read the Photos library on that Mac and nothing else. With iCloud Photos that happens once your phone has synced. The terminal app may need Full Disk Access (System Settings → Privacy &amp; Security).</li>
+        <li><strong>Python 3.10 or later, and git.</strong> <code>python3 --version</code> says which Python you have.</li>
+        <li><strong>A NomadMania account</strong>, logged in in a browser, to copy the token from.</li>
+        <li><strong>An AI agent, if you want one.</strong> It has to run on that same Mac with a shell: Claude Code or the Codex CLI. Without one, the reviews write a page you answer in your browser.</li>
+      </ul>
+      <div class="note"><p><strong>No Mac, or photos kept elsewhere?</strong> With only the token you can still look up your profile, make a card of your numbers, and answer travel-history questions from your profile and a GPX, CSV or GeoJSON track. Nothing that writes works without the photos.</p></div>
+
+      <h2 id="install">Install</h2>
+      <p>It is not on PyPI, so <code>pip install wanderfill</code> gets you nothing, or somebody else's package. Install from a clone, which is also where an agent finds its instructions:</p>
+      <div class="code"><pre><code>git clone https://github.com/faeton/wanderfill
+cd wanderfill
+python3 -m venv .venv
+.venv/bin/pip install -e ".[all]"
+source .venv/bin/activate
+wanderfill --version</code></pre></div>
+      <p class="muted">Every command below assumes you are in that folder with the venv active. In a new terminal, run <code>source .venv/bin/activate</code> again.</p>
+
+      <h2 id="token">Your token, stored safely</h2>
+      <p>wanderfill uses the same token the NomadMania website uses. It is valid for a year and can do anything your account can, so it goes in Keychain or a private file on your Mac, and nowhere else. The password is never needed.</p>
+      <ol>
+        <li>On nomadmania.com, logged in, open the browser's developer console and run this. It puts the token on the clipboard without showing it:
+          <div class="code"><pre><code>copy(localStorage.getItem('token'))</code></pre></div>
+        </li>
+        <li>Store it. In Keychain, which keeps it out of files a backup would sweep up:
+          <div class="code"><pre><code>security add-generic-password -s wanderfill -a nomadmania -w
+export NM_TOKEN=$(security find-generic-password -s wanderfill -a nomadmania -w)</code></pre></div>
+          The first command asks you to paste it. The <code>export</code> lasts for one terminal. Or in a <code>.env</code> file in the folder, readable by you alone from the moment it exists:
+          <div class="code"><pre><code>(umask 077; set -C; printf "NM_TOKEN='%s'\n" "$(pbpaste)" &gt; .env)
+pbcopy &lt; /dev/null</code></pre></div>
+          The second line clears the clipboard. <code>.env</code> is ignored by git.
+        </li>
+      </ol>
+      <div class="warn"><p><strong>Never paste the token into a chat</strong>, an issue, a gist or a message, and not to an AI agent either. If it ends up somewhere, log out of NomadMania and back in: that issues a new one.</p></div>
+
+      <h2 id="check">Check the account</h2>
+      <div class="code"><pre><code>wanderfill whoami</code></pre></div>
+      <p>It names the account and says where the token came from. Make sure the account is yours: every plan is bound to its id. If the token is refused, the browser was probably logged out when you copied it.</p>
+
+      <h2 id="snapshot">A snapshot of your profile</h2>
+      <div class="code"><pre><code>wanderfill export --full --out workspace/profile-$(date +%F).json</code></pre></div>
+      <p>It records your marked regions, DARE areas, countries and every visit, so you can compare against it later. It is slow, and read-only. It is a snapshot and not a backup: trips' own records and series are not in it, and nothing restores from it.</p>
+
+      <h2 id="first">First things to try</h2>
+      <div class="table"><table>
+        <thead><tr><th>you have</th><th>try</th><th>what you get</th></tr></thead>
+        <tbody>
+          <tr><td>the token</td><td><code>wanderfill share</code></td><td>your UN, ATLAS and NM numbers as images, in <code>share/</code></td></tr>
+          <tr><td>the token</td><td><code>wanderfill history list --since 2025 --no-photos</code></td><td>your trips by country, from the profile</td></tr>
+          <tr><td>Photos on this Mac</td><td><code>wanderfill evidence --check-dates</code></td><td>which of your regions your photos can back up, in <code>evidence/</code></td></tr>
+          <tr><td>Photos, and time to answer questions</td><td><code>wanderfill trips review --since 2025-01-01 --no-track</code></td><td>the stays your photos show, to answer. Pick a short stretch you remember well.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="muted">The first run that reads photos fetches a lot of map tiles. Later runs reuse them.</p>
+
+      <h2 id="next">Next</h2>
+      <p>Every write goes the same way: a review, your answers, a plan, <code>show</code>, <code>check</code>, your yes, then <code>apply</code>, which reads your profile back. The <a href="guide.html">guide</a> walks through each job, and <a href="agent.html">Your agent</a> shows what it looks like with Claude Code or Codex doing the typing.</p>
+      <p>Three things surprise people, so read them before your first answer: a transit is stored and does not mark the region, a stay is written only once it is over, and dating an old visit can make your YES score worse. The <a href="faq.html">FAQ</a> explains each.</p>
+    </div>
+  </div>
+</main>
+
+<footer class="site-foot"><div class="wrap">
+  <p>Unofficial and unaffiliated. NomadMania is a trademark of NomadMania OÜ, who do not endorse or support this project. Please don't contact them about it.</p>
+  <nav aria-label="Footer"><a href="https://github.com/faeton/wanderfill">Source on GitHub</a><a href="https://github.com/faeton/wanderfill#readme">README</a><a href="https://github.com/faeton/wanderfill/blob/main/LICENSE">Apache 2.0</a></nav>
+</div></footer>
+</body>
+</html>
