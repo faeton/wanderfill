@@ -2111,3 +2111,24 @@ def test_glasses_show_a_stay_only_with_origin_glasses(site):
     m, _ = listed("--origin", "glasses", out="out2")
     assert 5 in by_region(m) and m.params["origins"] == ["glasses", "own-camera"]
     assert m.left_out["other_origin"] == 0
+
+
+def test_a_stay_on_the_glasses_alone_says_so_in_ask_and_in_the_plan(site, capsys):
+    """The page, `trips ask` and the plan's proof all say a run rests on the glasses."""
+    glasses = "com.facebook.stellaapp"
+    photos(*[dataclasses.replace(p, importer=glasses) if p.uuid.split("-")[1] == "5" else p
+             for p in JOURNEY])
+    capsys.readouterr()
+    m, path = listed("--origin", "glasses")
+    assert "1 run resting on photos of your glasses alone" in capsys.readouterr().out
+    five = by_region(m)[5]
+    assert five.glasses == five.photos and all(r.glasses == 0 for r in m.runs if r.region != 5)
+    q = ask_json(path, capsys=capsys)
+    (row,) = [r for t in q["groups"] for r in t["runs"] if r["region"] == 5]
+    assert row["glasses"] == five.photos and "none of your camera" in row["glasses_words"]
+    assert run_cli("trips", "ask", path) == 0
+    assert "none of your camera" in capsys.readouterr().out
+    assert do_plan(m=(m, path)) == 0
+    (op,) = Plan.load("plan-trips.json").ops
+    proof = " ".join(p["detail"] for p in op.proof)
+    assert proof.count("none of your camera") == 1

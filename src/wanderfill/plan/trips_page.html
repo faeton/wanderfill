@@ -546,6 +546,8 @@ const Trips = (() => {
     clock: () => "Its photos have two clocks, over 12 hours apart, so its dates are not certain.",
     there: (d) => "It is on your profile already, with these dates: " + d + ".",
     conflict: () => "Conflict: a photo of one of these days has an impossible jump.",
+    "against camera": () => "Against your camera: a photo of your glasses on one of these days " +
+      "is placed here, where your phone's camera was not at the time.",
     "evidence thin": () => "Evidence thin: few photos, or close together in time or place.",
     "fast near": () => "Fast: a photo at travel speed within 6 hours before, after or during it.",
     track: (d, data) => "Your track file has " + d.replace(/\bregion (-?\d+)/g, (_, id) =>
@@ -892,6 +894,12 @@ const Trips = (() => {
     if (run.silent.length) out.push("Days with no photo: " + dayList(run.silent));
     out.push(plural(run.photos, "photo") + (run.photos === 1 ? ": " + clockText(run.first_photo)
       : ". First: " + clockText(run.first_photo) + ". Last: " + clockText(run.last_photo)));
+    if (run.glasses) {
+      out.push(run.glasses === run.photos
+        ? "Every photo is of your glasses, with your phone's position: none is of your camera"
+        : run.glasses + " of the " + run.photos + " photos are of your glasses, with your " +
+          "phone's position");
+    }
     out.push("Evidence: " + run.evidence + ", " + GRADES[run.evidence]);
     if (!data.visits[run.region].length) out.push("No visit to this region is on your profile");
     return out;
@@ -998,6 +1006,7 @@ const Trips = (() => {
     no_utc: "with no absolute time",
     span_none: "in a stretch you said not to use",
     conflict: "beside an impossible jump",
+    against_camera: "of your glasses, where your phone's camera was not at the time",
     fast: "taken at travel speed",
     span_airports: "in a layover you named",
     unread: "where the map could not be read",

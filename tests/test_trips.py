@@ -50,6 +50,7 @@ from wanderfill.plan.trips import (
     Place,
     Run,
     SweepRow,
+    against_camera_in,
     boundaries,
     evidence_grade,
     find_runs,
@@ -4236,7 +4237,8 @@ def test_every_reason_and_flag_is_said_in_plain_words(tmp_path):
         "across: it ends after --until 2026-05-30": "after the last day you asked for",
         "clock: its photos have two clocks over 12 hours apart": "12 hours apart",
         "there: visit 7, 2026-05-10 to 2026-05-11": "on your profile already",
-        "conflict": "impossible", "evidence thin": "few", "fast near": "travel speed",
+        "conflict": "impossible", "against camera": "your phone's camera was not",
+        "evidence thin": "few", "fast near": "travel speed",
         "track: 2026-05-12 in region 2, 2026-05-13 in region 77, 2026-05-14 in no known region":
             "2026-05-12 in Berrow (2), 2026-05-13 in region 77, 2026-05-14 in no known region",
         "fast: a photo between them was taken at speed": "at speed",
@@ -4250,8 +4252,8 @@ def test_every_reason_and_flag_is_said_in_plain_words(tmp_path):
     }
     assert {kind_of(t) for t in texts} == (
         trips.RELEASED_BY_WORDS | trips.NEVER_RELEASED | {"there", "home"}) - {"not judged"} | {
-        "conflict", "evidence thin", "fast near", "track", "fast", "gap", "profile",
-        "home part"}
+        "conflict", "against camera", "evidence thin", "fast near", "track", "fast", "gap",
+        "profile", "home part"}
     assert {kind_of(t) for t in texts} == trip_list._KINDS
     got = run(tmp_path, small(), "return texts.map((t) => logic.plainText(data, t));",
               texts=list(texts))
@@ -4698,3 +4700,89 @@ def test_home_is_judged_by_the_days_with_proof_and_no_row_can_land_inside_it(ran
         (mine,) = [w for d in drafts for w in d.rows if w.run.id == r.id]
         assert not any(h.holds(dataclasses.replace(r, days=(mine.first, mine.last)))
                        for h in homes(*ranges))
+
+
+# -- the glasses, held against the camera ------------------------------------------------
+
+
+def specs(d, region=R, hour=12.0, **kw):
+    return ob(d, region, hour, origin="glasses", **kw)
+
+
+def test_a_glasses_shot_against_the_camera_is_never_a_flight_or_a_jump_day():
+    """The camera put the owner elsewhere: the shot is no photo at the airport either."""
+    for more in ((specs(15, kind="against_camera"),),
+                 (specs(15, kind="against_camera"), specs(15, hour=13, kind="against_camera"))):
+        run = found([*FOUR, *more])
+        assert run.flight == run.jump == () and (run.first.day, run.last.day) == (10, 14)
+    assert [d.day for d in found([*FOUR, specs(15, kind="conflict")]).jump] == [15]
+
+
+def test_a_glasses_shot_in_another_region_beside_the_camera_is_against_it():
+    """Three km apart, across a border, at one minute: the camera is believed, however near."""
+    camera = ob(5, R, 12, lat=10.0, lon=20.0)
+    near = specs(5, Q, 12, lat=10.027, lon=20.0)
+    later = specs(5, Q, 12.5, lat=10.03, lon=20.0)          # 3 km in half an hour: a walk
+    same = specs(5, R, 12, lat=10.026, lon=20.0)
+    out = against_camera_in([camera, near, later, same], 200.0)
+    assert [o.shot.kind for o in out] == ["ground", "against_camera", "ground", "ground"]
+    edge = dataclasses.replace(camera, place=Place(R, "edge"))
+    assert [o.shot.kind for o in against_camera_in([edge, near], 200.0)] == ["ground"] * 2
+
+
+def test_the_map_carries_a_rejection_across_a_frozen_fix():
+    camera = ob(5, R, 12, lat=10.0, lon=20.0)
+    frozen = [specs(5, Q, h, lat=10.027, lon=20.0) for h in (12, 17, 23)]
+    out = against_camera_in([camera, *frozen], 200.0)
+    assert [o.shot.kind for o in out] == ["ground", *["against_camera"] * 3]
+
+
+def test_glasses_alone_do_not_finish_a_run_or_part_two():
+    """A stale fix elsewhere must not release a hold: the camera has to be there that day."""
+    assert "open" in kinds(one([*stay(R, 1, 3), specs(4, Q, 9), specs(4, Q, 18)]))
+    assert "open" not in kinds(one([*stay(R, 1, 3), specs(4, Q, 9), ob(4, Q, 18, state="edge")]))
+    a, b = [r for r in judged([*stay(R, 1, 3), specs(5, Q, 9), specs(5, Q, 18),
+                               *stay(R, 9, 11), *stay(Q, 12, 13)]) if r.region == R]
+    assert kinds(a) == kinds(b) == {"continuation"}
+
+
+def test_a_run_with_a_glasses_shot_against_the_camera_is_flagged():
+    run = one([*stay(R, 1, 3), specs(2, kind="against_camera"), *stay(Q, 5, 6)])
+    assert "against camera" in flags(run) and "conflict" not in flags(run)
+
+
+GLASSES_PARAMS = PARAMS | {"origins": ["glasses", "own-camera"]}
+
+
+def glasses_list():
+    """R on the glasses alone; Q on the camera, and on the glasses one evening."""
+    return listed([*stay(R, 1, 3, origin="glasses"), *stay(Q, 4, 5), specs(5, Q, 20),
+                   ob(40, 8)], params=GLASSES_PARAMS)
+
+
+def test_a_run_keeps_how_many_of_its_photos_are_of_the_glasses(tmp_path):
+    m = glasses_list()
+    by = {r.region: r for r in m.runs}
+    assert (by[R].glasses, by[R].photos) == (6, 6) and (by[Q].glasses, by[Q].photos) == (1, 5)
+    back = TripList.load(m.save(tmp_path / "g.json"))
+    assert back == m and back.sha256 == m.sha256
+    assert trip_list.glasses_words(by[R]).startswith("every photo is of your glasses")
+    assert trip_list.glasses_words(by[Q]).startswith("1 of the 5 photos")
+    # Kept only where there is one, so a list without them keeps its hash.
+    stored = json.loads(small().to_json())
+    assert all("glasses" not in r for r in stored["runs"])
+
+
+def test_a_list_made_without_the_glasses_cannot_have_any():
+    with pytest.raises(PlanInvalid, match="made without them"):
+        listed([*stay(R, 1, 3, origin="glasses"), *stay(Q, 4, 5)])
+
+
+@needs_node
+def test_a_run_on_the_glasses_says_so(tmp_path):
+    texts = run(tmp_path, glasses_list(), "return open().runs().map((r) => r.textContent);")
+    alone, mixed = texts[0], texts[1]
+    assert "Every photo is of your glasses, with your phone's position" in alone
+    assert "1 of the 5 photos are of your glasses" in mixed
+    plain = run(tmp_path, small(), "return open().runs().map((r) => r.textContent);")
+    assert not any("glasses" in t for t in plain)

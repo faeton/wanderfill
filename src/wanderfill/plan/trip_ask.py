@@ -20,7 +20,15 @@ from pathlib import Path
 from ..api.client import MARKS_REGION_FROM, QUALITY
 from ..api.errors import PlanInvalid
 from .model import _r
-from .trip_list import _TAKES, ANSWERS_FORMAT, TripList, in_view, read_answers, said_problem
+from .trip_list import (
+    _TAKES,
+    ANSWERS_FORMAT,
+    TripList,
+    glasses_words,
+    in_view,
+    read_answers,
+    said_problem,
+)
 from .trips import ONE, Answers, _one_will_do, _says, in_focus, kind_of, stretches
 
 _DAYS = ("out", "in")
@@ -94,7 +102,7 @@ def _run(run, trip_list: TripList) -> dict:
         "id": run.id, "region": run.region, "name": run.name, "status": run.status,
         "first": str(run.first), "last": str(run.last),
         "days": len(run.days), "silent": [str(d) for d in run.silent],
-        "photos": run.photos,
+        "photos": run.photos, "glasses": run.glasses, "glasses_words": glasses_words(run),
         "first_photo": _clock(run.first_photo), "last_photo": _clock(run.last_photo),
         "evidence": run.evidence, "flags": list(run.flags), "reasons": list(run.reasons),
         "takes": takes,

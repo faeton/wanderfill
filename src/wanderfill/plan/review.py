@@ -70,7 +70,7 @@ SKIP_SERIES = frozenset({-2, 12, 17, 60})
 RADIUS_KM = 2.0
 THIN_KM = 1.0
 
-Kind = Literal["ground", "fast", "conflict", "untimed"]
+Kind = Literal["ground", "fast", "conflict", "against_camera", "untimed"]
 Use = Literal["all", "airports", "none"]
 SpanUse = Literal["none", "airports"]
 
@@ -183,9 +183,12 @@ class Shot:
     place and day. Only a ``ground`` shot is proof, and only as far as ``use`` lets
     it; one with ``use`` ``none`` takes no part in anything. ``untimed`` is a photo
     with no UTC time, which cannot be shown to be slow or fast; its ``use`` is
-    always ``none``. ``late`` says that ``use`` is ``none`` because the photo is
-    after ``until``. ``uuid`` and ``zone`` are the photo's: which one it is, and the
-    seconds from UTC of the clock that dates it, or ``None`` when that is not recorded.
+    always ``none``. ``against_camera`` is a shot of the glasses that the owner's own
+    camera says is not where it says (:func:`grade_by_origin`): it shows no day, and it
+    is not taken for a photo at the airport either. ``late`` says that ``use`` is
+    ``none`` because the photo is after ``until``. ``uuid`` and ``zone`` are the photo's:
+    which one it is, and the seconds from UTC of the clock that dates it, or ``None``
+    when that is not recorded.
     """
 
     taken: dt.datetime
@@ -344,10 +347,10 @@ def grade_by_origin(
     camera.sort(key=lambda a: a.taken_utc)
     times = [a.taken_utc for a in camera]
     fast = speeds.get("fast_kmh", grade_shots.__kwdefaults__["fast_kmh"])
-    shots = [s for o, photos in mine.items()
-             for s in grade_shots(photos, spans, until=until, **speeds)
-             if s.taken.date() >= since]
-    return [_held_against(s, camera, times, fast) for s in shots], other
+    shots = [_held_against(s, camera, times, fast) for o, photos in mine.items()
+             for s in grade_shots(photos, spans, until=until, **speeds)]
+    # Carried before `since` is taken off: a frozen fix may have begun before it.
+    return [s for s in carry_frozen(shots) if s.taken.date() >= since], other
 
 
 CROSS_KM = 10.0
@@ -367,9 +370,13 @@ def _held_against(
     stale. They are on the owner's face and the phone is in the owner's pocket, so the two
     are in one place at one time. A glasses shot ``CROSS_KM`` or more from a photo of the
     owner's camera taken within ``CROSS_HOURS`` of it, at a speed over ``fast_kmh``
-    between them, cannot be where it says: it is a conflict, and shows no day. The camera
-    is believed, for it took its own fix. Grading the glasses on their own (above) cannot
-    see this, for a stale fix repeated is slow on its own device.
+    between them, cannot be where it says: it is ``against_camera``, and shows no day.
+    The camera is believed, for it took its own fix. Grading the glasses on their own
+    (above) cannot see this, for a stale fix repeated is slow on its own device.
+
+    Nearer than ``CROSS_KM`` a phone's fix can be the same place. Whether it is in the same
+    region is for a caller with the map to ask: see
+    :func:`wanderfill.plan.trips.against_camera_in`.
 
     Only glasses. A photo somebody AirDropped was taken by another person, who may well
     have been elsewhere; it stays graded on its own, as before.
@@ -382,21 +389,52 @@ def _held_against(
         km = haversine_km(shot.lat, shot.lon, a.lat, a.lon)
         if km < CROSS_KM:
             continue
-        hours = abs((a.taken_utc - shot.taken_utc).total_seconds()) / 3600
-        if hours == 0 or km / hours > fast_kmh:
-            return replace(shot, kind="conflict")
+        if too_fast(km, a.taken_utc, shot.taken_utc, fast_kmh):
+            return replace(shot, kind="against_camera")
     return shot
 
 
+def too_fast(km: float, a: dt.datetime, b: dt.datetime, fast_kmh: float) -> bool:
+    """Whether ``km`` apart between two moments is over ``fast_kmh``, or is any way at all
+    with no time between them."""
+    hours = abs((a - b).total_seconds()) / 3600
+    return km > 0 and (hours == 0 or km / hours > fast_kmh)
+
+
+def carry_frozen(shots: Sequence[Shot]) -> list[Shot]:
+    """The shots, with a rejection of the glasses carried across the fix it was made on.
+
+    The glasses' shots one after another in UTC with one coordinate are one fix that the
+    phone stopped updating, and :func:`grade_shots` grades them together. If the camera
+    rejects any of them, the fix was stale, and it is stale in all of them: an hour later
+    no photo of the camera may be near to say so, and the coordinate is still the same one.
+    A shot that is a ``conflict`` of its own stays one. The order is the order given.
+    """
+    glasses = sorted((n for n, s in enumerate(shots)
+                      if s.origin == "glasses" and s.taken_utc is not None),
+                     key=lambda n: shots[n].taken_utc)
+    out = list(shots)
+    for _, group in groupby(glasses, key=lambda n: (shots[n].lat, shots[n].lon)):
+        group = list(group)
+        if any(shots[n].kind == "against_camera" for n in group):
+            for n in group:
+                if shots[n].kind != "conflict":
+                    out[n] = replace(shots[n], kind="against_camera")
+    return out
+
+
 _LEFT_OUT = ("fast", "conflict", "span_none", "span_airports", "after_until", "no_utc")
+# Only where there is one, so that a list made without the glasses keeps its hash.
+_AGAINST = "against_camera"
 
 
 def left_out(shots: Iterable[Shot]) -> dict[str, int]:
     """How many of these photos are no proof, by reason, for the page to say.
 
     Each photo has one reason, the first that holds: ``no_utc``, ``after_until``,
-    ``span_none``, ``conflict``, ``fast``; and ``span_airports``, a ground photo that
-    is left out of every series but the airports. Every reason is always there. A
+    ``span_none``, ``conflict``, ``against_camera``, ``fast``; and ``span_airports``, a
+    ground photo that is left out of every series but the airports. Every reason is always
+    there but ``against_camera``, which is there only when there is one. A
     photo of another origin is no shot at all: :func:`grade_by_origin` counts those.
     """
     out = dict.fromkeys(_LEFT_OUT, 0)
@@ -409,6 +447,8 @@ def left_out(shots: Iterable[Shot]) -> dict[str, int]:
             out["span_none"] += 1
         elif s.kind == "conflict":
             out["conflict"] += 1
+        elif s.kind == "against_camera":
+            out[_AGAINST] = out.get(_AGAINST, 0) + 1
         elif s.kind == "fast":
             out["fast"] += 1
         elif s.use == "airports":
@@ -930,7 +970,7 @@ def _recall_of(row: object, what: str) -> dict:
 
 
 def _left_out_of(raw: object) -> dict:
-    _fields(raw, _LEFT_OUT, "left_out", ("other_origin",))
+    _fields(raw, _LEFT_OUT, "left_out", ("other_origin", _AGAINST))
     return {name: _whole(n, f"left_out.{name}", low=0) for name, n in raw.items()}
 
 

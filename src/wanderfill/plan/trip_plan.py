@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from ..api.client import MARKS_REGION_FROM, QUALITY, NomadMania, Visit
 from ..api.errors import AccountMismatch, DriftError, PlanInvalid
 from .model import Op, Plan, basis_of, fingerprint, parse_when, shown, validate
-from .trip_list import ListedRun, PhotoTime, TripList, trips_rows, visits_rows
+from .trip_list import ListedRun, PhotoTime, TripList, glasses_words, trips_rows, visits_rows
 from .trips import Answers, AnyRun, NotMade, TripDraft, TripRow, group
 
 MAX_ROWS = 50
@@ -243,6 +243,7 @@ def _proof(row: TripRow, trip_list: TripList) -> list[dict]:
         + (f", none on {_days(silent)}" if (silent := _silent(row)) else ""),
         f"{_count(run.photos, 'photo')}, from {_clock(run.first_photo)} to "
         f"{_clock(run.last_photo)}",
+        *filter(None, [glasses_words(run)]),
         *_flights(row),
         f"evidence: {run.evidence}",
         *run.flags, *run.reasons,

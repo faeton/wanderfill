@@ -646,7 +646,12 @@ What the flags mean. `--origin` other than `own-camera` lets in photos that may 
 somebody else's, so only when the owner asks. `glasses` is the owner's Meta glasses,
 through the Meta AI app: theirs to turn on, for trips and series alike. Each glasses
 photo carries the phone's fix, and one that is 10 km or more from a photo of the
-phone's own camera within the hour, at travel speed between them, is a `conflict`.
+phone's own camera within the hour, at travel speed between them, is `against_camera`;
+so, in `trips review`, is one in another region than a camera photo strictly inside one,
+at that speed or the same moment, however near. The rejection is carried across the
+whole frozen fix. It is never a flight day or a jump day, a glasses shot elsewhere does
+not release a hold unless the camera is in that region that day, and a run says how many
+of its photos are of the glasses: one on the glasses alone has nothing of its own.
 Read out the models `review` prints for them, as for the capture source. `--spans` is the owner's file of
 stretches that prove nothing (`use: none`) or an airport only (`use: airports`); you
 may write down what they say, and do not decide it. `--until` leaves out a stay that

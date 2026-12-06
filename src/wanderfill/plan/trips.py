@@ -40,7 +40,7 @@ from ..geo.resolve import Resolution
 from ..geo.tiles import deg2tile, haversine_km
 from ..sources.photos_app import CAMERAS, PhotoAsset, zone_fits
 from .model import _r
-from .review import Shot, default_speeds
+from .review import CROSS_HOURS, Shot, carry_frozen, default_speeds, too_fast
 
 GAP_DAYS = 2
 SWEEP_GAPS = (1, 2, 3, 5)
@@ -228,6 +228,38 @@ def observe(
         if on_progress:
             on_progress(n, len(todo))
     return [Obs(s, places[s.lat, s.lon]) for s in shots]
+
+
+def against_camera_in(obs: Sequence[Obs], fast_kmh: float) -> list[Obs]:
+    """The observations, with the glasses held against the camera by region too.
+
+    :func:`~wanderfill.plan.review.grade_by_origin` rejects a glasses shot 10 km or more
+    from the camera at a speed nobody travels. Nearer than that it cannot tell a phone's fix
+    from a border, and here the map can: a photo of the owner's camera strictly inside
+    another region within ``CROSS_HOURS``, at over ``fast_kmh`` between the two, or at the
+    same moment however near, makes the glasses shot ``against_camera``. A camera photo on
+    an edge is no witness, for a fix that close to a border can be on either side. The
+    rejection is carried across the whole frozen fix, as there. The order is kept.
+    """
+    camera = sorted((o for o in obs if o.shot.origin == "own-camera" and o.shot.taken_utc
+                     and o.place.state == "inside"), key=_utc)
+    times = [o.shot.taken_utc for o in camera]
+    window = dt.timedelta(hours=CROSS_HOURS)
+    shots = []
+    for o in obs:
+        s = o.shot
+        if (s.origin == "glasses" and s.taken_utc is not None and o.place.region is not None
+                and s.kind not in ("conflict", "against_camera")):
+            for c in camera[bisect_left(times, s.taken_utc - window):
+                            bisect_right(times, s.taken_utc + window)]:
+                if c.place.region != o.place.region and too_fast(
+                        haversine_km(s.lat, s.lon, c.shot.lat, c.shot.lon),
+                        s.taken_utc, c.shot.taken_utc, fast_kmh):
+                    s = replace(s, kind="against_camera")
+                    break
+        shots.append(s)
+    return [o if s is o.shot else Obs(s, o.place)
+            for o, s in zip(obs, carry_frozen(shots), strict=True)]
 
 
 def _by_tile(at: tuple[float, float]) -> tuple:
@@ -479,13 +511,20 @@ class _Index:
 
     def __init__(self, obs: Iterable[Obs]):
         obs = list(_own(obs))
-        self.proofs = sorted((o for o in obs if o.proof), key=_utc)
+        # A glasses shot is seen elsewhere only where the camera is too that day: a stale fix
+        # must not release a hold on a real stay. Its own run is found from it all the same.
+        camera = {(o.day, o.place.region) for o in obs
+                  if o.shot.origin == "own-camera" and o.shot.kind == "ground"}
+        self.proofs = sorted((o for o in obs if o.proof and (
+            o.shot.origin != "glasses" or (o.day, o.place.region) in camera)), key=_utc)
         self.utcs = [o.shot.taken_utc for o in self.proofs]
         self.fast = sorted(o.shot.taken_utc for o in obs
                            if o.shot.kind == "fast" and o.shot.taken_utc)
         self.unread = {o.day for o in obs if o.place.state == "unread"}
         self.stale = {o.day for o in obs if o.place.state == "stale"}
         self.conflict = {(o.day, o.place.region) for o in obs if o.shot.kind == "conflict"}
+        self.against = {(o.day, o.place.region) for o in obs
+                        if o.shot.kind == "against_camera"}
         self.seen = {(o.day, o.place.region) for o in obs}
 
     @cached_property
@@ -844,6 +883,8 @@ def _flags(
     days = [run.first + n * _DAY for n in range((run.last - run.first).days + 1)]
     if any((d, run.region) in ix.conflict for d in days):
         yield "conflict"
+    if any((d, run.region) in ix.against for d in days):
+        yield "against camera"
     if evidence_grade(run, assets) in ("thin", "none"):
         yield "evidence thin"
     if ix.fast_within(run.start - _FAST_NEAR, run.end + _FAST_NEAR):

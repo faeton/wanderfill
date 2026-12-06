@@ -73,7 +73,7 @@ _KEPT_IN_SAID = frozenset("\n\r\t")  # in a reply as written, and nowhere else
 VIA = ("page", "chat")
 
 _REASONS = (RELEASED_BY_WORDS | NEVER_RELEASED | {"there", "home"}) - {"not judged"}
-_FLAGS = frozenset({"conflict", "evidence thin", "fast near", "track", HOME_PART})
+_FLAGS = frozenset({"conflict", "against camera", "evidence thin", "fast near", "track", HOME_PART})
 _SUGGESTIONS = frozenset({"fast", "gap", "profile", "home"})
 _KINDS = _REASONS | _FLAGS | _SUGGESTIONS
 
@@ -82,6 +82,8 @@ _PARAMS = ("since", "until", "gap_days", "speeds", "spans", "flight_days")
 _OPTIONAL_PARAMS = ("focus", "home", "origins")
 _SOURCES = ("photos", "track", "spans")
 _COVERAGE = ("tiles_read", "tiles_unread", "unread_photos")
+# Only where there is one, so that a list made without the glasses keeps its hash.
+_AGAINST = "against_camera"
 _LEFT_OUT = ("other_origin", "no_place", "no_utc", "span_none", "conflict", "fast",
              "span_airports", "unread", "stale", "nowhere", "nearest", "edge", "clock")
 _VISIT = ("id", "date_from", "date_to", "quality", "trip_id")
@@ -114,7 +116,9 @@ class ListedRun:
     UTC, which is the order of the list, and ``first_photo`` and ``last_photo`` the same two
     by their own clocks. ``flight`` and ``flight_photos``, ``jump``, ``jump_photos`` and
     ``includable`` are the run's. ``evidence`` is the grade that ``wanderfill evidence`` would
-    give.
+    give. ``glasses`` is how many of ``photos`` are of the glasses, and is kept only where
+    there is one, so that a list made without them keeps its hash: a run that rests on the
+    glasses alone has the phone's fix and nothing of its own.
     """
 
     region: int
@@ -137,10 +141,21 @@ class ListedRun:
     jump: tuple[dt.date, ...] = ()
     jump_photos: tuple[int, ...] = ()
     includable: tuple[dt.date, ...] = ()
+    glasses: int = 0
 
     @property
     def id(self) -> str:
         return f"{self.region}:{self.first}:{self.last}"
+
+
+def glasses_words(run: ListedRun) -> str:
+    """What a run's proof rests on, where the glasses are in it, or ``""``."""
+    if not run.glasses:
+        return ""
+    if run.glasses == run.photos:
+        return "every photo is of your glasses, with the phone's position: none of your camera"
+    return (f"{run.glasses} of the {run.photos} photos are of your glasses, "
+            "with the phone's position")
 
 
 @dataclass(frozen=True)
@@ -193,7 +208,7 @@ class TripList:
                 "sources": _sources_of(self.sources),
                 "no_track": _flag(self.no_track, "no_track"),
                 "coverage": _counts(self.coverage, _COVERAGE, "coverage"),
-                "left_out": _counts(self.left_out, _LEFT_OUT, "left_out"),
+                "left_out": _counts(self.left_out, _LEFT_OUT, "left_out", (_AGAINST,)),
             }
             for name, kind, read in (("sweep", SweepRow, _sweep_of), ("runs", ListedRun, _run_of),
                                      ("boundaries", Boundary, _boundary_of)):
@@ -288,7 +303,13 @@ def _row_of(value: object, kind: type, what: str) -> dict:
     """A run, a boundary or a sweep row as JSON has it. The readers below check it."""
     if type(value) is not kind:
         raise ValueError(f"{what}: {_r(value)} is not a {kind.__name__}")
-    return {f.name: _plain(getattr(value, f.name)) for f in fields(kind)}
+    return {f.name: _plain(getattr(value, f.name)) for f in fields(kind)
+            if not (f.name in _ONLY_IF_ANY and not getattr(value, f.name))}
+
+
+# Fields of a row that are written only where they are not 0, so that a list made without
+# them keeps its hash.
+_ONLY_IF_ANY = frozenset({"glasses"})
 
 
 def _plain(value: object) -> object:
@@ -313,9 +334,15 @@ def _flag(value: object, what: str) -> bool:
     return value
 
 
-def _counts(raw: object, names: Sequence[str], what: str) -> dict[str, int]:
-    _fields(raw, names, what)
-    return {name: _whole(raw[name], f"{what}.{name}", low=0) for name in names}
+def _counts(
+    raw: object, names: Sequence[str], what: str, optional: Sequence[str] = ()
+) -> dict[str, int]:
+    _fields(raw, names, what, optional)
+    out = {name: _whole(raw[name], f"{what}.{name}", low=0) for name in names}
+    for name in optional:
+        if name in raw:
+            out[name] = _whole(raw[name], f"{what}.{name}", low=1)
+    return out
 
 
 def _day(value: object, what: str) -> dt.date:
@@ -357,7 +384,8 @@ def _photo_time(raw: object, what: str) -> PhotoTime:
 
 
 def _run_of(raw: object, what: str) -> ListedRun:
-    _fields(raw, [f.name for f in fields(ListedRun)], what)
+    _fields(raw, [f.name for f in fields(ListedRun) if f.name not in _ONLY_IF_ANY], what,
+            _ONLY_IF_ANY)
     grade = raw["evidence"]
     if not isinstance(grade, str) or grade not in get_args(evidence.Grade):
         raise ValueError(f"{what}.evidence must be one of "
@@ -378,7 +406,10 @@ def _run_of(raw: object, what: str) -> ListedRun:
         jump=_days(raw["jump"], f"{what}.jump"),
         jump_photos=tuple(_whole(n, f"{what}.jump_photos", low=1)
                           for n in _listed(raw["jump_photos"], f"{what}.jump_photos")),
-        includable=_days(raw["includable"], f"{what}.includable"))
+        includable=_days(raw["includable"], f"{what}.includable"),
+        glasses=_whole(raw["glasses"], f"{what}.glasses", low=1) if "glasses" in raw else 0)
+    if run.glasses > run.photos:
+        raise ValueError(f"{what}.glasses: {run.glasses} of {run.photos} photos")
     if not run.days or (min(run.days + run.flight), max(run.days + run.flight)) != (
             run.first, run.last):
         raise ValueError(f"{what}.days must be from first to last")
@@ -575,6 +606,9 @@ def _check_sweep(rows: Sequence[SweepRow]) -> None:
 def _check_runs(runs: Sequence[ListedRun], params: Mapping) -> None:
     seen: set[str] = set()
     for run in runs:
+        if run.glasses and "glasses" not in params.get("origins", ()):
+            raise ValueError(f"runs: {run.id} has photos of the glasses, and the list was made "
+                             "without them")
         if run.flight and not params["flight_days"]:
             raise ValueError(f"runs: {run.id} has a flight day, and the list says there are none")
         if any(n >= params["gap_days"] for n in Counter(
@@ -765,13 +799,13 @@ def left_out(
     ``other_origin`` is how many of another origin were not given at all, and
     ``no_place`` how many of the owner's that have no coordinate.
     """
-    out = dict.fromkeys(_LEFT_OUT, 0)
+    out: dict[str, int] = dict.fromkeys(_LEFT_OUT, 0)
     out["other_origin"] = other_origin
     out["no_place"] = no_place
     for o in obs:
         if (since is None or o.day >= since) and (until is None or o.day <= until) and (
                 why := _why_not(o)):
-            out[why] += 1
+            out[why] = out.get(why, 0) + 1
     return out
 
 
@@ -783,7 +817,7 @@ def _why_not(o: Obs) -> str | None:
         return "no_utc"
     if s.use == "none":
         return "span_none"
-    if s.kind in ("conflict", "fast"):
+    if s.kind in ("conflict", "against_camera", "fast"):
         return s.kind
     if s.use == "airports":
         return "span_airports"
@@ -832,7 +866,8 @@ def _listed_run(run: Run, name: str, grade: evidence.Grade) -> ListedRun:
     return ListedRun(run.region, name, run.first, run.last, run.days, run.silent, len(run.shots),
                      first, last, run.start.astimezone(utc), run.end.astimezone(utc), grade,
                      run.flags, run.reasons, run.status, run.flight, run.flight_photos,
-                     run.jump, run.jump_photos, run.includable)
+                     run.jump, run.jump_photos, run.includable,
+                     sum(o.shot.origin == "glasses" for o in run.shots))
 
 
 # -- the page, and what came back from it ----------------------------------------------------

@@ -1297,8 +1297,10 @@ def _print_review(m, ground: int) -> None:
         ("span_none", "in a span of use none"),
         ("span_airports", "in a layover span, used for airports only"),
         ("other_origin", "from another origin than asked for"),
+        ("against_camera", AGAINST_CAMERA),
     ):
-        print(f"  {m.left_out[name]:>7,}  {why}")
+        if name in m.left_out:
+            print(f"  {m.left_out[name]:>7,}  {why}")
     for series, n in m.coverage.get("skipped", {}).items():
         print(f"  {n:>7,}  thing(s) of series {series} near your photos, never offered")
 
@@ -1445,6 +1447,7 @@ def _write_plan(path: Path, plan, what: str) -> None:
     print(f"{_shown(path)}: {what} for account {plan.account}. Nothing was sent.")
 
 
+AGAINST_CAMERA = "of your glasses, where your phone's camera was not at the time"
 RUN_ID = re.compile(r"\b\d+:\d{4}-\d\d-\d\d:\d{4}-\d\d-\d\d\b")
 TRIP_LEFT_OUT = {  # in the page's words
     "other_origin": "from another camera or another app, which were not used",
@@ -1452,6 +1455,7 @@ TRIP_LEFT_OUT = {  # in the page's words
     "no_utc": "with no absolute time",
     "span_none": "in a stretch you said not to use",
     "conflict": "beside an impossible jump",
+    "against_camera": AGAINST_CAMERA,
     "fast": "taken at travel speed",
     "span_airports": "in a layover you named",
     "unread": "where the map could not be read",
@@ -1503,6 +1507,7 @@ def _trips_review(args) -> int:
     from ..plan.trips import (
         SWEEP_GAPS,
         ZOOM,
+        against_camera_in,
         boundaries,
         find_runs,
         judge,
@@ -1548,6 +1553,8 @@ def _trips_review(args) -> int:
         resolve = region_resolver(
             RegionResolver(catalogue, reader=tiles, zoom=ZOOM).from_tiles)
         obs = observe(shots, resolve, on_progress=lambda n, of: show("photos placed", n, of))
+        # Near the camera, a glasses shot in another region is held against it by the map.
+        obs = against_camera_in(obs, speeds["fast_kmh"])
         track = _track_rows(tracks, resolve)
 
     gaps = sorted({*SWEEP_GAPS, args.gap_days})
@@ -1722,7 +1729,8 @@ def _print_trips(m) -> None:
         print("  You said there is no day-by-day track for these dates.")
     print("\nleft out, of the photos of these dates:")
     for name, why in TRIP_LEFT_OUT.items():
-        print(f"  {m.left_out[name]:>7,}  {why}")
+        if name in m.left_out:
+            print(f"  {m.left_out[name]:>7,}  {why}")
 
     if m.runs:
         print(f"\n{_n(len(m.runs), 'run')}, days of photos inside one region:")
@@ -1740,6 +1748,11 @@ def _print_trips(m) -> None:
             for kind in sorted(set(kinds)):
                 print(f"         {kinds.count(kind):>5} {kind}")
         _print_home_and_focus(m)
+        if "glasses" in p.get("origins", ()):
+            alone = sum(r.glasses == r.photos for r in m.runs)
+            mixed = sum(0 < r.glasses < r.photos for r in m.runs)
+            print(f"  {_n(alone, 'run')} resting on photos of your glasses alone, with the "
+                  f"phone's position; {_n(mixed, 'run')} on your glasses and your camera")
         print(f"  {_n(sum(bool(r.flight) for r in m.runs), 'run')} with a flight day at an end"
               if p["flight_days"] else "  flight days are not used, as you said")
         if p["flight_days"]:
@@ -1837,6 +1850,8 @@ def _print_questions(m, q) -> None:
             silent = f", none on {', '.join(r['silent'])}" if r["silent"] else ""
             print(f"      photos on {_n(r['days'], 'day')}{silent}; {_n(r['photos'], 'photo')}, "
                   f"{r['first_photo']} to {r['last_photo']}; evidence {r['evidence']}")
+            if r["glasses_words"]:
+                print(f"      {r['glasses_words']}")
             for line in (*r["flags"], *r["reasons"]):
                 print(one_line(f"      {line}"))
             if r["flight_days"]:

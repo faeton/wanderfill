@@ -733,8 +733,15 @@ Meta AI app, photos and videos alike, and are not read unless you ask:
 glasses`). They have no GPS of their own: the app stamps each one with the phone's
 position, which can be stale. So each is held against your own camera: one 10 km or more
 from a photo of your camera taken within the hour, at more than `--fast-kmh` between
-them, is a conflict and proves no day. The review prints how many there are, by model;
-a pair that was not yours is yours to spot.
+them, is *against your camera* and proves no day. Nearer than that, `trips review` asks
+the map: a camera photo strictly inside another region within the hour, at more than
+`--fast-kmh` (or at the same moment), rejects it too. A rejection holds for the whole
+frozen fix, every glasses shot in a row with that coordinate, however long after. A
+rejected shot is never a flight day or a day beside a jump, and a glasses shot elsewhere
+releases no hold on a stay unless your camera is in that region the same day. The list
+says, run by run, how many of its photos are of the glasses, and a run on the glasses
+alone says so. The review prints how many there are, by model; a pair that was not
+yours is yours to spot.
 
 A made-up journey, as the page shows it:
 
@@ -888,7 +895,7 @@ cost a wrong write or a wrong number the first time.
 | A phone can stamp one stale coordinate on every photo for hours in flight: 12 of them graded `ok` as ground speed, and two on two dates as two distinct days | `grade` counts consecutive photos with exactly one unrounded coordinate once and reports `Verdict.repeated`; held, not rejected, because a phone lying still looks the same; `test_grade_holds_a_frozen_fix` |
 | Photos taken standing still are legs of 0 km/h, and eleven of them outvoted the 6,600 km in the next twenty minutes | `looks_airborne` takes a leg only where the coordinate changes, rounded or not, timed from the last photo in one place; `test_standing_still_at_a_rounded_coordinate_does_not_outvote_a_flight` |
 | An AirDropped photo or a glasses import carries somebody else's coordinate or a stale one, and read like the owner's camera | `PhotoAsset.origin` from the importer Photos recorded, and `PhotosAppSource(origins=…)` for both readings; no importer and no camera capture source is `unknown`, never `own-camera`, and `records_origin` says when a library has neither; `test_unknown_is_never_own_camera` |
-| Meta glasses have no GPS: the Meta AI app stamps each photo and video with the phone's fix, and about 3% of those with a phone photo within the hour were 10 km or more from it, some by hundreds | an origin of their own, `glasses` (bundle id `com.facebook.stella…`), read by the reviews only with `--origin glasses`; each one 10 km or more from a photo of your own camera within the hour, faster than `--fast-kmh` between them, is a conflict and proves nothing; `test_glasses_far_from_the_camera_within_the_hour_are_a_conflict` |
+| Meta glasses have no GPS: the Meta AI app stamps each photo and video with the phone's fix, and about 3% of those with a phone photo within the hour were 10 km or more from it, some by hundreds | an origin of their own, `glasses` (bundle id `com.facebook.stella…`), read by the reviews only with `--origin glasses`; each one 10 km or more from a photo of your own camera within the hour, faster than `--fast-kmh` between them, or in another region at that speed by the map, is `against_camera` and proves nothing, and so is every shot of the same frozen fix; `test_glasses_far_from_the_camera_within_the_hour_are_against_it`, `test_a_frozen_fix_is_rejected_past_the_hour`, `test_a_glasses_shot_in_another_region_beside_the_camera_is_against_it` |
 | Photos recorded no bundle id for years, so `trips review` (own camera only) saw nothing of 2019–2024: 43,774 of the owner's own iPhone photos read as `unknown` | with no bundle id, a capture source `ZIMPORTEDBY` of 1 or 2 (this library's back or front camera) and no mark of sharing is `own-camera`; AirDrop, apps, shared photos and a missing value stay `unknown`; the reviews print the camera models taken this way, year by year, because another person's device on the same iCloud account reads the same, and `--no-capture-source` turns it off; `test_no_bundle_id_but_this_librarys_camera_is_own_camera`, `test_the_reviews_name_the_models_they_take_by_capture_source` |
 | A photo's local clock runs backwards across the date line, so sorting by it puts the arrival before the departure | `PhotoAsset.taken_utc` is the absolute time; `taken` still dates the photo; `test_taken_utc_orders_photos_across_a_date_line_flight` |
 | Photos stores absolute time and the offset apart, so a date window cut at the Mac's midnight trims or pads the edge days when the Mac and the camera are in different zones | `WINDOW` cuts on the photo's own wall clock; `test_since_is_the_photos_date_not_the_macs` |

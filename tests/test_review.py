@@ -4150,16 +4150,48 @@ def test_glasses_are_read_only_when_asked_for():
     assert [(s.origin, s.kind) for s in shots] == [("glasses", "ground")] and other == 0
 
 
-def test_glasses_far_from_the_camera_within_the_hour_are_a_conflict():
+def test_glasses_far_from_the_camera_within_the_hour_are_against_it():
     """The app stamps the phone's fix, which can be stale: the phone's own camera is believed."""
     camera = [photo(10.0, 20.0, 0, uuid="c")]
     stale = photo(10.5, 20.0, 20, importer=GLASSES, uuid="far")   # ~55 km in 20 minutes
     near = photo(10.02, 20.0, 60, importer=GLASSES, uuid="near")   # ~2 km
-    later = photo(10.5, 20.0, 180, importer=GLASSES, uuid="later")  # no camera photo near
+    later = photo(10.6, 20.0, 180, importer=GLASSES, uuid="later")  # no camera photo near
     shots, _ = review.grade_by_origin([*camera, stale, near, later], (),
                                       {"own-camera", "glasses"}, since=dt.date(2026, 1, 1))
     assert {s.uuid: s.kind for s in shots} == {
-        "c": "ground", "far": "conflict", "near": "ground", "later": "ground"}
+        "c": "ground", "far": "against_camera", "near": "ground", "later": "ground"}
+
+
+def test_a_frozen_fix_is_rejected_past_the_hour():
+    """One stale coordinate repeated: the camera saw through it once, and it is stale in all."""
+    camera = [photo(10.0, 20.0, 0, uuid="c")]
+    frozen = [photo(10.5, 20.0, m, importer=GLASSES, uuid=f"f{m}") for m in (20, 200, 600)]
+    moved = photo(10.51, 20.0, 700, importer=GLASSES, uuid="moved")
+    shots, _ = review.grade_by_origin([*camera, *frozen, moved], (),
+                                      {"own-camera", "glasses"}, since=dt.date(2026, 1, 1))
+    assert {s.uuid: s.kind for s in shots} == {
+        "c": "ground", "f20": "against_camera", "f200": "against_camera",
+        "f600": "against_camera", "moved": "ground"}
+
+
+def test_a_frozen_fix_is_carried_from_before_since():
+    """The rejection that came before ``since`` still rejects the same fix after it."""
+    camera = [photo(10.0, 20.0, 0, uuid="c")]
+    frozen = [photo(10.5, 20.0, m, importer=GLASSES, uuid=f"f{m}") for m in (20, 2 * 24 * 60)]
+    shots, _ = review.grade_by_origin([*camera, *frozen], (), {"own-camera", "glasses"},
+                                      since=(NOON + dt.timedelta(days=1)).date())
+    assert {s.uuid: s.kind for s in shots} == {f"f{2 * 24 * 60}": "against_camera"}
+
+
+def test_against_the_camera_is_its_own_reason_left_out():
+    """Counted apart from an impossible jump, and only where there is one."""
+    camera = [photo(10.0, 20.0, 0, uuid="c")]
+    stale = photo(10.5, 20.0, 20, importer=GLASSES, uuid="far")
+    shots, _ = review.grade_by_origin([*camera, stale], (), {"own-camera", "glasses"},
+                                      since=dt.date(2026, 1, 1))
+    out = review.left_out(shots)
+    assert out["against_camera"] == 1 and out["conflict"] == 0
+    assert "against_camera" not in review.left_out([s for s in shots if s.uuid == "c"])
 
 
 def test_airdrop_is_not_held_against_the_camera():

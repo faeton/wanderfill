@@ -13,6 +13,16 @@ history has the rest.
   can be stale, so each one 10 km or more from a photo of your own camera within the
   hour, at travel speed between them, is a conflict and proves nothing. The reviews
   print how many there are, by model.
+- **Glasses held harder against your camera.** A glasses shot your camera rejects is
+  now `against_camera`, its own reason, and never a flight day or a day beside a jump.
+  The rejection covers the whole frozen fix, not only the shot within the hour. In
+  `trips review` a glasses shot in another region than a camera photo at the same
+  moment, or at travel speed, is rejected however near, and a glasses shot elsewhere
+  no longer releases a hold on a stay unless your camera is in that region that day.
+  The list, the page, `trips ask` and the plan say how many of a run's photos are of
+  the glasses, and when a run rests on them alone.
+- `series review --origin other` used to read Meta glasses too, for they were `other`.
+  It no longer does: add `--origin glasses` to get them back.
 - `export --out` makes the directory it writes into.
 
 ## 2026-11-25
