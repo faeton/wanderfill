@@ -5721,11 +5721,11 @@ def test_verify_called_on_its_own_still_raises_an_interrupt():
 
 def test_an_interrupt_while_the_report_is_printed_does_not_replace_the_error(
         monkeypatch, tmp_path, capsys):
-    from wanderfill.cli import main as cli
+    from wanderfill.cli import plans
 
     plan, c, t = _rebuilt(*_four_ticks(), replies=_tick_replies())
     _live(t, lose=3, error=_lost())
-    monkeypatch.setattr(cli, "_print_apply_report", _interrupting(cli._print_apply_report))
+    monkeypatch.setattr(plans, "_print_apply_report", _interrupting(plans._print_apply_report))
     rc, said = _apply_cli(monkeypatch, capsys, plan, c, tmp_path)
     assert rc == 2 and "answer lost" in said.err
 
@@ -6771,7 +6771,7 @@ def test_no_directory_is_ever_removed(monkeypatch, tmp_path, ours):
 
 def test_apply_points_at_the_series_near_the_days_it_wrote():
     """Owner, 2026-12-06: series near new regions were forgotten until asked for."""
-    from wanderfill.cli.main import _series_hint
+    from wanderfill.cli.plans import _series_hint
     from wanderfill.plan.model import Op
 
     trip = Op(kind="create_trip", date_from="2026-12-02", date_to="2026-12-05")
