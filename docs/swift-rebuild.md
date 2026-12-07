@@ -1159,10 +1159,108 @@ Exit:
 - done: the core builds on Linux with swift-crypto, swift-protobuf and zlib; the module
   graph is checked by `swift/Tools/check-graph.py`, which found the Read → Geo/Review
   edge corrected in section 4.2;
-- written, not yet run: `.github/workflows/swift.yml` (Python suite, fixture freshness,
-  Swift on Linux and macOS);
+- done: `.github/workflows/swift.yml` green on Linux and macOS (macos-26, Xcode 26): the
+  Python suite, fixture freshness, the parity count, the Swift build and tests. The
+  macOS job runs the `flock` interop too, so `flock` is done on both systems;
 - left, all on the Mac or with the owner: MapLibre, PhotoKit, Keychain access group,
-  redirects, base map.
+  redirects, base map. The brief below is for the agent that does them.
+
+#### Phase 0 on the Mac: the brief for the agent on m5x
+
+Written 2026-12-07 for a Claude Code (or Codex) session on m5x. Everything else in phase 0
+was done on dev (Linux) and is in CI. This is the part that needs a Mac, Xcode, an iPhone
+or the owner.
+
+**Before starting.**
+- Read AGENTS.md in full, then this document's sections 3 (rules), 9.3 (PhotoKit),
+  10.3 (the map), 12 (token handling) and 16 (distribution). The rules hold for spikes too.
+- Work in a worktree of branch `faeton/swift`, never by switching the shared checkout:
+  `git -C ~/work/wanderfill fetch && git -C ~/work/wanderfill worktree add
+  ~/work/wanderfill-swift faeton/swift`. Dev pushes to the same branch, under `swift/`,
+  `tests/` and `src/`: keep to `apple/` and to this document, and
+  `git pull --rebase` before every push.
+- Check the toolchain: Xcode 26 or later (`swift --version` 6.2 or later; the pinned
+  swift-crypto and swift-protobuf need tools 6.2). `cd swift && swift test` must pass
+  before anything else; it runs the conformance suite and the lock interop
+  (`WANDERFILL_PYTHON` or `.venv/bin/python` at the repository root).
+- Spikes go under `apple/Spikes/<Name>/`, each its own Xcode project or package, each with
+  its own bundle id (`…wanderfill.spike.map`, `…spike.photokit`, `…spike.keychain`),
+  never the id a later app that writes will have. They are throwaway code. What they
+  measure goes into this document, and only that has to last.
+
+**Never, in any spike.**
+- No write to NomadMania of any kind, and no read that needs the token except the
+  owner's own redirect check below. A spike that needs the owner's visited regions takes
+  them from a snapshot the owner made (`wanderfill export`, in their `workspace/`) or uses
+  a handful of made-up ids. Commit neither.
+- The token is never asked for, printed, pasted, put in a command line you write or
+  committed (AGENTS.md section 1). The Keychain spike uses a made-up secret.
+- No private PhotoKit API, no web view, nothing that uploads a photo or a coordinate.
+- Nothing from the owner's library is committed: no image, no coordinate, no EXIF dump.
+  The PhotoKit table holds property names, kinds and yes/no answers only.
+
+**1. MapLibre (exit: a screenshot of the map).**
+- An iPhone app (iOS 17+) with MapLibre Native from its Swift package, pinned to an exact
+  release at least two weeks old (R13).
+- The `regions` overlay from `https://maps.nomadmania.travel/tiles/regions/{z}/{x}/{y}.pbf`
+  (no auth) with a visited fill applied as an expression on the feature id, everything
+  else muted.
+- Settle gzip: those tiles are gzipped with no `Content-Encoding`. First find out whether
+  MapLibre draws them as they come. If not, build the first fallback of section 10.3: a
+  tile server on `127.0.0.1` inside the app that fetches, sniffs `1f 8b` and inflates,
+  using `Gzip` from the core package (`WanderModel`, `Gzip.inflateIfGzip`). Try a custom
+  URL scheme only if the MapLibre version in use is shown to route its requests through
+  our `URLProtocol`.
+- Any free base map is enough for the spike. Write the base map candidates (OpenFreeMap,
+  Protomaps on own storage, MapTiler with a key) with their licence terms for app use
+  into section 18's decision 1. The choice is the owner's: ask them, plainly, once.
+- Commit the screenshot as `apple/Spikes/Map/screenshot.png`, and in this note what
+  MapLibre did with the gzip and which fallback works.
+
+**2. PhotoKit measurement (exit: the table in section 9.3).**
+- Ask the owner to prepare the photos of section 9.3, one of each kind, and to put them
+  in an album named `wanderfill-spike`. The spike reads that album only, not the library.
+  Preparing them is the owner's work: some need a second phone, Messages, WhatsApp,
+  Telegram, the Meta AI app, a shared library and a shared album.
+- On the owner's iPhone (a development build from Xcode), and once on the Mac, record per
+  photo what section 9.3 lists: `sourceType`, `mediaSubtypes`, the `PHAssetResource` types
+  and `originalFilename`; from the original's EXIF, make, model, lens model,
+  `OffsetTimeOriginal`, software, and whether a GPS block is present (present or absent,
+  never the values); whether reading it downloaded the original, how long that took and
+  how big it was; whether a degraded image came back (`PHImageResultIsDegradedKey`); and
+  whether a `PHCloudIdentifier` maps both ways.
+- Put the table into section 9.3 under "Measured", one row per kind. Then say, in this
+  note, what it means for `ownModel` as section 9.3 drafts it: confirmed, or tightened,
+  and how. Loosening it is the owner's decision (section 18, decision 5), not the spike's.
+
+**3. Keychain access group (exit: shared between a signed CLI and the Mac app).**
+- Needs the owner's Apple Developer team (a paid membership) and a Developer ID
+  certificate on m5x. If either is missing, stop here and say so; nothing else in phase 0
+  depends on it.
+- A tiny Mac app and a tiny command-line tool, both signed with the team and the same
+  `keychain-access-groups` entitlement. The app stores a made-up secret as a generic
+  password, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, not synchronised; the CLI
+  reads it.
+- Show three more things: an unsigned build (`swift run`) cannot see the item; over SSH,
+  or with the keychain locked, the CLI gets `errSecInteractionNotAllowed` and reports it
+  as an error, never falling through to another token source (section 12); deleting the
+  item from the app removes it for the CLI.
+
+**4. Redirects (exit: redirect behaviour known).**
+- One read per surface, run by the owner, never by you, with the token read from their
+  `.env` inside the command so it never appears in the conversation. Write the command
+  for them to run with `!` in Claude Code. It prints only the status code and any
+  redirect target, follows no redirect (`--max-redirs 0`), and posts to a read endpoint:
+  `webapi/user/status-quick` (the `NMTOKEN` header), `ajax/V2/` with
+  `action=getData&type=seriesSingle&id=22&lang=en` (the `token` form field), and one
+  tile GET. Also try `http://` and `www.` for the first, to see which forms redirect.
+- Write what came back into section 8.1's "Phase 0 checks whether nomadmania.com
+  redirects" point. A redirect on any API path today means every write would come back
+  `unknown`; say so plainly if it does.
+
+**When done.** Update this progress note: each item done, with what was measured. Then
+the phase 0 exit list is met, and the Mac part of phase 2 (the read-only apps) can start
+from the map spike.
 
 ### Phase 1: foundations
 
