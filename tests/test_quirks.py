@@ -2166,6 +2166,17 @@ def test_regions_touched_includes_trip_members():
     assert regions_touched(ops) == {5, 11, 12}, "a qid must not be read as a region"
 
 
+def test_regions_touched_counts_region_zero():
+    """`validate` takes 0 for a region id, so the drift check must cover it: a falsy id
+    left out of `regions_touched` was written without its visits in the basis. Found by
+    the Swift port, whose typed ops count every id."""
+    from wanderfill.plan.model import regions_touched, validate
+    ops = [Op(kind="add_visit", bucket="apply", region=0, quality=3),
+           Op(kind="create_trip", regions=[{"id": 0, "quality": 3}, {"quality": 3}])]
+    assert regions_touched(ops) == {0}
+    assert validate(Plan(account=1, ops=ops[:1])) == []
+
+
 def test_year_only_visit_widens_to_a_whole_year_for_date_checks():
     """Comparing a YearOnly to a date raised TypeError and broke `evidence`."""
     from wanderfill.cli.reports import _visit_window

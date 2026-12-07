@@ -492,6 +492,12 @@ GONE_IS_NOT_DONE = (
 )
 
 
+def journal_name(plan: Plan) -> str:
+    """The journal of ``plan``: keyed to the plan, not to the run, so a resumed apply finds
+    what an interrupted one did. Its account, and the start of its basis's fingerprint."""
+    return f"journal-{plan.account}-{fingerprint(plan.basis)[:12]}.ndjson"
+
+
 @contextmanager
 def account_lock(dirs: Iterable[Path], account: int) -> Iterator[None]:
     """Hold the right to write to ``account``, or raise :class:`DriftError` at once.
@@ -710,7 +716,7 @@ def _apply_locked(
 
     # Keyed to the plan, not to the run, so a resumed apply can see what the
     # interrupted one already did.
-    journal = Journal(workdir / f"journal-{plan.account}-{fingerprint(plan.basis)[:12]}.ndjson")
+    journal = Journal(workdir / journal_name(plan))
     if old := trips_under_old_keys(journal, plan):
         raise DriftError("; ".join(old) + f". {OLD_KEY_IS_NOT_KNOWN} Nothing was sent.")
     done = journal.done_keys()
