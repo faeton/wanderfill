@@ -1,0 +1,100 @@
+// Phase 0 map spike: the NomadMania `regions` layer over a free base map, visited regions
+// filled by an expression on the feature's id, everything else muted.
+//
+// Launch argument `-tiles` picks how the overlay's tiles arrive:
+//   direct      MapLibre fetches maps.nomadmania.travel itself;
+//   local       a tile server on 127.0.0.1 fetches, sniffs 1f 8b and inflates (Gzip from
+//               WanderModel), then serves plain protobuf: section 10.3's first fallback;
+//   local-raw   the same server passes the gzip bytes on with no Content-Encoding, which
+//               is what AGENTS.md says the tile server used to do: does MapLibre inflate
+//               them by itself?
+//
+// The visited ids are made up. Nothing here needs the token, and nothing writes.
+import MapLibre
+import SwiftUI
+
+@main
+struct MapSpikeApp: App {
+    var body: some Scene {
+        WindowGroup { MapScreen().ignoresSafeArea() }
+    }
+}
+
+enum TileMode: String {
+    case direct, local, localRaw = "local-raw"
+    static var current: TileMode {
+        TileMode(rawValue: UserDefaults.standard.string(forKey: "tiles") ?? "") ?? .direct
+    }
+}
+
+/// A handful of made-up ids, chosen only so the fill shows in one screen of Europe.
+let madeUpVisited: [Int] = [244, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260]
+
+// OpenFreeMap: no key, OpenStreetMap data (ODbL), styles BSD. The spike's base map only;
+// the app's is the owner's choice (section 18, decision 1).
+let baseStyle = URL(string: "https://tiles.openfreemap.org/styles/positron")!
+
+struct MapScreen: UIViewRepresentable {
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> MLNMapView {
+        let map = MLNMapView(frame: .zero, styleURL: baseStyle)
+        map.delegate = context.coordinator
+        map.setCenter(CLLocationCoordinate2D(latitude: 52, longitude: 21), zoomLevel: 3.6,
+                      animated: false)
+        return map
+    }
+
+    func updateUIView(_ view: MLNMapView, context: Context) {}
+
+    @MainActor
+    final class Coordinator: NSObject, @preconcurrency MLNMapViewDelegate {
+        let server = LocalTileServer()
+
+        func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
+            let mode = TileMode.current
+            let template: String
+            switch mode {
+            case .direct:
+                template = "https://maps.nomadmania.travel/tiles/regions/{z}/{x}/{y}.pbf"
+            case .local, .localRaw:
+                let port = server.start(inflate: mode == .local)
+                template = "http://127.0.0.1:\(port)/tiles/regions/{z}/{x}/{y}.pbf"
+            }
+            NSLog("[MapSpike] tiles=%@ template=%@", mode.rawValue, template)
+            let source = MLNVectorTileSource(identifier: "nm-regions",
+                                             tileURLTemplates: [template],
+                                             options: [.minimumZoomLevel: 0,
+                                                       .maximumZoomLevel: 10])
+            style.addSource(source)
+
+            let visited = madeUpVisited.map { NSNumber(value: $0) }
+            let isVisited: [Any] = ["in", ["id"], ["literal", visited]]
+
+            let fill = MLNFillStyleLayer(identifier: "nm-regions-fill", source: source)
+            fill.sourceLayerIdentifier = "regions"
+            fill.fillColor = NSExpression(mglJSONObject: [
+                "case", isVisited, "#e4572e", "#9aa5b1",
+            ])
+            fill.fillOpacity = NSExpression(mglJSONObject: ["case", isVisited, 0.75, 0.12])
+            style.addLayer(fill)
+
+            let line = MLNLineStyleLayer(identifier: "nm-regions-line", source: source)
+            line.sourceLayerIdentifier = "regions"
+            line.lineColor = NSExpression(forConstantValue: UIColor(white: 0.35, alpha: 0.6))
+            line.lineWidth = NSExpression(forConstantValue: 0.5)
+            style.addLayer(line)
+        }
+
+        func mapViewDidFinishRenderingMap(_ mapView: MLNMapView, fullyRendered: Bool) {
+            guard fullyRendered,
+                  let layer = mapView.style?.layer(withIdentifier: "nm-regions-fill")
+            else { return }
+            let drawn = mapView.visibleFeatures(in: mapView.bounds,
+                                                styleLayerIdentifiers: [layer.identifier])
+            NSLog("[MapSpike] rendered: %d region features drawn", drawn.count)
+        }
+
+        func mapView(_ mapView: MLNMapView, didFailToLoadImage name: String) -> UIImage? { nil }
+    }
+}

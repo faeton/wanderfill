@@ -1,0 +1,36 @@
+# Phase 0 map spike (docs/swift-rebuild.md, section 13). Throwaway code: what it measured
+# is in that document. Generate the project with `xcodegen generate` in this directory.
+name: MapSpike
+options:
+  bundleIdPrefix: com.faeton.wanderfill.spike
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  MapLibre:
+    url: https://github.com/maplibre/maplibre-gl-native-distribution
+    # 7.0.0 of 2026-10-28; 7.1.0 was under two weeks old on 2026-12-07 (R13).
+    exactVersion: 7.0.0
+  Wanderfill:
+    path: ../../../swift
+targets:
+  MapSpike:
+    type: application
+    platform: iOS
+    sources: [MapSpike]
+    dependencies:
+      - package: MapLibre
+      - package: Wanderfill
+        product: WanderReadKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.faeton.wanderfill.spike.map
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Map spike
+        SWIFT_VERSION: "6.0"
+        CODE_SIGN_STYLE: Automatic
+        # iPhone and iPad, every orientation: the apps must lay out on Pro, Pro Max, the
+        # Duo folded and unfolded, and iPad (owner, 2026-12-07).
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight

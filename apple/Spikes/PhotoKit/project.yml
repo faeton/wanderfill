@@ -1,0 +1,44 @@
+# Phase 0 PhotoKit measurement (docs/swift-rebuild.md, sections 9.3 and 13). Throwaway code:
+# what it measured goes into section 9.3. `xcodegen generate` in this directory.
+#
+# It reads one album, `wanderfill-spike` (a regular album, or a shared album of that name),
+# and nothing else in the library. It sends nothing anywhere.
+name: PhotoKitSpike
+options:
+  bundleIdPrefix: com.faeton.wanderfill.spike
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+settings:
+  base:
+    PRODUCT_BUNDLE_IDENTIFIER: com.faeton.wanderfill.spike.photokit
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_CFBundleDisplayName: PhotoKit spike
+    INFOPLIST_KEY_NSPhotoLibraryUsageDescription: >-
+      Reads the album wanderfill-spike only, to record which properties PhotoKit exposes.
+      Nothing leaves the device.
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  PhotoKitSpike-iOS:
+    type: application
+    platform: iOS
+    sources: [PhotoKitSpike]
+    settings:
+      base:
+        PRODUCT_NAME: PhotoKitSpike
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+  PhotoKitSpike-macOS:
+    type: application
+    platform: macOS
+    sources: [PhotoKitSpike]
+    entitlements:
+      path: PhotoKitSpike/macOS.entitlements
+      properties:
+        com.apple.security.app-sandbox: false
+        com.apple.security.personal-information.photos-library: true
+    settings:
+      base:
+        PRODUCT_NAME: PhotoKitSpike
+        ENABLE_HARDENED_RUNTIME: NO

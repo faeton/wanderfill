@@ -929,13 +929,24 @@ MapLibre Native, with these layers:
 - **Regions.** The `regions` layer. Visited regions (from
   `maps/get-visited-regions-ids-simple`) get one fill and the rest are muted, applied as an
   expression on the id, so restyling downloads nothing.
-- **Gzip.** It is likely that MapLibre Native won't inflate these tiles itself, so phase 0
-  needs a fallback we control. In order of preference:
-  1. a local tile server on `127.0.0.1`, inside the app, that fetches, sniffs and inflates;
+- **Gzip.** Measured in phase 0 (2026-12-07, MapLibre Native iOS 7.0.0): the tile server now
+  answers `Content-Encoding: gzip`, whatever `Accept-Encoding` asks, over HTTP/2 and 1.1, so
+  MapLibre draws the tiles as they come. It does **not** inflate by the magic bytes: the
+  same gzip bytes served with no header draw nothing, and log no error. The header was
+  missing when AGENTS.md was written and may go missing again, so the fallback we control
+  stays built and is a switch, not a rewrite:
+  1. a local tile server on `127.0.0.1`, inside the app, that fetches, sniffs and inflates
+     (`apple/Spikes/Map/MapSpike/LocalTileServer.swift`, using `Gzip.inflateIfGzip`), shown
+     to draw the same 189 features as the direct source;
   2. pre-inflated tiles written to an offline store the style points at.
 
-  A custom URL scheme is used only if phase 0 shows that the MapLibre version in use routes
-  its own session through our `URLProtocol`.
+  A custom URL scheme is used only if a later spike shows that the MapLibre version in use
+  routes its own session through our `URLProtocol`; this one did not test it, since the
+  local server works.
+- **Every screen size.** The map and every screen around it lay out properly on iPhone Pro,
+  Pro Max, the Duo folded and unfolded, and iPad, in portrait and landscape (owner,
+  2026-12-07). Size classes and the available width decide the layout, never a device
+  model.
 - **Series.** The `series2` layer, filtered by series, with ticked and unticked styled
   apart.
 - **DARE.** The `dare` layer, from `maps/get-visited-dare-ids-simple`.
@@ -948,6 +959,15 @@ coarse position. The privacy statement says so (section 16).
 ---
 
 ## 11. The apps
+
+**Devices.** One iOS app for iPhone and iPad (`TARGETED_DEVICE_FAMILY` 1,2), every
+orientation. It lays out properly on iPhone Pro, Pro Max, the Duo folded and unfolded, and
+iPad, including the Duo changing posture while a screen is open, without losing an answer
+or a scroll position (owner, 2026-12-07). The layout follows size classes and the width
+available: compact width is the phone layout; regular width (iPad, the Duo unfolded) puts
+the map beside its sheet or the review card beside its photos, never a stretched phone
+screen. Nothing branches on a device model. Every screen is checked on all of them before
+its phase ends.
 
 ### 11.1 Account and setup
 
@@ -1165,6 +1185,40 @@ Exit:
 - left, all on the Mac or with the owner: MapLibre, PhotoKit, Keychain access group,
   redirects, base map. The brief below is for the agent that does them.
 
+**Progress on m5x (2026-12-07, Xcode 27.2, Swift 6.4.2, iOS 27.2 simulators):**
+- done: `cd swift && swift test` passes on macOS, the `flock` interop with the real
+  `account_lock` included;
+- done, MapLibre: `apple/Spikes/Map` (`xcodegen generate`), MapLibre Native iOS 7.0.0
+  pinned exactly (7.1.0 was 12 days old). OpenFreeMap's `positron` as the spike's base map,
+  the `regions` overlay with made-up visited ids filled by `["in", ["id"], ...]` on the
+  feature id, the rest muted. `screenshot.png` (iPhone 18 Pro) and `devices.png` (Pro Max,
+  iPad Pro 13", iPad mini, the Duo folded) are committed. Gzip, as section 10.3 now says:
+  the server's header is honest today and MapLibre draws directly; with the header removed
+  it draws nothing, and the local tile server (launch argument `-tiles local`) draws the
+  same 189 features. URLSession decodes the honest header by itself (the bytes it hands
+  over have no `1f 8b`), which is section 8.1's concern, not the map's;
+- the Duo unfolded is not shot: this Xcode has no Simulator.app, and `simctl` cannot fold.
+  Powering the Duo's displays on and off with `simctl io … screenConfig` is **not** a fold:
+  it left SpringBoard crashing in a loop (`FBSDisplayMode` in its classic-mode display
+  lies) until the simulators were shut down. Do not do that again; unfold it in
+  Simulator.app or on a device;
+- built, waiting for the owner, PhotoKit: `apple/Spikes/PhotoKit`, one source for an iOS
+  and a macOS target, bundle id `…spike.photokit`. It reads the album `wanderfill-spike`
+  only (a regular or a shared album of that name), shows the values on screen for the
+  owner, and copies or saves (`Documents/photokit-table.md`) only the committable table:
+  present or absent, kinds, a filename's shape (`AAA_9.HEIC`), size buckets. It first asks
+  for the original without the network, so "downloaded" is measured, not guessed. Needs the
+  album prepared and, for the iPhone, a signing team in Xcode;
+- blocked, Keychain access group: m5x has no code-signing identity at all (`security
+  find-identity -v -p codesigning` finds 0) and Xcode has no team signed in. Needs the
+  owner's paid Apple Developer membership and a Developer ID certificate. Nothing else in
+  phase 0 depends on it;
+- written, waiting for the owner, redirects: `apple/Spikes/Redirects/check_redirects.py`,
+  for the owner to run. The token goes only over https to nomadmania.com; the `http://`
+  and `www.` forms are sent without it. Nothing seen so far redirects: the tile GET
+  answered 200 directly;
+- open, base map: section 18, decision 1, has the candidates.
+
 #### Phase 0 on the Mac: the brief for the agent on m5x
 
 Written 2026-12-07 for a Claude Code (or Codex) session on m5x. Everything else in phase 0
@@ -1328,8 +1382,9 @@ Work:
   resolver).
 - CLI: `whoami`, `export`, `state`.
 - Keychain token store and setup screens.
-- iPhone and Mac apps, read-only: the map, the region sheet, the header, the series layer,
-  photo dots from PhotoKit, the timeline.
+- iPhone, iPad and Mac apps, read-only: the map, the region sheet, the header, the series
+  layer, photo dots from PhotoKit, the timeline. Laid out for iPhone Pro, Pro Max, the Duo
+  folded and unfolded, and iPad, portrait and landscape (section 11).
 - Internal TestFlight for the owner.
 
 Exit:
@@ -1338,6 +1393,8 @@ Exit:
   owner on their Mac;
 - neither app target links `WanderWriteKit`, checked by a target-graph assertion, and no
   write path string (`add-visit`, `new-trip`, `my_series`, …) is in either binary;
+- screenshots of every screen on iPhone Pro, Pro Max, the Duo folded and unfolded, and
+  iPad, portrait and landscape, with nothing clipped, overlapping or letterboxed;
 - two weeks on the owner's phone without a crash.
 
 ### Phase 3: sources, grading and reviews
@@ -1538,7 +1595,19 @@ Nothing here is built for Android, and nothing closes the door:
 
 These are the owner's to make. Each blocks only the phase named.
 
-1. **Base map provider** (phase 0).
+1. **Base map provider** (phase 0). The candidates, with terms as read on 2026-12-07 (to be
+   checked again on their own pages before the choice is final):
+   - **OpenFreeMap:** no key, no registration, no stated limit, free for commercial and app
+     use; OpenStreetMap data under ODbL, so "© OpenMapTiles © OpenStreetMap contributors"
+     on the map. One operator, funded by donations, no SLA. Its server sees every base-map
+     tile request, so the area the owner is looking at. The spike uses it.
+   - **Protomaps on our own storage:** one PMTiles file built from OpenStreetMap (ODbL,
+     the same attribution), served from storage we run (for example R2). No third party
+     sees a tile request, which suits section 16's privacy statement best. Costs storage and
+     egress, and a rebuild now and then to stay current.
+   - **MapTiler with a key:** free plan for non-commercial use only, with request limits
+     and the MapTiler logo; paid plans otherwise. The key ships inside the app, where it
+     can be read out. Its server sees tile requests too.
 2. **Distribution beyond internal TestFlight,** and whether to approach NomadMania (phase 2).
 3. **App name and icon** (phase 2).
 4. **Boundary answers in the app** (phase 3). Today a blank boundary is the same trip (owner,
