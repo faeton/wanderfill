@@ -11,6 +11,10 @@ history has the rest.
   alone. A filesystem can give a freed inode to the next file at once, so a file put
   in the list's place by something else could be removed as ours. A file is now
   known by its size and time of writing too.
+- A plan's drift check now covers an op on region 0. `validate` accepted 0 for a
+  region id and `apply` would write it, but the check of what changed since the plan
+  was made skipped it, as 0 reads as false. No real region has that id; the gap is
+  closed all the same.
 
 ## 2026-12-06
 

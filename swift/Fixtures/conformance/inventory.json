@@ -3,11 +3,13 @@
   "answers_file": 27,
   "basis": 72,
   "fingerprint": 86,
+  "journal_name": 35,
   "json_of": 1149,
   "list_file": 167,
-  "op_key": 484,
+  "op_key": 485,
   "plan_file": 112,
   "plan_load": 117,
-  "validate": 1870
+  "regions_touched": 109,
+  "validate": 1871
  }
 }

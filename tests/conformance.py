@@ -34,7 +34,13 @@ What is recorded (phase 1, WanderModel):
 - ``list_file``: the bytes ``Stored.to_json`` writes (trips and series lists);
 - ``answers_file``: the bytes ``trip_ask._update`` leaves (trips and series answers);
 - ``json_of``: bytes given to ``manifest.json_of``, and the value (by the SHA-256 of
-  ``json.dumps(value)``) or the message.
+  ``json.dumps(value)``) or the message;
+- ``regions_touched``: a list of ops as their fields, and ``sorted(regions_touched(ops))``;
+- ``journal_name``: a plan's account and basis, and ``apply.journal_name(plan)``.
+
+Beside them, ``tests.json`` names, for each kind, the tests whose inputs it holds. The
+parity report (``swift/Tools/parity.py``) reads it: a Python test none of whose inputs
+reach a Swift fixture is not yet covered in Swift.
 """
 
 from __future__ import annotations
@@ -86,6 +92,8 @@ class Recorder:
         self.skipped: dict[str, int] = {}
         self.roots: list[str] = []
         self.recording = True
+        self.test: str | None = None
+        self.by_test: dict[str, set[str]] = {}
 
     # -- capture ----------------------------------------------------------------------
 
@@ -99,6 +107,8 @@ class Recorder:
             return
         digest = hashlib.sha256(text.encode()).hexdigest()
         self.inputs.setdefault(name, {}).setdefault(digest, json.loads(text))
+        if self.test:
+            self.by_test.setdefault(name, set()).add(self.test)
 
     def add_bytes(self, name: str, data: bytes, **extra) -> None:
         self.add(name, {"bytes": base64.b64encode(data).decode(), **extra})
@@ -175,6 +185,14 @@ class Recorder:
                 plan = from_fields(self.scrub(value))
                 plan.created = WHEN
                 return None, plan.to_json().encode("utf-8")
+            if name == "regions_touched":
+                ops = [m.Op(**o) for o in self.scrub(value)]
+                return [dataclasses.asdict(o) for o in ops], sorted(m.regions_touched(ops))
+            if name == "journal_name":
+                from wanderfill.plan import apply as ap
+                value = self.scrub(value)
+                plan = m.Plan(account=value["account"], basis=value["basis"])
+                return value, ap.journal_name(plan)
             if name == "list_file":
                 # Not normalised: the digest inside was taken over this content, and
                 # `created`, the one field that changes, was fixed when it was captured.
@@ -229,6 +247,8 @@ class Recorder:
             (self.out / f"{name}.jsonl").write_text(
                 "".join(rows[k] + "\n" for k in sorted(rows)), encoding="ascii")
             inventory[name] = len(rows)
+        (self.out / "tests.json").write_text(json.dumps(
+            {k: sorted(v) for k, v in sorted(self.by_test.items())}, indent=1) + "\n")
         (self.out / "inventory.json").write_text(
             json.dumps({"fixtures": inventory}, indent=1, sort_keys=True) + "\n")
         print(f"\nconformance: {sum(inventory.values())} fixtures in {self.out}: "
@@ -289,6 +309,13 @@ def _install(rec: Recorder) -> None:
         "basis", {"snapshot": snapshot, "regions": sorted(set(regions))}))
     wrap(m.fingerprint, lambda state: rec.add("fingerprint", state))
     wrap(m.validate, lambda plan: rec.add("validate", dataclasses.asdict(plan)))
+    wrap(m.regions_touched, lambda ops: rec.add(
+        "regions_touched", [dataclasses.asdict(o) for o in ops]))
+
+    from wanderfill.plan import apply as ap
+
+    wrap(ap.journal_name, lambda plan: rec.add(
+        "journal_name", {"account": plan.account, "basis": plan.basis}))
     wrap(manifest.json_of, lambda data, path, what: rec.add_bytes("json_of", data, what=what))
 
     to_json = m.Plan.to_json
@@ -327,6 +354,16 @@ def _install(rec: Recorder) -> None:
 
 
 _recorder: Recorder | None = None
+
+
+def pytest_runtest_setup(item):
+    if _recorder is not None:
+        _recorder.test = item.nodeid.split("[", 1)[0]  # parameters can hold addresses
+
+
+def pytest_runtest_teardown(item):
+    if _recorder is not None:
+        _recorder.test = None
 
 
 def pytest_configure(config):

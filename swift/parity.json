@@ -1,0 +1,5 @@
+{
+ "_about": "Python tests covered by a named Swift test, or needing none, beside those whose inputs reach a Swift fixture. See swift/Tools/parity.py. Each entry is a test id (file::function) and the Swift test or the reason.",
+ "covered": {},
+ "excluded": {}
+}

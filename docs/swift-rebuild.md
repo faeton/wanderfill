@@ -1196,13 +1196,32 @@ Exit:
   sort (`count_run` and binary insertion, so a `TypeError` names its operands in Python's
   order), `date.fromisoformat` with its errors, and a parser without recursion that stops
   where CPython's scanner does (9,998 levels);
+- done: the executable model (section 5): typed ids per namespace, `PlannedQuality` 1 to
+  6, a date type per context, `ExecutableOp` with no delete case, made only through
+  `validate`. Checked on every recorded plan: it is made exactly when Python's `validate`
+  is empty, and its regions are Python's `regions_touched`. One deliberate difference:
+  an id past `Int` (Python takes any integer) is refused, with its own message;
+- done: `journal_name` and `regions_touched` are recorded too (4,230 fixtures in 11 kinds),
+  and the 18 answers files the pages wrote are among the inputs, with a test that fails if
+  they stop being;
+- done: the parity report, `swift/Tools/parity.py`, from the tests each fixture came from:
+  of 1,238 Python test functions, 420 reach a Swift fixture and 818 do not yet
+  (`swift/parity.txt`). CI fails if the number grows. It measures reach, generously: a
+  test that reaches a fixture may assert more than Swift does yet;
+- two Python bugs found on the way, fixed in Python first with a test (R1): `_write_pair`
+  took a file for its own by device and inode alone, and a freed inode can be reused at
+  once; `regions_touched` skipped region 0, which `validate` accepts, so such an op was
+  outside the drift check;
 - done: the R7 test that deletions are not plan ops;
 - CI pins Python to 3.13.5, the version the fixtures hold the messages of;
 - known gaps: lists of 64 or more items are sorted by binary insertion, not CPython's
   merges, so only the operands named in a sort's `TypeError` could differ there; Swift's
   Unicode tables may be newer than Python's 15.1, so `repr` of a character assigned since
-  could differ; the executable model, the parity report and the other R7 tests wait for
-  the modules they guard.
+  could differ; the other R7 tests (undo methods, cache, journal, `share=0`) wait for the
+  modules they guard.
+
+Phase 1's exit criteria are met: no pending fixture of the kinds it names, every plan and
+list written back byte for byte, every answers file read, pages' included.
 
 ### Phase 2: reads and the read-only apps
 

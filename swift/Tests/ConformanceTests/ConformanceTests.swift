@@ -234,6 +234,69 @@ struct Mismatches {
     m.report()
 }
 
+@Test func journalNames() throws {
+    var m = Mismatches("journal_name")
+    for row in try rows("journal_name") {
+        let input = obj(row["in"])
+        var fields = JSONObject()
+        fields["account"] = input["account"]
+        fields["basis"] = input["basis"]
+        let plan = try WirePlan(fields: fields)
+        m.check(plan.journalName == text(row["out"]), "\(plan.journalName) vs \(text(row["out"]) ?? "")")
+    }
+    m.report()
+}
+
+@Test func regionsTouched() throws {
+    var m = Mismatches("regions_touched")
+    for row in try rows("regions_touched") {
+        guard case .array(let items) = row["in"] else { throw FixtureError.shape("regions") }
+        let ops = try items.map { try WireOp(obj($0)) }
+        let got: JSONValue
+        do { got = .array(try WirePlan.regionsTouched(ops)) } catch { got = .string(JSONString(error.description)) }
+        m.check(Py.eq(got, row["out"]!), "\(Py.r(row["in"]!)): \(Py.repr(got)) vs \(Py.repr(row["out"]!))")
+    }
+    m.report()
+}
+
+/// The executable model is made from exactly the plans `validate` passes, and holds what
+/// they say: its regions are Python's `regions_touched` of the apply bucket.
+@Test func executableExactlyWhenValid() throws {
+    var m = Mismatches("executable")
+    var made = 0
+    for row in try rows("validate") {
+        let plan = try WirePlan(fields: obj(row["in"]))
+        guard case .array(let problems) = row["out"] else { throw FixtureError.shape("validate") }
+        switch ExecutablePlan.make(plan) {
+        case .success(let ex):
+            made += 1
+            m.check(problems.isEmpty, "made from a plan Python refuses: \(Py.r(row["in"]!))")
+            let applied = plan.ops.filter { Py.eq($0.bucket, .string(JSONString("apply"))) }
+            let python = try WirePlan.regionsTouched(applied)
+            m.check(Py.eq(.array(python), .array(ex.regionsTouched.map(\.json))),
+                    "regions \(ex.regionsTouched) vs \(Py.repr(.array(python)))")
+            for e in ex.entries { m.check(e.key == (try? OpKeys.key(e.wire)), "key") }
+        case .failure(let p):
+            m.check(!problems.isEmpty || p.messages.allSatisfy { $0.contains("past what") },
+                    "refused a plan Python accepts: \(p.messages)")
+        }
+    }
+    #expect(made > 100)
+    m.report()
+}
+
+/// Answers files the two HTML pages wrote, `JSON.stringify(..., null, 1) + "\n"`, are among
+/// the inputs Swift reads (section 6.1). If a change in the tests stops feeding them, the
+/// exit criterion "reads every answers file the pages write" would pass on nothing.
+@Test func pageAnswersAreAmongTheInputs() throws {
+    var page = 0
+    for row in try rows("json_of") where text(obj(row["in"])["what"]) == "answers file" {
+        let bytes = try payload(row["in"])
+        if bytes.suffix(2) == [0x7D, 0x0A] { page += 1 }
+    }
+    #expect(page >= 10, "\(page) answers files in the pages' form")
+}
+
 @Test func inventoryMatchesTheFiles() throws {
     let data = try Data(contentsOf: conformanceDir.appendingPathComponent("inventory.json"))
     guard case .object(let inv) = try JSONParser.parse([UInt8](data)),
@@ -242,5 +305,5 @@ struct Mismatches {
         let n = try rows(Py.text(e.key)).count
         #expect(.int(n) == e.value, "\(Py.text(e.key)): \(n) rows")
     }
-    #expect(counts.count == 9)
+    #expect(counts.count == 11)
 }

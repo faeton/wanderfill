@@ -192,14 +192,17 @@ def regions_touched(ops: Iterable[Op]) -> set[int]:
     ``mark_kye``, ``mark_tcc`` and ``tick_series`` contribute nothing: their
     ids live in ``item`` and are a different namespace that merely overlaps
     numerically.
+
+    Every id that is there counts, 0 included: ``validate`` takes 0 for an id, and an op
+    the drift check did not cover would be written over whatever changed meanwhile.
     """
     out: set[int] = set()
     for op in ops:
-        if op.kind in ("add_visit", "update_visit") and op.region:
+        if op.kind in ("add_visit", "update_visit") and op.region is not None:
             out.add(int(op.region))
         elif op.kind == "create_trip":
             for r in op.regions:
-                if r.get("id"):
+                if r.get("id") is not None:
                     out.add(int(r["id"]))
     return out
 

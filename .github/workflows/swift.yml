@@ -35,6 +35,8 @@ jobs:
       - run: .venv/bin/ruff check .
       - run: .venv/bin/pytest -q --record-conformance=swift/Fixtures/conformance
       - run: .venv/bin/python swift/Tools/record-json-fixtures.py
+      - name: no more Python tests uncovered in Swift than parity.txt says
+        run: .venv/bin/python swift/Tools/parity.py --check
       - name: recorded fixtures are the committed ones
         run: test -z "$(git status --porcelain -- swift/Fixtures)" || { git status --short -- swift/Fixtures; exit 1; }
 
