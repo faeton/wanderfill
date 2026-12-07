@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Get started · wanderfill</title>
-<meta name="description" content="What you need, how to install wanderfill, how to store your NomadMania token safely, and the first commands to run. Nothing here changes your profile.">
+<meta name="description" content="From a fresh Mac to your first result: open Terminal, install git and Python, set up wanderfill with an AI agent or by hand, store your NomadMania token safely, and make a card of your numbers. Nothing here changes your profile.">
 <meta property="og:title" content="Get started with wanderfill">
 <meta property="og:image" content="https://faeton.github.io/wanderfill/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -19,90 +19,146 @@
 <a class="skip" href="#main">Skip to the content</a>
 <header class="site-head"><div class="wrap">
   <a class="brand" href="./" aria-label="wanderfill, home"><picture><source srcset="brand/lockup-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="brand/lockup-on-light.svg" alt="wanderfill" width="332" height="64"></picture></a>
-  <nav class="site-nav" aria-label="Main"><a href="start.html" aria-current="page">Get started</a><a href="agent.html">Your agent</a><a href="guide.html">Guide</a><a href="faq.html">FAQ</a><a href="https://github.com/faeton/wanderfill">GitHub</a></nav>
+  <nav class="site-nav" aria-label="Main"><a href="start.html" aria-current="page">Get started</a><a href="agent.html">With an agent</a><a href="guide.html">Guide</a><a href="faq.html">FAQ</a><a href="https://github.com/faeton/wanderfill">GitHub</a></nav>
 </div></header>
 
 <main id="main" class="wrap">
   <header class="page-head">
     <p class="kick">Get started</p>
-    <h1>From nothing to a first look</h1>
-    <p class="lede">About fifteen minutes. Nothing on this page changes your NomadMania profile: it installs the tool, stores your token, and reads.</p>
+    <h1>From a fresh Mac to your first result</h1>
+    <p class="lede">No experience with Terminal needed: every step says what to type and what you should see. Nothing on this page changes your NomadMania profile. Your first result is a picture of the numbers already on it.</p>
   </header>
 
   <div class="layout">
     <nav class="toc" aria-label="On this page">
       <p>On this page</p>
       <a href="#need">What you need</a>
-      <a href="#install">Install</a>
-      <a href="#token">Your token</a>
-      <a href="#check">Check the account</a>
-      <a href="#snapshot">A snapshot</a>
-      <a href="#first">First things to try</a>
+      <a href="#terminal">1 · Open Terminal</a>
+      <a href="#git">2 · Install git</a>
+      <a href="#python">3 · Install Python</a>
+      <a href="#choose">4 · Agent or by hand</a>
+      <a href="#token">5 · Your token</a>
+      <a href="#check">6 · Check the account</a>
+      <a href="#card">7 · Your first result</a>
+      <a href="#photos">8 · Your photos</a>
       <a href="#next">Next</a>
     </nav>
 
     <div class="prose">
-      <p>With an AI agent you can skip most of this: open Claude Code or Codex in the folder after the install step and say <em>"Onboard me to wanderfill."</em> It walks you through the same steps. See <a href="agent.html">Your agent</a>.</p>
-
-      <h2 id="need">What you need</h2>
+      <h2 id="need" style="margin-top:0">What you need</h2>
       <ul>
-        <li><strong>A Mac with the Photos app, holding your photos.</strong> Trips, series and the proof dossier read the Photos library on that Mac and nothing else. With iCloud Photos that happens once your phone has synced. The terminal app may need Full Disk Access (System Settings → Privacy &amp; Security).</li>
-        <li><strong>Python 3.10 or later, and git.</strong> <code>python3 --version</code> says which Python you have.</li>
-        <li><strong>A NomadMania account</strong>, logged in in a browser, to copy the token from.</li>
-        <li><strong>An AI agent, if you want one.</strong> It has to run on that same Mac with a shell: Claude Code or the Codex CLI. Without one, the reviews write a page you answer in your browser.</li>
+        <li><strong>A Mac with your photos in the Photos app.</strong> With iCloud Photos, the photos from your iPhone arrive there by themselves. A phone on its own is not enough: the tool reads the library on the Mac. There is no iPhone app yet; one is planned.</li>
+        <li><strong>Your NomadMania account</strong>, logged in in Safari or Chrome.</li>
+        <li><strong>An AI agent, if you want one.</strong> Claude Code needs a paid Claude plan (Pro or above); Codex needs a ChatGPT account. Both are optional: everything also works by typing the commands yourself.</li>
+        <li><strong>About an hour</strong> the first time, most of it waiting for downloads.</li>
       </ul>
-      <div class="note"><p><strong>No Mac, or photos kept elsewhere?</strong> With only the token you can still look up your profile, make a card of your numbers, and answer travel-history questions from your profile and a GPX, CSV or GeoJSON track. Nothing that writes works without the photos.</p></div>
 
-      <h2 id="install">Install</h2>
-      <p>It is not on PyPI, so <code>pip install wanderfill</code> gets you nothing, or somebody else's package. Install from a clone, which is also where an agent finds its instructions:</p>
-      <div class="code"><pre><code>git clone https://github.com/faeton/wanderfill
-cd wanderfill
-python3 -m venv .venv
-.venv/bin/pip install -e ".[all]"
-source .venv/bin/activate
-wanderfill --version</code></pre></div>
-      <p class="muted">Every command below assumes you are in that folder with the venv active. In a new terminal, run <code>source .venv/bin/activate</code> again.</p>
+      <h2 id="terminal">1 · Open Terminal</h2>
+      <p>Terminal is the Mac app where you type commands. Press <kbd>⌘</kbd> <kbd>Space</kbd>, type <em>Terminal</em> and press <kbd>Return</kbd>. A window opens with a line ending in <code>%</code>: that is where you paste commands. Paste one, press <kbd>Return</kbd>, and wait for the <code>%</code> to come back before the next.</p>
 
-      <h2 id="token">Your token, stored safely</h2>
-      <p>wanderfill uses the same token the NomadMania website uses. It is valid for a year and can do anything your account can, so it goes in Keychain or a private file on your Mac, and nowhere else. The password is never needed.</p>
+      <h2 id="git">2 · Install git</h2>
+      <p>git downloads the project. macOS installs it with Apple's developer tools:</p>
+      <div class="code"><pre><code>xcode-select --install</code></pre></div>
+      <p>A window asks to install the command line developer tools. Click <strong>Install</strong> and wait until it finishes, which can take several minutes. If it says the tools are already installed, that's fine. Then check:</p>
+      <div class="code"><pre><code>git --version</code></pre></div>
+      <p>You should see something like <code>git version 2.39.5</code>.</p>
+
+      <h2 id="python">3 · Install Python 3.13</h2>
+      <p>wanderfill is written in Python and needs version 3.10 or newer. The <code>python3</code> that comes with the Mac is 3.9, which is too old, so install a current one:</p>
       <ol>
-        <li>On nomadmania.com, logged in, open the browser's developer console and run this. It puts the token on the clipboard without showing it:
-          <div class="code"><pre><code>copy(localStorage.getItem('token'))</code></pre></div>
-        </li>
-        <li>Store it. In Keychain, which keeps it out of files a backup would sweep up:
-          <div class="code"><pre><code>security add-generic-password -s wanderfill -a nomadmania -w
-export NM_TOKEN=$(security find-generic-password -s wanderfill -a nomadmania -w)</code></pre></div>
-          The first command asks you to paste it. The <code>export</code> lasts for one terminal. Or in a <code>.env</code> file in the folder, readable by you alone from the moment it exists:
-          <div class="code"><pre><code>(umask 077; set -C; printf "NM_TOKEN='%s'\n" "$(pbpaste)" &gt; .env)
-pbcopy &lt; /dev/null</code></pre></div>
-          The second line clears the clipboard. <code>.env</code> is ignored by git.
-        </li>
+        <li>Open <a href="https://www.python.org/downloads/macos/">python.org/downloads/macos</a> and download the <strong>macOS 64-bit universal2 installer</strong> of the latest <strong>Python 3.13</strong> release.</li>
+        <li>Open the downloaded file and click through the installer.</li>
+        <li>In Finder, open <strong>Applications → Python 3.13</strong> and double-click <strong>Install Certificates.command</strong>.</li>
+        <li>Close Terminal, open a new window, and check:
+          <div class="code"><pre><code>python3.13 --version</code></pre></div>
+          You should see <code>Python 3.13</code> and a number. The commands below use <code>python3.13</code> by name, so the old one never gets in the way.</li>
       </ol>
-      <div class="warn"><p><strong>Never paste the token into a chat</strong>, an issue, a gist or a message, and not to an AI agent either. If it ends up somewhere, log out of NomadMania and back in: that issues a new one.</p></div>
 
-      <h2 id="check">Check the account</h2>
+      <h2 id="choose">4 · With an AI agent, or by hand</h2>
+      <p>Pick one. Both end in the same folder, <code>wanderfill</code> in your home folder, and join again at step 5.</p>
+
+      <h3 id="with-agent">With Claude, in the desktop app</h3>
+      <ol>
+        <li>Download <a href="https://claude.ai/claude-code/desktop-download?platform=mac">the Claude app for Mac</a>, install it, and sign in.</li>
+        <li>Click the <strong>Code</strong> tab. Under the message box, set the environment to <strong>Local</strong> (not Cloud: a cloud session can't see your photos), then <strong>Open folder…</strong> and choose your home folder, the one with your name.</li>
+        <li>Send this as your first message:
+          <div class="code prompt"><pre><code>Clone https://github.com/faeton/wanderfill and set me up.</code></pre></div>
+        </li>
+        <li>It downloads the project into a <code>wanderfill</code> folder, installs it, and walks you through steps 5 to 8 below. Nothing on your profile changes during setup. It asks before running commands: read what it wants to run, and allow it.</li>
+        <li>Next time, choose the <strong>wanderfill</strong> folder itself in <strong>Open folder…</strong> and just ask for what you want, such as <em>"Make me a card of my numbers"</em>. The agent reads the project's instructions on its own.</li>
+      </ol>
+      <details class="more"><summary>Claude Code in Terminal, or Codex, instead</summary>
+        <p>Install Claude Code in Terminal (Anthropic's installer), then open a new Terminal window:</p>
+        <div class="code"><pre><code>curl -fsSL https://claude.ai/install.sh | bash</code></pre></div>
+        <p>Or install Codex (OpenAI's installer) and sign in with ChatGPT when it starts:</p>
+        <div class="code"><pre><code>curl -fsSL https://chatgpt.com/codex/install.sh | sh</code></pre></div>
+        <p>Then download the project and start the agent inside it. Type <code>claude</code> or <code>codex</code> at the end, whichever you installed:</p>
+        <div class="code"><pre><code>cd ~ &amp;&amp; git clone https://github.com/faeton/wanderfill &amp;&amp; cd wanderfill &amp;&amp; claude</code></pre></div>
+        <p>Because it starts inside the project, <em>"Set me up."</em> is enough.</p>
+      </details>
+
+      <h3 id="by-hand">By hand, in Terminal</h3>
+      <p>Download the project into your home folder:</p>
+      <div class="code"><pre><code>cd ~ &amp;&amp; git clone https://github.com/faeton/wanderfill &amp;&amp; cd wanderfill</code></pre></div>
+      <p>Give it a private copy of Python (a <em>virtual environment</em>, the <code>.venv</code> folder) and install wanderfill into it. This downloads a few libraries and takes a minute or two:</p>
+      <div class="code"><pre><code>python3.13 -m venv .venv &amp;&amp; .venv/bin/pip install -e ".[all]"</code></pre></div>
+      <p>Then switch this window to that Python and check:</p>
+      <div class="code"><pre><code>source .venv/bin/activate
+wanderfill --version</code></pre></div>
+      <div class="note"><p><strong>In every new Terminal window</strong>, go back to the folder and switch on the environment before any <code>wanderfill</code> command. Without this, you'll see <code>command not found: wanderfill</code>:</p>
+        <div class="code"><pre><code>cd ~/wanderfill &amp;&amp; source .venv/bin/activate</code></pre></div>
+      </div>
+      <p class="muted">It is not on PyPI: <code>pip install wanderfill</code> installs nothing, or somebody else's package.</p>
+
+      <h2 id="token">5 · Your NomadMania token, stored safely</h2>
+      <p>The tool talks to NomadMania with the same <em>token</em> the website uses when you're logged in. It is not your password, but it can do anything your account can for a year, so treat it like one. It goes into a private file on your Mac called <code>.env</code>, and nowhere else. <strong>Never paste it into a chat, including your agent's.</strong> If you use an agent, it gives you these steps, and you run them yourself.</p>
+      <ol>
+        <li><strong>Get Terminal ready first.</strong> In a Terminal window in the project folder (<code>cd ~/wanderfill</code>), paste this line, but <strong>don't press Return yet</strong>:
+          <div class="code"><pre><code>(umask 077; set -C; printf "NM_TOKEN='%s'\n" "$(pbpaste)" &gt; .env)</code></pre></div>
+          It writes whatever is on the clipboard into <code>.env</code>, readable by you alone. You copy the token next.</li>
+        <li><strong>Copy the token in your browser.</strong> Open nomadmania.com, logged in.
+          <ul>
+            <li><strong>Safari:</strong> Safari → Settings → Advanced → tick <em>Show features for web developers</em>. Then Develop → Show JavaScript Console.</li>
+            <li><strong>Chrome:</strong> View → Developer → JavaScript Console, or <kbd>⌥</kbd><kbd>⌘</kbd><kbd>J</kbd>. The first time, Chrome blocks pasting: type <code>allow pasting</code>, press <kbd>Return</kbd>, then paste.</li>
+          </ul>
+          In the console, paste this and press <kbd>Return</kbd>. It copies the token without showing it:
+          <div class="code"><pre><code>copy(localStorage.getItem('token'))</code></pre></div></li>
+        <li><strong>Back in Terminal, press <kbd>Return</kbd></strong> on the line you prepared. Don't paste anything. Then clear the clipboard by typing this yourself:
+          <div class="code"><pre><code>pbcopy &lt; /dev/null</code></pre></div></li>
+      </ol>
+      <p class="muted">If it says <code>.env</code> already exists, it left the old file alone. Step 6 shows whose token it holds.</p>
+      <details class="more"><summary>Keep it in Keychain instead</summary>
+        <p>Keychain is the Mac's password store, and keeps the token out of a file that backups would copy. The first command asks you to paste the token. The second loads it, for this Terminal window only, so you run it again in every new window:</p>
+        <div class="code"><pre><code>security add-generic-password -s wanderfill -a nomadmania -w</code></pre></div>
+        <div class="code"><pre><code>export NM_TOKEN=$(security find-generic-password -s wanderfill -a nomadmania -w)</code></pre></div>
+        <p>An agent can't see a token loaded this way unless you start it from that same window, which is why <code>.env</code> is the default here.</p>
+      </details>
+      <div class="warn"><p><strong>If the token ends up in a chat, an email or anywhere else</strong>, log out of NomadMania and back in. That makes a new one and the old one stops working.</p></div>
+
+      <h2 id="check">6 · Check the account</h2>
       <div class="code"><pre><code>wanderfill whoami</code></pre></div>
-      <p>It names the account and says where the token came from. Make sure the account is yours: every plan is bound to its id. If the token is refused, the browser was probably logged out when you copied it.</p>
+      <p>It names the account and where the token came from. Make sure the account is yours: every plan is tied to it. If the token is refused, the browser was probably logged out when you copied it, and the file holds the word <code>null</code>. Log in, delete the file with <code>rm .env</code>, and repeat step 5.</p>
 
-      <h2 id="snapshot">A snapshot of your profile</h2>
-      <div class="code"><pre><code>wanderfill export --full --out workspace/profile-$(date +%F).json</code></pre></div>
-      <p>It records your marked regions, DARE areas, countries and every visit, so you can compare against it later. It is slow, and read-only. It is a snapshot and not a backup: trips' own records and series are not in it, and nothing restores from it.</p>
+      <h2 id="card">7 · Your first result: a card of your numbers</h2>
+      <div class="code"><pre><code>wanderfill share &amp;&amp; open share</code></pre></div>
+      <p>It draws your UN, ATLAS and NM counts, rank, DARE and KYE, with a map of your regions, and opens the folder in Finder. It only reads your profile. Nothing is posted anywhere.</p>
+      <p>Before you change anything later, take a <strong>snapshot</strong> of your profile to compare against:</p>
+      <div class="code"><pre><code>wanderfill export --full --out "workspace/profile-$(date +%F).json"</code></pre></div>
+      <p class="muted">It is slow, and read-only. It records your regions, DARE areas, countries and every visit. It is a snapshot, not a backup: trips' own records, series, KYE and TCC are not in it, and nothing restores from it.</p>
 
-      <h2 id="first">First things to try</h2>
-      <div class="table"><table>
-        <thead><tr><th>you have</th><th>try</th><th>what you get</th></tr></thead>
-        <tbody>
-          <tr><td>the token</td><td><code>wanderfill share</code></td><td>your UN, ATLAS and NM numbers as images, in <code>share/</code></td></tr>
-          <tr><td>the token</td><td><code>wanderfill history list --since 2025 --no-photos</code></td><td>your trips by country, from the profile</td></tr>
-          <tr><td>Photos on this Mac</td><td><code>wanderfill evidence --check-dates</code></td><td>which of your regions your photos can back up, in <code>evidence/</code></td></tr>
-          <tr><td>Photos, and time to answer questions</td><td><code>wanderfill trips review --since 2025-01-01 --no-track</code></td><td>the stays your photos show, to answer. Pick a short stretch you remember well.</td></tr>
-        </tbody>
-      </table></div>
-      <p class="muted">The first run that reads photos fetches a lot of map tiles. Later runs reuse them.</p>
+      <h2 id="photos">8 · Your photos</h2>
+      <ol>
+        <li><strong>Check the photos are on this Mac.</strong> Open Photos and look for your recent trips. If your iPhone's photos aren't there, turn on iCloud Photos in Photos → Settings → iCloud and let it sync.</li>
+        <li><strong>Let the tool read the library.</strong> macOS keeps the Photos library private, so the app that runs the commands needs permission: System Settings → Privacy &amp; Security → Full Disk Access, and turn on <strong>Terminal</strong>, or <strong>Claude</strong> if your agent runs them. Quit that app with <kbd>⌘</kbd><kbd>Q</kbd> and open it again. In Terminal, go back to the folder:
+          <div class="code"><pre><code>cd ~/wanderfill &amp;&amp; source .venv/bin/activate</code></pre></div></li>
+        <li><strong>See which of your regions your photos can back up:</strong>
+          <div class="code"><pre><code>wanderfill evidence --check-dates --out evidence &amp;&amp; open -a TextEdit evidence/index.md</code></pre></div>
+          The first run downloads a lot of map tiles, so it can take a while; later runs reuse them. It writes nothing to NomadMania.</li>
+      </ol>
 
       <h2 id="next">Next</h2>
-      <p>Every write goes the same way: a review, your answers, a plan, <code>show</code>, <code>check</code>, your yes, then <code>apply</code>, which reads your profile back. The <a href="guide.html">guide</a> walks through each job, and <a href="agent.html">Your agent</a> shows what it looks like with Claude Code or Codex doing the typing.</p>
-      <p>Three things surprise people, so read them before your first answer: a transit is stored and does not mark the region, a stay is written only once it is over, and dating an old visit can make your YES score worse. The <a href="faq.html">FAQ</a> explains each.</p>
+      <p>Every change to your profile goes the same way: a review of your photos, your answers, a plan you read, your yes, then <code>apply</code>, which reads your profile back. <a href="agent.html">With an agent</a> shows what that looks like, and the <a href="guide.html">guide</a> covers each job. Before your first answer, read about three things that surprise people in the <a href="faq.html">FAQ</a>: a transit doesn't mark a region, a stay is written only once it is over, and dating an old visit can make YES worse.</p>
+      <p>Stuck? The <a href="faq.html#setup">FAQ starts with setup problems</a>.</p>
     </div>
   </div>
 </main>

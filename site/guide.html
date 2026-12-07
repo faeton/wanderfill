@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide · wanderfill</title>
+<meta name="description" content="What wanderfill can do, step by step: a card of your numbers, a proof dossier for NomadMania verification, travel history for visa and tax forms, trips from your photos, series ticks, and undoing a mistake.">
+<meta property="og:title" content="The wanderfill guide">
+<meta property="og:image" content="https://faeton.github.io/wanderfill/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#EEF1EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121815" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="site-head"><div class="wrap">
+  <a class="brand" href="./" aria-label="wanderfill, home"><picture><source srcset="brand/lockup-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="brand/lockup-on-light.svg" alt="wanderfill" width="332" height="64"></picture></a>
+  <nav class="site-nav" aria-label="Main"><a href="start.html">Get started</a><a href="agent.html">With an agent</a><a href="guide.html" aria-current="page">Guide</a><a href="faq.html">FAQ</a><a href="https://github.com/faeton/wanderfill">GitHub</a></nav>
+</div></header>
+
+<main id="main" class="wrap">
+  <header class="page-head">
+    <p class="kick">Guide</p>
+    <h1>What it can do</h1>
+    <p class="lede">Each job, what you'll be asked, and what gets written. The read-only ones come first. With an agent, just ask for the job; these are the commands it runs.</p>
+  </header>
+
+  <div class="layout">
+    <nav class="toc" aria-label="On this page">
+      <p>On this page</p>
+      <a href="#before">Before these commands</a>
+      <a href="#share">A card of your numbers</a>
+      <a href="#evidence">Proof dossier</a>
+      <a href="#history">Travel history</a>
+      <a href="#writes">How a change goes</a>
+      <a href="#trips">Trips from photos</a>
+      <a href="#series">Series ticks</a>
+      <a href="#undo">Undoing something</a>
+    </nav>
+
+    <div class="prose">
+      <h2 id="before" style="margin-top:0">Before these commands</h2>
+      <p>Finish <a href="start.html">Get started</a> first. Every command here runs in Terminal, inside the project folder, with its environment switched on. In a new Terminal window:</p>
+      <div class="code"><pre><code>cd ~/wanderfill &amp;&amp; source .venv/bin/activate</code></pre></div>
+      <p>Where a command shows <code>&lt;something&gt;</code> in angle brackets, put in the real value instead, usually the file name the previous command printed.</p>
+
+      <h2 id="share">A card of your numbers <span class="muted" style="font-size:.5em;font-family:var(--mono)">read-only</span></h2>
+      <div class="code"><pre><code>wanderfill share &amp;&amp; open share</code></pre></div>
+      <p>Your UN, ATLAS and NM region counts, rank, DARE and KYE, with a map of your marked regions, as images in the <code>share</code> folder. Every number is the one your profile page shows, read live and never recalculated. Nothing is posted; you do that yourself. For a square and a link-sized card too, on a light background:</p>
+      <div class="code"><pre><code>wanderfill share --size all --theme paper</code></pre></div>
+
+      <h2 id="evidence">A proof dossier for verification <span class="muted" style="font-size:.5em;font-family:var(--mono)">read-only</span></h2>
+      <div class="code"><pre><code>wanderfill evidence --check-dates --out evidence &amp;&amp; open -a TextEdit evidence/index.md</code></pre></div>
+      <p>NomadMania verifies highly ranked travellers by hand. A committee names a sample, and you have months to prove it:</p>
+      <div class="table"><table>
+        <thead><tr><th></th><th>when</th><th>sample</th><th>bar</th></tr></thead>
+        <tbody>
+          <tr><td>UN countries</td><td>top 100, or claiming all 193</td><td>~40 countries</td><td>all of them, within 3 months</td></tr>
+          <tr><td>NM regions</td><td>top 50, usually around 600 regions</td><td>60 regions</td><td>45 must be Class 1, within 6 months</td></tr>
+        </tbody>
+      </table></div>
+      <p>Class 1 includes serial photos within the region, selfies with a landmark, dated diary entries, hotel bills and ATM receipts. The dossier grades every region on your profile <code>strong</code>, <code>serial</code>, <code>thin</code> or <code>none</code>, lists the weakest first, and shortlists photos spread over different days and places. <code>--check-dates</code> also lists regions whose photos fall outside the visit dates on your profile.</p>
+      <p>Most of a Photos library lives in iCloud, with only a preview on the Mac. The dossier writes a small script, <code>export-from-photos.applescript</code>, that you can run to download the shortlisted originals into one folder per region.</p>
+      <p>It gives two projections of a sample, one even and one leaning on your thinnest regions, and no verdict: acceptance is the committee's decision. A region graded <code>none</code> is not a region you didn't visit; its proof is somewhere other than this library. Note that the dossier reads every photo in the library, including ones AirDropped or saved from other apps.</p>
+
+      <h2 id="history">Travel history for forms <span class="muted" style="font-size:.5em;font-family:var(--mono)">read-only</span></h2>
+      <p>Where were you in a period:</p>
+      <div class="code"><pre><code>wanderfill history where 2024-03-01..2024-04-15</code></pre></div>
+      <p>A UK visa form: the first trip to each country in the last ten years, leaving out the countries the form excludes:</p>
+      <div class="code"><pre><code>wanderfill history trips --since 10y --exclude uk-form,uk --first</code></pre></div>
+      <p>ESTA: any of the restricted countries since 1 March 2011:</p>
+      <div class="code"><pre><code>wanderfill history check --countries vwp-restricted --since 2011-03-01</code></pre></div>
+      <p>Days in each country in the UK tax year 2025/26:</p>
+      <div class="code"><pre><code>wanderfill history days --year 2025 --tax-year uk</code></pre></div>
+      <p>On a visa form the danger flips: leaving a country out is the mistake. So nothing is dropped to make the answer tidy. A visit with only a year is listed as <strong>CHECK</strong>, a country seen only at aircraft speed goes on an "overflight, you decide" list, and "no" always says which years the sources can see. A gap between two countries stays a range ("left between Mar 3 and Mar 9") rather than a guessed date. A photo somebody AirDropped to you counts as you being there, so look at any surprise before it goes on a form.</p>
+      <p>It never fills in or submits a form, and it doesn't say you meet a tax or residence test. You read the draft, and you sign the declaration. The output stays on your Mac, in <code>history/</code>.</p>
+
+      <h2 id="writes">How a change goes</h2>
+      <p>Trips and series ticks are the two jobs that change your profile, and both go the same way:</p>
+      <ol class="route">
+        <li><h3>review</h3><p>Reads your photos, the live map and your profile, and writes a list of questions plus a page with the same questions. It never touches your profile.</p></li>
+        <li><h3>your answers</h3><p>With an agent, you answer in the conversation and it records each reply word for word. Without one, you answer on the page in your browser and save the answers file it offers.</p></li>
+        <li><h3>plan</h3><p>Reads your profile again and writes a plan file: every change, with the evidence behind it, tied to your account.</p></li>
+        <li><h3>show and check</h3><p>You read the plan. <code>check</code> refuses it if your profile changed since, if a visit with the same full dates is already there, or if an earlier run left something unresolved. Visits that only overlap, or have just a year, are not compared: look at those yourself.</p></li>
+        <li><h3>your yes, then apply</h3><p>Only then <code>apply --confirm</code>. Each write is sent once, at human speed, and never retried. Then it reads your profile back and reports what came out different.</p></li>
+      </ol>
+
+      <h2 id="trips">Trips from your photos</h2>
+      <p>Pick a stretch of dates you remember well. If you have a day-by-day track (a GPX, CSV or GeoJSON export from a GPS app) for those dates, pass it with <code>--track &lt;file&gt;</code>; <code>--no-track</code> says you have none.</p>
+      <div class="code"><pre><code>wanderfill trips review --since 2025-05-01 --until 2025-05-31 --no-track</code></pre></div>
+      <p>It prints what it found and the names of the page and the list it wrote, in <code>review/trips/</code>. Without an agent, open the page, answer it, and press the save button, which puts <code>trips-answers.json</code> in your Downloads folder:</p>
+      <div class="code"><pre><code>open review/trips/&lt;the .html name it printed&gt;</code></pre></div>
+      <p>Then make the plan from the list and your answers, and read it:</p>
+      <div class="code"><pre><code>wanderfill trips plan review/trips/&lt;the .json name it printed&gt; ~/Downloads/trips-answers.json</code></pre></div>
+      <div class="code"><pre><code>wanderfill show -v plan-trips.json &amp;&amp; wanderfill check plan-trips.json</code></pre></div>
+      <p>Only once you've read it and you agree:</p>
+      <div class="code"><pre><code>wanderfill apply plan-trips.json --confirm</code></pre></div>
+
+      <h3>What you're asked</h3>
+      <p>The review looks for <strong>stays</strong>: days with photos on the ground strictly inside one region, by your own camera. Photos taken at speed, on a border, or next to an impossible jump prove no day. A stay carries on over a day with no photo at all, but not over a day with a photo somewhere else. For each stay you give a quality, or say no, or say you don't know. You also say where one trip ends and the next begins.</p>
+      <div class="table"><table>
+        <thead><tr><th>quality</th><th>means</th><th>marks the region?</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>transit</td><td>no: stored only</td></tr>
+          <tr><td>2</td><td>minimal visit</td><td>yes</td></tr>
+          <tr><td>3</td><td>good visit</td><td>yes</td></tr>
+          <tr><td>4</td><td>worked here</td><td>yes</td></tr>
+          <tr><td>5</td><td>lived here</td><td>yes</td></tr>
+          <tr><td>6</td><td>travelguru</td><td>yes</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Held stays</h3>
+      <p>Some stays are held, and the review says why. A stay with a single photo, or a possible layover, is released by answering 1 (transit), or by a few words of your own. A stay that may not be over yet, or that may be a visit already on your profile with no date, needs your own words to go in. Some nothing releases, such as a day shared with a visit already on your profile, or a map tile that didn't arrive (run the review again). What is held is never guessed, and a stay left blank holds the whole trip it is in.</p>
+      <h3>Two rules about trips</h3>
+      <ul>
+        <li><strong>A stay is written only once it is over.</strong> A trip written early and extended later keeps its old dates on the trip itself.</li>
+        <li><strong>A region is in a trip once.</strong> A journey through a hub (A, B, then A again) is two trips, and you choose where to cut it.</li>
+      </ul>
+      <p>The plan says how many regions will be marked and how many visits only stored. Nothing but new trips is ever in it.</p>
+
+      <h2 id="series">Series ticks</h2>
+      <p>NomadMania has 69 series: UNESCO World Heritage Sites (series 22), World Capitals (series 1), art museums and more. The review lists the items near your photos, across all of them:</p>
+      <div class="code"><pre><code>wanderfill series review --since 2025-01-01</code></pre></div>
+      <p>Being near a monument is not seeing it, so every item is a question, and only "I was there" becomes a tick. Without an agent, open the page it printed, answer, and save; the file lands in Downloads as <code>series-answers.json</code>. Then one plan per series, here UNESCO:</p>
+      <div class="code"><pre><code>wanderfill series plan review/&lt;the .json name it printed&gt; ~/Downloads/series-answers.json --series 22</code></pre></div>
+      <div class="code"><pre><code>wanderfill show -v plan-series-22.json &amp;&amp; wanderfill check plan-series-22.json</code></pre></div>
+      <p>Only once you've read it and you agree:</p>
+      <div class="code"><pre><code>wanderfill apply plan-series-22.json --confirm</code></pre></div>
+      <p>An item that is ticked already is never sent again, because a repeated tick can undo it.</p>
+
+      <h2 id="undo">Undoing something</h2>
+      <p>The tool never deletes what it worked out by itself. To take something off your profile, you name one item by its id: a <code>visit</code>, a <code>trip</code> (with its visits), all visits of a <code>region</code>, a <code>dare</code> area or a <code>kye</code> square. Visit, trip, region and DARE ids are in your snapshot from <a href="start.html#card">step 7</a>. First, see what would go:</p>
+      <div class="code"><pre><code>wanderfill delete visit &lt;visit id&gt; --region &lt;region id&gt;</code></pre></div>
+      <p>Only if that's right, send it, with a reason:</p>
+      <div class="code"><pre><code>wanderfill delete visit &lt;visit id&gt; --region &lt;region id&gt; --confirm --reason "wrong dates"</code></pre></div>
+      <p>One id per run. The full record is journalled before the request and the profile is read back afterwards; if the read-back can't prove it's gone, further changes on that account are blocked until you've looked yourself. A visit that belongs to a trip also needs <code>--allow-trip-owned</code>, and can't be put back into that trip afterwards.</p>
+      <p>One more command changes rather than deletes: <code>wanderfill sync-header &lt;trip id&gt;</code> widens a trip's own dates to cover its regions. NomadMania does that by deleting the trip and creating it again, so every id in it changes. It shows a preview first and needs <code>--confirm</code> and a reason, like <code>delete</code>.</p>
+    </div>
+  </div>
+</main>
+
+<footer class="site-foot"><div class="wrap">
+  <p>Unofficial and unaffiliated. NomadMania is a trademark of NomadMania OÜ, who do not endorse or support this project. Please don't contact them about it.</p>
+  <nav aria-label="Footer"><a href="https://github.com/faeton/wanderfill">Source on GitHub</a><a href="https://github.com/faeton/wanderfill#readme">README</a><a href="https://github.com/faeton/wanderfill/blob/main/LICENSE">Apache 2.0</a></nav>
+</div></footer>
+</body>
+</html>

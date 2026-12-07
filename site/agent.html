@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>With an agent · wanderfill</title>
+<meta name="description" content="How to use wanderfill with Claude Code or Codex on your Mac: how to set it up from nothing, the first message to send, what a session looks like, what it asks you, and what it will never do.">
+<meta property="og:title" content="wanderfill with your AI agent">
+<meta property="og:image" content="https://faeton.github.io/wanderfill/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#EEF1EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121815" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="site-head"><div class="wrap">
+  <a class="brand" href="./" aria-label="wanderfill, home"><picture><source srcset="brand/lockup-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="brand/lockup-on-light.svg" alt="wanderfill" width="332" height="64"></picture></a>
+  <nav class="site-nav" aria-label="Main"><a href="start.html">Get started</a><a href="agent.html" aria-current="page">With an agent</a><a href="guide.html">Guide</a><a href="faq.html">FAQ</a><a href="https://github.com/faeton/wanderfill">GitHub</a></nav>
+</div></header>
+
+<main id="main" class="wrap">
+  <header class="page-head">
+    <p class="kick">With an agent</p>
+    <h1>Talk it through. It asks, you answer.</h1>
+    <p class="lede">An AI agent is optional. With one, you don't type wanderfill's commands: it runs them, puts each stay to you as a question, keeps your reply word for word, and shows you every plan before anything is sent. The one thing you always do yourself is store your token.</p>
+  </header>
+
+  <div class="layout">
+    <nav class="toc" aria-label="On this page">
+      <p>On this page</p>
+      <a href="#setup">Set it up</a>
+      <a href="#first">The first session</a>
+      <a href="#session">A session</a>
+      <a href="#asks">What it asks, and won't</a>
+      <a href="#prompts">Things to ask it</a>
+      <a href="#private">Who sees what</a>
+      <a href="#without">Without an agent</a>
+    </nav>
+
+    <div class="prose">
+      <h2 id="setup" style="margin-top:0">Set it up</h2>
+      <p>The agent has to run <strong>on the Mac that holds your Photos library</strong>, with access to its files: Claude Code (the Code tab of the Claude desktop app, or <code>claude</code> in Terminal) or Codex. A chat on claude.ai or chatgpt.com, or a cloud session, is the wrong place: it can't see your photos, and your token would have to be sent to it.</p>
+      <p>Claude Code needs a paid Claude plan (Pro or above). Codex needs a ChatGPT account. The <a href="start.html">Get started</a> page has each step, from opening Terminal to your first result. In short:</p>
+      <ol>
+        <li>Install git and Python 3.13 (<a href="start.html#git">steps 1 to 3</a>). The agent can't click through those installers for you.</li>
+        <li>Install the Claude desktop app, open the <strong>Code</strong> tab, choose <strong>Local</strong>, and open your home folder.</li>
+        <li>Send this as the first message. It names the project, because a new session in an empty folder doesn't know about it yet:</li>
+      </ol>
+      <div class="code prompt"><pre><code>Clone https://github.com/faeton/wanderfill and set me up.</code></pre></div>
+      <p>That one sentence is all you need to say: the project's own instructions tell the agent the rest, from which Python to use to how your token is handled.</p>
+      <p>From then on, open the <strong>wanderfill</strong> folder itself and just ask for what you want. The agent reads those instructions on its own every time. See <a href="#prompts">things to ask it</a>.</p>
+      <p class="muted">Another agent that runs on your Mac can work too: tell it to read AGENTS.md before doing anything.</p>
+
+      <h2 id="first">The first session</h2>
+      <p>Setup writes files on your Mac and changes nothing on your profile, so you can stop at any step and pick up later.</p>
+      <ol class="route">
+        <li><h3>What it is, and the risk</h3><p>An unofficial tool, writing to your public profile, only through plans you approve.</p></li>
+        <li><h3>The install</h3><p>Into a private Python environment, <code>.venv</code>, inside the project folder.</p></li>
+        <li><h3>Your token, stored by you</h3><p>It gives you the commands to move the token from your browser into a private file, and you run them yourself, so the token never appears in the conversation. In Claude Code you can type <code>!</code> before a command to run it in the session yourself.</p></li>
+        <li><h3>Whose account</h3><p><code>whoami</code> names it, and you confirm it is yours.</p></li>
+        <li><h3>A snapshot</h3><p>Your profile as it is now, kept on your Mac to compare against later.</p></li>
+        <li><h3>Your sources</h3><p>It asks what location history you have, such as Photos or a GPS track, and which years each covers. A source that can't see a year is not evidence that you weren't somewhere.</p></li>
+        <li><h3>What you want</h3><p>Trips from photos, series ticks, a proof dossier, a travel history for a form, or a card. You pick, and you pick the dates. For a first review, choose a short trip you remember well.</p></li>
+        <li><h3>Three things before the first question</h3><p>A transit is stored but doesn't mark the region. Dating a country's visit from more than about eight years ago can make your YES score worse. A stay is written only once it's over.</p></li>
+      </ol>
+
+      <h2 id="session">A session</h2>
+      <p>This is what answering a stretch of photos looks like, after setup. The places are made up; the steps are the real ones.</p>
+
+      <div class="term" role="group" aria-label="An example session, with made-up places">
+        <div class="bar"><img src="brand/mark-on-dark.svg" alt="" width="16" height="16"><span>claude · ~/wanderfill</span></div>
+        <div class="log">
+          <div class="turn you"><div class="who">you</div><div class="txt">Turn my photos from May 2025 into trips.</div></div>
+          <div class="turn agent"><div class="who">agent</div><div class="txt"><p>Do you have a day-by-day location track for May 2025, from a GPS app or a Google Timeline export, or only your photos?</p></div></div>
+          <div class="turn you"><div class="who">you</div><div class="txt">Only photos.</div></div>
+          <div class="turn agent"><div class="who">agent</div><div class="txt">
+            <p>I ran <code>trips review --since 2025-05-01 --until 2025-05-31 --no-track</code>. Every map tile and photo was read. Before the questions, three things: a transit (1) is stored but doesn't mark the region, dating a visit from more than about eight years ago can make YES worse, and a stay is written only once it's over. A stay you leave blank holds the whole trip it's in.</p>
+            <p>The first trip takes an answer for three stays:</p>
+            <div class="stay"><span>Aldmoor</span><small>1–3 May · 28 photos · 3 days</small></div>
+            <div class="stay"><span>Berrow</span><small>3–6 May · 11 photos · 3 days</small></div>
+            <div class="stay"><span>Kestrel airport</span><small>6 May · 2 photos · under 24 hours</small></div>
+            <p>For each: a quality, no, or don't know.</p>
+            <div class="opts"><span>1 transit</span><span>2 minimal visit</span><span>3 good visit</span><span>4 worked here</span><span>5 lived here</span><span>6 travelguru</span><span>no</span><span>?</span></div>
+          </div></div>
+          <div class="turn you"><div class="who">you</div><div class="txt">Aldmoor 3, Berrow 2, the airport no</div></div>
+          <div class="turn agent"><div class="who">agent</div><div class="txt">
+            <p>Written down, with your reply kept word for word. One more stay is held: Grayport, 16–17 May. No later photo shows you in another region, so it may not be over. Is there anything you want to say about it?</p>
+          </div></div>
+          <div class="turn you"><div class="who">you</div><div class="txt">I don't remember</div></div>
+          <div class="turn agent"><div class="who">agent</div><div class="txt">
+            <p>That's a final answer, and I won't ask about it again. Grayport stays out. Here is the plan:</p>
+            <div class="planline">create_trip · 2025-05-01 → 2025-05-06<br>  Aldmoor 05-01→05-03 · 3 good visit<br>  Berrow  05-03→05-06 · 2 minimal visit<br><b>2 regions marked</b> · 0 visits stored only<br>check: account ok · no drift · no duplicates</div>
+            <p style="margin-top:8px">Nothing has been sent. Say yes to this plan and I'll apply it.</p>
+          </div></div>
+          <div class="turn you"><div class="who">you</div><div class="txt">yes, apply it</div></div>
+          <div class="turn agent"><div class="who">agent</div><div class="txt">
+            <p>Applied, and read back from your profile: <span class="ok">1 trip, 2 of 2 regions as planned, nothing unproven.</span> The series items near those days, such as UNESCO sites, can be reviewed next with <code>series review --since 2025-05-01 --until 2025-05-06</code>.</p>
+          </div></div>
+        </div>
+      </div>
+
+      <h2 id="asks">What it asks, and what it won't</h2>
+      <div class="split" style="margin-top:12px">
+        <div class="note"><h3>It will</h3><ul>
+          <li>Show only the facts the review found, with every option equally.</li>
+          <li>Ask a few stays at a time, and ask again if a reply is unclear.</li>
+          <li>Keep your reply word for word beside each answer.</li>
+          <li>Say when a source can't see a year, or a map tile didn't arrive.</li>
+          <li>Ask before the first write of each kind: trips and each series are separate yeses.</li>
+          <li>Read your profile back after writing, and report what went wrong.</li>
+        </ul></div>
+        <div class="note"><h3>It won't</h3><ul>
+          <li>Suggest a place, a date or a route, or ask "so you were in X on the 30th?"</li>
+          <li>Recommend an answer, or mark one as likelier.</li>
+          <li>Ask again about something you said you don't remember.</li>
+          <li>Delete or recreate anything you didn't name by its id.</li>
+          <li>Ask for your password, or for the token in the chat.</li>
+          <li>Tell you you're ready for verification. That's the committee's call.</li>
+        </ul></div>
+      </div>
+
+      <h2 id="prompts">Things to ask it</h2>
+      <div class="chips" style="margin-top:12px">
+        <span>Make me a card of my numbers.<small>share</small></span>
+        <span>Which of my regions could I actually prove? Read-only.<small>evidence</small></span>
+        <span>Where was I in March 2024?<small>history</small></span>
+        <span>Which countries was I in over the last ten years, for a visa form?<small>history</small></span>
+        <span>Turn my photos from last month into trips.<small>trips</small></span>
+        <span>Which UNESCO sites near my photos aren't ticked yet?<small>series</small></span>
+      </div>
+
+      <h2 id="private">Who sees what</h2>
+      <ul>
+        <li><strong>Your photos stay on your Mac.</strong> Plans, reviews, dossiers and travel histories are written into folders inside the project, which git ignores.</li>
+        <li><strong>NomadMania</strong> receives what a plan you approved says. To place photos on the map, the tool also downloads NomadMania's public map tiles for the areas they're in, and the proof dossier and travel history send coordinates to NomadMania's place lookup, marked so they're never published as your location.</li>
+        <li><strong>Your agent's provider</strong>, Anthropic or OpenAI, sees what the agent reads, coordinates and dates included. Don't point an agent at a source you wouldn't show its provider.</li>
+      </ul>
+
+      <h2 id="without">Without an agent</h2>
+      <p><code>trips review</code> and <code>series review</code> also write a page into <code>review/</code>. Open it in your browser, answer it there, and save the answers file it offers, which lands in your Downloads folder. Then <code>trips plan</code> or <code>series plan</code> turns that file into a plan, which you read with <code>show -v</code> before <code>apply</code>. The <a href="guide.html">guide</a> has the commands.</p>
+    </div>
+  </div>
+</main>
+
+<footer class="site-foot"><div class="wrap">
+  <p>Unofficial and unaffiliated. NomadMania is a trademark of NomadMania OÜ, who do not endorse or support this project. Please don't contact them about it.</p>
+  <nav aria-label="Footer"><a href="https://github.com/faeton/wanderfill">Source on GitHub</a><a href="https://github.com/faeton/wanderfill#readme">README</a><a href="https://github.com/faeton/wanderfill/blob/main/LICENSE">Apache 2.0</a></nav>
+</div></footer>
+</body>
+</html>

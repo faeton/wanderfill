@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FAQ · wanderfill</title>
+<meta name="description" content="Answers about wanderfill: setup problems on a Mac, why a transit doesn't mark a region, why dating an old visit can make YES worse, what is sent where, and how to undo something.">
+<meta property="og:title" content="wanderfill FAQ">
+<meta property="og:image" content="https://faeton.github.io/wanderfill/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#EEF1EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121815" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="site-head"><div class="wrap">
+  <a class="brand" href="./" aria-label="wanderfill, home"><picture><source srcset="brand/lockup-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="brand/lockup-on-light.svg" alt="wanderfill" width="332" height="64"></picture></a>
+  <nav class="site-nav" aria-label="Main"><a href="start.html">Get started</a><a href="agent.html">With an agent</a><a href="guide.html">Guide</a><a href="faq.html" aria-current="page">FAQ</a><a href="https://github.com/faeton/wanderfill">GitHub</a></nav>
+</div></header>
+
+<main id="main" class="wrap">
+  <header class="page-head">
+    <p class="kick">FAQ</p>
+    <h1>Questions people ask</h1>
+    <p class="lede">Setup problems first, then the things that surprise people, then safety and privacy.</p>
+  </header>
+
+  <div class="faq">
+    <h2 id="setup">Setting up</h2>
+
+    <details id="python-old"><summary>It says my Python is too old, or "requires a different Python".</summary><div class="a">
+      <p>The <code>python3</code> that comes with macOS is 3.9, and wanderfill needs 3.10 or newer. Install Python 3.13 from python.org (<a href="start.html#python">step 3</a>), then delete the environment made with the old one and make it again with the new one:</p>
+      <div class="code"><pre><code>cd ~/wanderfill &amp;&amp; rm -rf .venv &amp;&amp; python3.13 -m venv .venv &amp;&amp; .venv/bin/pip install -e ".[all]"</code></pre></div>
+    </div></details>
+
+    <details id="git-missing"><summary>git asks to install developer tools, or says "invalid active developer path".</summary><div class="a">
+      <p>macOS installs git with Apple's command line developer tools. Run <code>xcode-select --install</code>, click Install in the window that opens, wait until it finishes, and try again. <a href="start.html#git">Step 2</a> has the details.</p>
+    </div></details>
+
+    <details id="not-found"><summary>"command not found: wanderfill"</summary><div class="a">
+      <p>That Terminal window isn't in the project's environment. Every new window needs this once:</p>
+      <div class="code"><pre><code>cd ~/wanderfill &amp;&amp; source .venv/bin/activate</code></pre></div>
+    </div></details>
+
+    <details id="token-refused"><summary>The token is refused, or <code>.env</code> "already exists".</summary><div class="a">
+      <p>If you copied the token while logged out, the file holds the word <code>null</code>. Log in to nomadmania.com, delete the file, and repeat <a href="start.html#token">step 5</a>. The step refuses to overwrite an existing <code>.env</code> on purpose, so you delete it yourself:</p>
+      <div class="code"><pre><code>cd ~/wanderfill &amp;&amp; rm .env</code></pre></div>
+    </div></details>
+
+    <details id="photos-denied"><summary>It can't read my Photos library ("Operation not permitted").</summary><div class="a">
+      <p>macOS keeps the Photos library private. Give the app that runs the commands Full Disk Access: System Settings → Privacy &amp; Security → Full Disk Access, and turn on Terminal, or Claude if your agent runs them. Quit that app with <kbd>⌘</kbd><kbd>Q</kbd>, open it again, and run <code>cd ~/wanderfill &amp;&amp; source .venv/bin/activate</code> before the command.</p>
+    </div></details>
+
+    <details id="missing-photos"><summary>My recent trip isn't in the review.</summary><div class="a">
+      <p>The tool reads the Photos library on this Mac, not your phone. If your iPhone's photos aren't in Photos on the Mac yet, check that iCloud Photos is on (Photos → Settings → iCloud) and let it sync. With "Optimize Mac Storage" the locations and dates are on the Mac even when the full-size photos are not, and that's enough for the reviews.</p>
+    </div></details>
+
+    <details id="iphone"><summary>Is there an iPhone app?</summary><div class="a">
+      <p>Not yet. One is planned. For now wanderfill runs on a Mac, reading the Photos library that iCloud syncs from your phone.</p>
+    </div></details>
+
+    <details id="agent-plan"><summary>Do I need to pay for an AI agent?</summary><div class="a">
+      <p>No. The agent is optional, and wanderfill itself is free. Claude Code needs a paid Claude plan (Pro or above), and Codex needs a ChatGPT account. Without either, you run the commands yourself and answer the review on a page in your browser.</p>
+    </div></details>
+
+    <h2>Things that surprise people</h2>
+
+    <details id="transit"><summary>I added a transit, and my region count didn't go up.</summary><div class="a">
+      <p>That's how NomadMania counts. Quality 1 (transit) is stored as a visit, but a region whose best visit is a transit is not marked and not in your total. Quality 2, a minimal visit, is the lowest that marks the region.</p>
+      <p>Every trip plan says how many regions it will mark and how many visits it will only store, so you see this before you say yes.</p>
+    </div></details>
+
+    <details id="finished"><summary>Why won't it write a stay I'm still on?</summary><div class="a">
+      <p>When a visit inside a trip is extended later, the trip's own dates stay where they were, and the only way to move them recreates the trip and every visit in it under new ids. So a stay is written once it's over. A stay with no later photo somewhere else is held as possibly not over, until you say in your own words that it is.</p>
+    </div></details>
+
+    <details id="yes"><summary>Can dating an old visit make my YES score worse?</summary><div class="a">
+      <p>Yes. YES ("Years Elapsed Since") adds up, over 196 countries, how long ago you were last in each; lower is better. A country marked visited with no year scores 8. So giving a date to a visit more than eight years old makes the total worse, not better. Dating is for accuracy, not for points.</p>
+      <p>YES is also computed in batches and lags. A value that hasn't moved after a change usually means the batch hasn't run yet.</p>
+    </div></details>
+
+    <details id="unread"><summary>The review says something "could not be read".</summary><div class="a">
+      <p>A map tile didn't arrive, a photo's place couldn't be worked out, or a row of a track couldn't be read. That is not "nothing there": those photos are in no grade and no stay. Run the review again before answering, or before believing a region is thin. The page says so at the top when it happens.</p>
+    </div></details>
+
+    <details id="others"><summary>What about photos somebody sent me, or AirDropped?</summary><div class="a">
+      <p>Photos received in Messages, and screenshots, are always left out: a friend's photo is evidence of their travel. Beyond that it depends on the job. The trip and series reviews read your own camera only, unless you ask for more. The proof dossier and the travel history read every other photo too, including AirDropped ones and those saved from other apps, so look at any surprise there.</p>
+      <p>Meta glasses photos carry your phone's position, which can be stale, so they're read only when you ask (<code>trips review --origin glasses</code>) and each one is checked against your phone's camera.</p>
+    </div></details>
+
+    <details id="country"><summary>Why doesn't it mark the capital, or the country, when I was "obviously" there?</summary><div class="a">
+      <p>It only claims a region where there is a photo, on the ground, inside it. No guessing between two points, no "you must have crossed X to get from A to B". On a ranked profile a guessed region is a made-up score, and it's you who gets accused of cheating. Country counts, UN, ATLAS and YES follow from your regions by themselves; there is nothing to write for them.</p>
+    </div></details>
+
+    <h2>Safety and privacy</h2>
+
+    <details id="allowed"><summary>Is this allowed?</summary><div class="a">
+      <p>It's an unofficial tool, not affiliated with NomadMania, using the same undocumented connection their website uses (their API). It can break when they change it. NomadMania may suspend accounts at their discretion, and running it is your activity on your account. It works at human speed and identifies itself, so they can limit or block it specifically.</p>
+    </div></details>
+
+    <details id="data"><summary>Does it send my data anywhere?</summary><div class="a">
+      <p>Your photos stay on your Mac. The tool talks to NomadMania only. It sends the changes in a plan you approved. To place photos on the map it downloads NomadMania's public map tiles for the areas they're in. The proof dossier and the travel history also ask NomadMania's place lookup which region a coordinate is in, marked so it's never published as your location. Nothing goes anywhere else: no usage tracking, and no server of ours.</p>
+      <p>If you use an AI agent, its provider sees what the agent reads, coordinates and dates included.</p>
+    </div></details>
+
+    <details id="token"><summary>I pasted my token into a chat. What now?</summary><div class="a">
+      <p>Log out of NomadMania and back in. That makes a new token, and the old one stops working. It is still in that chat's history, and nothing removes it from there. <a href="start.html#token">Get started</a> shows how to store a token without it ever appearing on screen.</p>
+    </div></details>
+
+    <details id="undo"><summary>Something went on wrong. How do I undo it?</summary><div class="a">
+      <p>Find the item's id in your snapshot (<code>workspace/profile-….json</code>, from <a href="start.html#card">step 7</a>), then run <code>wanderfill delete</code> with it. It shows what would go, and sends nothing without <code>--confirm</code> and a reason. One id per run, never part of a plan. The <a href="guide.html#undo">guide</a> has the details.</p>
+    </div></details>
+
+    <details id="verify"><summary>Will the proof dossier get me through verification?</summary><div class="a">
+      <p>It finds your evidence. It doesn't judge it. It grades each region by the photos it has, and projects a sample two ways, but it never says you're ready: whether a set of photos passes is the committee's decision. A region with nothing in your library may have its proof in a receipt, a diary or a friend's photos.</p>
+    </div></details>
+
+    <details id="nomac"><summary>I don't have a Mac. Can I still use it?</summary><div class="a">
+      <p>With the token alone, on any computer with Python 3.10 or newer, you can check the account, make a snapshot and a card, and ask travel-history questions from your profile and a GPS track if you have one:</p>
+      <div class="code"><pre><code>wanderfill history list --since 2025 --no-photos</code></pre></div>
+      <p>Nothing that changes your profile works without the photo library, and nothing is written from memory alone.</p>
+    </div></details>
+
+    <details id="other-lists"><summary>What about KYE, DARE and TCC?</summary><div class="a">
+      <p>There's no review for them yet. The tool can tick them, and its instructions tell an agent how, but a plan for them takes care and isn't something to improvise in a first session. Ask your agent, and expect it to ask you before every one.</p>
+    </div></details>
+  </div>
+</main>
+
+<footer class="site-foot"><div class="wrap">
+  <p>Unofficial and unaffiliated. NomadMania is a trademark of NomadMania OÜ, who do not endorse or support this project. Please don't contact them about it.</p>
+  <nav aria-label="Footer"><a href="https://github.com/faeton/wanderfill">Source on GitHub</a><a href="https://github.com/faeton/wanderfill#readme">README</a><a href="https://github.com/faeton/wanderfill/blob/main/LICENSE">Apache 2.0</a></nav>
+</div></footer>
+</body>
+</html>
