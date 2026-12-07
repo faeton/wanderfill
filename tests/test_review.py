@@ -4245,3 +4245,14 @@ def test_an_answers_file_for_another_list_is_refused(tmp_path, wrong, says):
     path.write_text(json.dumps(raw), encoding="utf-8")
     with pytest.raises(PlanInvalid, match=re.escape(says)):
         review.read_answers(path, m)
+
+
+def test_the_camera_outranks_a_conflict_of_the_glasses_own():
+    """A stale fix just before a jump is a conflict on the glasses alone. The camera's word
+    still makes it against_camera, so it can never be offered as a day beside a jump."""
+    camera = [photo(10.0, 20.0, 0, uuid="c")]
+    stale = photo(10.5, 20.0, 1, importer=GLASSES, uuid="stale")      # 55 km from the camera
+    jump = photo(40.0, 20.0, 2, importer=GLASSES, uuid="jump")        # 3,000 km in a minute
+    shots, _ = review.grade_by_origin([*camera, stale, jump], (), {"own-camera", "glasses"},
+                                      since=dt.date(2026, 1, 1))
+    assert {s.uuid: s.kind for s in shots}["stale"] == "against_camera"

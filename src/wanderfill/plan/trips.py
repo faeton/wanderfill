@@ -239,7 +239,8 @@ def against_camera_in(obs: Sequence[Obs], fast_kmh: float) -> list[Obs]:
     another region within ``CROSS_HOURS``, at over ``fast_kmh`` between the two, or at the
     same moment however near, makes the glasses shot ``against_camera``. A camera photo on
     an edge is no witness, for a fix that close to a border can be on either side. The
-    rejection is carried across the whole frozen fix, as there. The order is kept.
+    rejection is carried across the whole frozen fix, as there, and outranks a ``conflict``
+    of the glasses' own. The order is kept.
     """
     camera = sorted((o for o in obs if o.shot.origin == "own-camera" and o.shot.taken_utc
                      and o.place.state == "inside"), key=_utc)
@@ -249,7 +250,7 @@ def against_camera_in(obs: Sequence[Obs], fast_kmh: float) -> list[Obs]:
     for o in obs:
         s = o.shot
         if (s.origin == "glasses" and s.taken_utc is not None and o.place.region is not None
-                and s.kind not in ("conflict", "against_camera")):
+                and s.kind != "against_camera"):
             for c in camera[bisect_left(times, s.taken_utc - window):
                             bisect_right(times, s.taken_utc + window)]:
                 if c.place.region != o.place.region and too_fast(

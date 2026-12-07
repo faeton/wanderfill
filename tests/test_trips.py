@@ -4814,3 +4814,12 @@ def test_an_answers_file_for_another_list_is_refused_as_for_the_series(tmp_path,
     path.write_text(json.dumps(raw), encoding="utf-8")
     with pytest.raises(PlanInvalid, match=re.escape(says)):
         read_answers(path, m)
+
+
+def test_the_map_outranks_a_conflict_of_the_glasses_own():
+    """A glasses shot that is a conflict on its own and in another region than the camera at
+    that minute is against it, and so never a day beside a jump."""
+    camera = ob(15, Q, 12, lat=10.0, lon=20.0)
+    stale = specs(15, R, 12, lat=10.027, lon=20.0, kind="conflict")
+    out = against_camera_in([camera, stale], 200.0)
+    assert out[1].shot.kind == "against_camera"

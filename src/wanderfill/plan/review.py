@@ -380,7 +380,7 @@ def _held_against(
     Only glasses. A photo somebody AirDropped was taken by another person, who may well
     have been elsewhere; it stays graded on its own, as before.
     """
-    if shot.origin != "glasses" or shot.taken_utc is None or shot.kind == "conflict":
+    if shot.origin != "glasses" or shot.taken_utc is None or shot.kind == "against_camera":
         return shot
     window = dt.timedelta(hours=CROSS_HOURS)
     for a in camera[bisect_left(times, shot.taken_utc - window):
@@ -407,7 +407,9 @@ def carry_frozen(shots: Sequence[Shot]) -> list[Shot]:
     phone stopped updating, and :func:`grade_shots` grades them together. If the camera
     rejects any of them, the fix was stale, and it is stale in all of them: an hour later
     no photo of the camera may be near to say so, and the coordinate is still the same one.
-    A shot that is a ``conflict`` of its own stays one. The order is the order given.
+    The camera outranks a ``conflict`` of the glasses' own: a stale fix just before a jump
+    is one, and as a conflict it could be offered as a day beside the jump. The order is the
+    order given.
     """
     glasses = sorted((n for n, s in enumerate(shots)
                       if s.origin == "glasses" and s.taken_utc is not None),
@@ -417,8 +419,7 @@ def carry_frozen(shots: Sequence[Shot]) -> list[Shot]:
         group = list(group)
         if any(shots[n].kind == "against_camera" for n in group):
             for n in group:
-                if shots[n].kind != "conflict":
-                    out[n] = replace(shots[n], kind="against_camera")
+                out[n] = replace(shots[n], kind="against_camera")
     return out
 
 
