@@ -17,6 +17,7 @@ The command set encodes the safety model rather than merely documenting it:
     apply      execute a plan file, and only a plan file
     share      draw your UN / ATLAS / NM numbers as an image. Reads only.
     history    where was I, and when: visa forms, ESTA, tax days, absences. Reads only.
+    bio        a public status line and a private sync marker at the end of your bio
     delete     undo ONE thing you have named by id: a visit, a trip, a region's
                visits, a DARE mark or a KYE tick
     sync-header  widen ONE trip's dates to span its regions; the server replaces
@@ -50,6 +51,7 @@ from ..api.errors import PlanInvalid, WanderfillError
 from .account import add_state_share, add_whoami_export
 from .common import _CLIENTS, _shown
 from .plans import add_apply, add_show_check
+from .profile import add_profile
 from .reports import add_reports
 from .series import _series_parser
 from .trips import _trips_parser
@@ -81,6 +83,7 @@ def build_parser() -> argparse.ArgumentParser:
     _series_parser(sub)
     _trips_parser(sub)
     add_state_share(sub)
+    add_profile(sub)
     add_undo(sub)
     add_apply(sub)
 

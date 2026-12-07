@@ -216,6 +216,46 @@ Cities, `7` Cities of Asia and Oceania, `20` Castles Palaces Forts, `21`
 Religious Temples, `25` Architectural Delights, `58` Urban Legends, `73` Art
 Museums. `series/get-list` on the modern surface enumerates all 69.
 
+
+## Legacy AJAX — profile settings
+
+```
+POST /ajax/settings/
+     update2=update & bio=<HTML> & avatar[name|type|width|height|image]=… & token=<token>
+     -> the literal string "OK", "NOCHANGES", or an error text
+```
+
+This is what the Save button on `/settings/` sends. The form sends every field it has:
+`name`, `lastname`, `dob`, `region` and `region2` (the home regions), `www`, `y`, `f`,
+`t`, `i`, `other` (links, bare URL strings), `bio`, `updates` (0 public, 1 friends, 2
+hidden), and the avatar. It also fires `POST /ajax/userSettings/` `action=customLink`,
+which answers `ERROR` when the page has no custom link; the save does not need it.
+Toggles (privacy, notifications, snippet) are `/webapi/user/settings-switch[-json]` and
+are separate.
+
+Measured on 2026-12-07, on one account:
+
+- A field the request leaves out is kept, **except `avatar`**. Left out, or sent empty,
+  it is set to null; the image files stay. The form's cropper loads
+  `/img/avatars/original/<id>.png` and re-uploads it on every save, as
+  `avatar[name]`, `avatar[type]`, `avatar[width]`, `avatar[height]` and `avatar[image]`
+  (a data URL). The server re-encodes the display file from it each time.
+- `user/get-settings` gives the links as `links_json`, a JSON string of
+  `{f,i,t,y,www,other: {link, active}}`. A link whose text changes is stored with
+  `active: 0` and is hidden on the profile until NomadMania reviews it. An empty value
+  is ignored, so a link cannot be cleared from here. The server puts the network's base
+  URL in front of a `y`, `f`, `t` or `i` value that is not one.
+- The bio is stored byte for byte, HTML comments included, and the site's TinyMCE keeps
+  them on a save. `profile/get-profile-data` (`user_data.bio`), which the public page
+  draws, strips the tags and the comments.
+- Emoji (4-byte UTF-8 included) are stored as sent, in the text and inside a comment. The
+  public page draws them as WordPress emoji images.
+- A link does not survive to the public page: `<a href>` is stripped to its text, and a
+  bare URL is printed as text, not made clickable. The public page also runs the
+  paragraphs together.
+- The answer was `OK` to a save that did nothing but delete the avatar. Read
+  `user/get-settings` back after every save.
+
 ---
 
 ## Tiles
