@@ -1,0 +1,1468 @@
+# Rebuilding wanderfill in Swift
+
+Written 2026-12-07. Status: plan, nothing started. Reviewed the same day by Codex and Grok
+(advisory, no writes); section 19 records what each review changed.
+
+This is the plan for rebuilding the Python package as a Swift core with a Swift
+command-line tool, a macOS app and an iPhone app. It also sets the rules every later change
+has to follow, for the Apple targets and for an Android port that may come later.
+
+The Python package stays until the exit criteria of phase 6 are met. Until then it is the
+reference: where the two disagree, Python is right and Swift is the bug. The exception is a
+disagreement that turns out to be a Python bug: that gets fixed in Python first, with a
+test, and then ported.
+
+Sections:
+
+1. Why, and what does not change
+2. Targets and platforms
+3. The rules (for this rebuild and for every change after it)
+4. Architecture: products, modules, dependencies
+5. Types: a wire model and an executable model
+6. The file contract
+7. Conformance: Python as the oracle
+8. The write path
+9. Photo sources and provenance
+10. Map tiles, regions and the resolver
+11. The apps
+12. Token handling
+13. Phases, each with its exit criteria
+14. Port map, by responsibility
+15. Testing and CI
+16. Distribution and legal
+17. Android, later
+18. Open decisions
+19. Review record
+
+---
+
+## 1. Why, and what does not change
+
+**Why Swift.** The users are on Apple devices: the Photos library is on a Mac or an
+iPhone, and the app the owner wants is a phone app with a map. One language for the CLI,
+the Mac app and the iPhone app gives one core, one test suite and one implementation of
+every trap. Swift also does three things Python can't here:
+
+- it turns several of AGENTS.md's conventions into compile errors (section 5);
+- it removes the Python install, which the README spends a whole section on;
+- it reaches Apple frameworks Python can't: PhotoKit, Keychain, ImageIO, Vision, MapLibre
+  Native, background tasks.
+
+**What does not change.** Everything in AGENTS.md sections 0–9 holds for every Swift
+target, apps included. In particular:
+
+- compute, then plan, then apply, with the owner's yes to a plan they have read;
+- the owner answers, verbatim, every option equal, nothing preselected (rule 7);
+- one approval per kind of write, and per series (rule 5);
+- every source that covers the year is read (rule 6);
+- deletions only through `delete` and `sync-header`, one id named by the owner, never a
+  plan op, never in an app;
+- writes are sent once and never retried; an unknown outcome keeps the account blocked
+  until the owner closes it;
+- `share=0` on every geocoding call;
+- the token never leaves the device's secret store or the owner's `.env`;
+- a snapshot is not a backup: trips' own records, series, KYE and TCC are not in it, and
+  nothing restores from it.
+
+The CLI keeps the Python CLI's commands, flags, exit codes (0, 1, 2, 3, 130), and its
+separate stdout and stderr contracts, so AGENTS.md keeps working for an agent driving it.
+Where the Swift CLI has to differ, AGENTS.md changes in the same commit.
+
+---
+
+## 2. Targets and platforms
+
+| Target | What | Minimum | Writes? |
+|---|---|---|---|
+| Wanderfill for iPhone | map, review cards, plan and apply, evidence, history, share | iOS 17 | yes. **For most owners this is the only device** |
+| `wanderfill` CLI | every command the Python CLI has | macOS 14 | yes |
+| Wanderfill for Mac | the iPhone app's features, with the Photos database as its source | macOS 14 | yes, sharing one work directory, lock and journal with the CLI |
+
+Any of them can write. Several devices on one account need no coordination of their own:
+the live checks before every write make that safe (section 8.6).
+| `WanderCore` on Linux | builds and passes conformance, no UI | Swift 6, Ubuntu LTS | CI only |
+| Android | not in this plan; section 17 | — | — |
+
+Everything uses the Swift 6 language mode with strict concurrency. The minimums are iOS 17
+and macOS 14, for Swift Observation, `ImageRenderer` and current MapLibre Native.
+
+The Mac app is distributed outside the Mac App Store, not sandboxed. It needs Full Disk
+Access to read the Photos database, as the CLI does today. Full Disk Access granted to
+Terminal does not carry over to the app.
+
+---
+
+## 3. The rules
+
+These are for the rebuild and for every change after it. A change that breaks one is not
+merged, whatever else it fixes. Each rule says how it is checked.
+
+**R1. The Python package is the oracle until it is retired.** A Swift module is done when
+it reproduces Python's recorded behaviour (section 7), not when it looks right. A Python
+bug found during the port goes through four steps in order:
+1. fixed in Python;
+2. given a Python test;
+3. fixtures recorded again;
+4. Swift follows.
+
+*Checked by:* the conformance suite in CI.
+
+**R2. Left of the plan file nothing writes, and the executor computes nothing.** The layer
+order of AGENTS.md §10 becomes the product graph (section 4). The planner cannot reach a
+write. The executor cannot reach the review or grading code. Nothing outside the executor
+and the CLI's undo coordinator can reach authenticated POST transport at all. *Checked by:*
+the product graph, plus a test that asserts each target's transitive dependencies.
+
+**R3. The core uses no Apple framework.** Allowed: Foundation as swift-corelibs-foundation
+provides it on Linux, zlib, and the packages listed in section 4.3. Everything Apple-only
+lives in `apple/`: PhotoKit, Keychain, SwiftUI, MapLibre, ImageIO, Vision, CryptoKit and
+GRDB. *Checked by:* the Linux CI job.
+
+**R4. Bytes are exact where something hashes them or depends on them, and nowhere else.**
+These must match Python byte for byte:
+- hash preimages (`Op.key`, `Op.legacy_key`, `fingerprint`, list digests);
+- journal lines and journal file names;
+- plan files;
+- review lists.
+
+Answers files need compatible readers, and the digest of an answers file is always taken
+over its raw bytes as found. Reports read by people (evidence, history, verify, snapshots)
+must match by meaning, not by bytes. *Checked by:* golden-file tests (section 7) and the
+inventory in section 6.1, which says which rule each file follows.
+
+**R5. Writes are a capability, sent once.**
+- No function that can send a write takes a retry policy.
+- No write goes through a concurrent path.
+- No public API takes a raw action name.
+
+*Checked by:* the types (section 5.4), and negative tests that try to reach a write from the
+read product.
+
+**R6. Every incident gets three things:**
+- the behaviour in the client;
+- a test named after the incident;
+- a row in the README's trap table.
+
+During the port the Python test's name is kept, so the suites can be compared. *Checked
+by:* review, and the parity report (section 15).
+
+**R7. The ethos tests are ported first and never loosened.** They assert that:
+- the undo methods are exactly these five, and `sync-header` is its own coordinator, not a
+  sixth;
+- deletions are not plan ops;
+- only the reporting commands get a cache;
+- the journal is append-only;
+- `share=0` is on every geocoding request.
+
+*Checked by:* those tests.
+
+**R8. Unknown is not no.** Each of these stays its own state:
+- a tile that did not arrive is `tileError`, not ocean;
+- a photo whose owner can't be told is `unknown`, not `ownCamera`;
+- a source that can't see a year, or a photo hidden by limited library access, is not
+  evidence of absence;
+- an unproven read-back is not a pass.
+
+Every result type has the "could not tell" case, and no API turns it into a default.
+*Checked by:* the types, with no `Bool` where three states exist, and the unread-case
+fixtures.
+
+**R9. The UI asks; it never answers.** No preselected option, no "recommended", no answer
+set by a swipe or by moving on, no answer inferred from the map or the days nearby, no text
+written for the owner. Every answer is stored with the owner's verbatim words beside it.
+*Checked by:* the UI tests in section 15.
+
+**R10. Platform adapters report what they can't see.** Each `PhotoSource`, `TrackSource`
+and `TokenStore` declares:
+- its coverage, including holes;
+- the origins it can tell apart;
+- whether it knows the local clock.
+
+Every review prints these. *Checked by:* a protocol requirement and review output tests.
+
+**R11. The server is the shared state between devices.** Every device writes, the phone
+included, and for most owners the phone is the only device. Each device keeps its own lock
+and journal; on a Mac, the CLI and the app share one. Duplicates between devices are
+stopped by the live checks before every write (drift, second copies, already ticked), not
+by device coordination (section 8.6). *Checked by:* a two-device test that applies the same
+plan on two devices one after the other, where the second one sends nothing.
+
+**R12. A plan rests only on photos whose provenance is established.** Two kinds qualify:
+- `ownCamera` from the Mac's Photos database;
+- `ownModel` on the phone: a photo whose EXIF names a camera model the owner has declared
+  as theirs (section 9.3).
+
+`unknown`-origin photos, photos received from someone else, and photos with an estimated
+clock appear on the map and in labelled history, and support no plan. Limited library
+access is printed as holes in coverage and doesn't block a plan, but the review says so on
+every card. *Checked by:* the plan builder refusing a run that rests on photos that don't
+qualify, with a test.
+
+**R13. Dependencies are few and pinned.** Every third-party package is named in section 4.3
+with its reason, and adding one changes this document. Exact versions are pinned and
+`Package.resolved` is committed.
+
+---
+
+## 4. Architecture
+
+### 4.1 Repository layout
+
+The Swift code lives in this repository beside the Python package until Python is retired.
+That keeps one history and one AGENTS.md, and lets one commit change a format in both
+languages.
+
+```
+wanderfill/
+  src/wanderfill/          Python: the oracle until phase 6
+  tests/                   Python tests; they also record the conformance fixtures
+  swift/
+    Package.swift          the core and the CLI; builds on macOS and Linux
+    Sources/
+      WanderModel/         wire and executable types, canonical JSON, hashing, file
+                           readers and writers, validate, manifest
+      WanderGeo/           MVT decode, gzip, polygons, the resolver, KYE arithmetic
+      WanderReview/        sources protocols and track files, grade, evidence grading,
+                           runs and holds, series candidates, ask/answer, history, sweep
+      WanderRead/          authenticated transport (reads), the read client, the
+                           reporting cache
+      WanderPlan/          trips plan, series plan: reads the profile, writes a plan
+      WanderWrite/         write transport, write dispatch, WriteCoordinator (lock,
+                           journal, settlement), apply, check, verify
+      WanderUndo/          delete and sync-header coordinators (CLI only)
+      WanderCLI/           the `wanderfill` executable
+    Tests/                 one target per module, plus Conformance/ and Faults/
+    Fixtures/              recorded by the Python suite; committed (section 7)
+  apple/
+    WanderApple/           PhotoKit source, Photos SQLite source (GRDB), Keychain,
+                           ImageIO EXIF, Vision hints, share renderer, writer settings
+    App/                   SwiftUI, shared between Mac and iPhone where it can be
+    Map/                   MapLibre integration and styles
+    Wanderfill.xcodeproj
+  docs/swift-rebuild.md    this file
+```
+
+Modules are grouped by what changes together. The boundaries that matter are the ones that
+carry authority: reads, writes, undo.
+
+### 4.2 Products and the graph
+
+```
+WanderModel ◄── WanderGeo ◄── WanderReview
+     ▲              ▲              ▲
+     ├──────── WanderRead ◄────────┤
+     │              ▲              │
+     │         WanderPlan ─────────┘        (reads, never writes)
+     │              
+     ├──────── WanderWrite  (depends on Model and Read; not on Geo, Review or Plan)
+     │              ▲
+     └──────── WanderUndo   (depends on Write's coordinator; only the CLI links it)
+```
+
+| Product | Linked by | Contains |
+|---|---|---|
+| `WanderReadKit` | iPhone app, Mac app, CLI | Model, Geo, Review, Read, Plan |
+| `WanderWriteKit` | iPhone app (from phase 4), Mac app, CLI | Write |
+| `WanderUndoKit` | CLI only | Undo |
+
+There is no umbrella module that re-exports all of them. Authenticated POST transport is
+`internal` to `WanderRead` for reads and to `WanderWrite` for writes. No module exposes a
+"post this action" function. The cached read client is a different type from the uncached
+one, and only `history`, `evidence` and `share` can construct it. Plan, apply, check, undo
+and export take the uncached type.
+
+### 4.3 Third-party dependencies
+
+| Package | Where | Why |
+|---|---|---|
+| `swift-argument-parser` | CLI | the command line |
+| `swift-protobuf` | WanderGeo | MVT protobuf; the `.proto` is vendored. Geometry command decoding is ours and has its own fixtures |
+| `swift-crypto` | WanderModel | SHA-256 on Linux and Apple alike. CryptoKit is never imported in the core |
+| system zlib | WanderGeo | gzip tiles |
+| `GRDB.swift` | WanderApple | reading the copied Photos database, read-only |
+| MapLibre Native (SPM distribution) | apple/Map | the map |
+
+That is all. Polygon operations are written in WanderGeo. Networking uses `URLSession`
+configured as in section 8.1.
+
+---
+
+## 5. Types: a wire model and an executable model
+
+Byte parity needs a faithful model of the JSON. Safety needs types that can't hold a wrong
+value. Those are two layers:
+
+- the **wire model** decodes and encodes exactly what Python writes, including fields that
+  are null or defaulted, and invalid-but-readable ops (`show` prints those);
+- **validation** turns it into the **executable model**, which `apply` and `check` take.
+
+`Plan.load` gives the wire model. `validate` gives the executable model, or the list of
+problems Python's `validate` gives.
+
+### 5.1 Ids
+
+```swift
+struct RegionID: Hashable, Sendable { let raw: Int }    // NomadMania region
+struct DareID, QuadrantID, TCCID, SeriesID, TripID, VisitID, AccountID  // likewise
+struct SeriesItem: Hashable, Sendable { let series: SeriesID; let item: Int }
+```
+
+- Each id has a custom codec that writes a bare integer. Synthesised `Codable` would write
+  `{"raw":1}`.
+- No initialiser takes another id type, so region 570 and quadrant 570 can't reach the same
+  function.
+- `regionsTouched` is an exhaustive switch on the op kind.
+- Ids at or above 2^53 are refused where `manifest.whole` refuses them.
+
+### 5.2 Quality: stored and planned
+
+```swift
+struct StoredQuality { let raw: Int }  // 0...6 as the server returns it; 0 is "no visit"
+enum PlannedQuality: Int, CaseIterable { // 1...6 only, what a plan may send
+    case transit = 1, minimal, good, worked, lived, travelguru
+    var marksRegion: Bool { self != .transit }
+    var siteWords: String { ... }        // QUALITY in api/client.py
+}
+```
+
+- Reading a visit keeps whatever stored quality the server returns, 0 included.
+- A plan can only send 1–6: there is no case 0 to send by mistake.
+- `update_visit` builds the new record from the stored one and keeps the higher quality.
+- `sync-header` resends each row with its stored quality unchanged.
+
+### 5.3 Dates, by context
+
+| Context | Rule |
+|---|---|
+| trip header | two full days |
+| trip member row | absent, two full dates, or two bare years |
+| standalone visit (`add_visit`) | each end independently absent, a year, or a full date, as `validate` allows |
+| `update_visit` | as above, plus `allow_vaguer` as the explicit escape for making dates less precise |
+
+Each context has its own type. The wire model holds the original date parts, so a round
+trip changes no byte.
+
+Civil dates are `struct Day { year, month, day }`, never `Date`. Instants are `Date` plus
+the recorded offset, which is kept separately: day labels use the local clock, while
+ordering and speed use UTC.
+
+### 5.4 Op
+
+The wire `Op` is a flat struct matching `plan/model.py`'s dataclass field for field. It has
+a custom codec in that field order, and keeps `bucket`, `proof`, `evidence`, `confidence`
+and `method`. The executable op is an enum:
+
+```swift
+enum ExecutableOp {
+    case addVisit(RegionID, PlannedQuality, VisitDates)
+    case updateVisit(RegionID, VisitID, PlannedQuality, VisitDates, allowVaguer: Bool)
+    case createTrip(TripHeader, [TripMember])
+    case markDare(DareID), markKye(QuadrantID), markTCC(TCCID), tickSeries(SeriesItem)
+}
+```
+
+There is no delete case, and a test fails if one is added. `Op.key` and `Op.legacyKey` are
+computed from the wire op, as Python computes them (section 6.3).
+
+### 5.5 Endpoints as capabilities
+
+```swift
+// WanderRead (internal transport)
+enum ReadEndpoint { case statusQuick, settings, profile(AccountID), regionsList, ... }
+// WanderWrite
+enum WriteEndpoint { case addVisit, updateVisit, newTrip, updateMQP, setKye, updateTCC,
+                     seriesToggle }
+// WanderUndo
+enum UndoEndpoint { case deleteVisit, setNotVisited, deleteTrip, unmarkDare, unmarkKye }
+struct SyncHeaderCoordinator  // the only holder of `trips/update-trip`
+```
+
+- The read client may retry reads, as `Transport._post` does.
+- The write client sends each request once and returns:
+
+  ```swift
+  enum WriteOutcome { case accepted(Reply), refused(Refusal), unknown(Reason) }
+  ```
+
+- `WRITE_HINTS` and its substring match go away. They are replaced by a test that
+  `WriteEndpoint` and `UndoEndpoint` together cover every write path `api/client.py` has.
+- `trips/update-trip` exists only inside `SyncHeaderCoordinator`. That type runs the
+  preview, takes the reason and the lock, and applies the settlement rule (section 8.2). It
+  is not an `UndoEndpoint` case, so the "exactly these five" test stays as it is.
+- The geocoder `ReadEndpoint.regionAt(lat:lon:)` always sends `share=0`. Its decoder
+  accepts both reply shapes Python accepts (`{"region": N}` and the nested `nm.id`), so a
+  stricter decoder is not a silent behaviour change.
+
+### 5.6 Three-state results
+
+```swift
+enum Placement { case region(RegionID, method: Method, distance: Double, stale: Bool)
+                 case unresolved, tileError }
+enum Origin { case ownCamera, glasses, airdrop, other, unknown }
+struct Coverage { let spans: [ClosedRange<Day>]; let holes: CoverageHoles }
+enum ReadBack<T> { case proven(T), mismatch(T, expected: T), unproven(String) }
+```
+
+- `unresolved` is open water or a flight. It is not ocean proven, and it is never snapped
+  to land.
+- `tileError` has no region, is never cached, and blocks a plan near it.
+- `CoverageHoles` says when a source can't vouch for every photo in its spans. Limited
+  library access is the main case.
+
+### 5.7 Concurrency on the write path
+
+- Swift actors are re-entrant: an actor that `await`s the network can start a second call
+  on itself. So the write path isn't an actor method. It is one `WriteCoordinator` that
+  owns the lock's file descriptor and a non-re-entrant permit, and holds both from the
+  snapshot to the end of read-back.
+- The UI, a second scene and an App Intent all go through that one permit.
+- The write client is not `Sendable`, and it is created inside the coordinator's critical
+  section.
+- Reads before and after may run four at a time, as `client._many` does. Results come back
+  in input order.
+- The rate limiter keeps writes at 0.1–0.2 s apart.
+
+---
+
+## 6. The file contract
+
+### 6.1 Inventory
+
+| File | Producer | Encoding | Exact bytes? | Version |
+|---|---|---|---|---|
+| plan | `trips plan`, `series plan` (`_write_new`: private, never overwrites) | `json.dumps(asdict(plan), indent=1, ensure_ascii=False)`, dataclass field order | yes | `schema: 1` (exists) |
+| trips list, series list | `trips review`, `series review` | indent 1, UTF-8, `allow_nan=False`; digest = canonical `_content()`, excluding `created` and the digest | yes | `format` (exists) |
+| answers (CLI) | `trips answer`, `series answer` | indent 1, no trailing newline | readers compatible; digest of raw bytes | `format` (exists) |
+| answers (page) | the two HTML pages | `JSON.stringify(…, null, 1)` plus a newline | readers compatible; digest of raw bytes | `format` |
+| answers (app) | the apps, through the same writer as the CLI | as the CLI | as the CLI | `format` |
+| journal | `apply`, `delete`, `sync-header` | one line per entry, unsorted keys, `default=str`, newline, UTF-8 `backslashreplace` | yes | none (keys carry identity) |
+| journal name | `apply` | `journal-<account>-<fingerprint(plan.basis)[:12]>.ndjson`; `deletes-<account>.ndjson` | yes | — |
+| snapshot, verify report | `apply` | indent 1, `default=str`, ASCII escapes | meaning | — |
+| export snapshot | `export` | its own form | meaning | — |
+| `stats.json` | `share` | with a trailing newline | meaning | — |
+| evidence, history output | `evidence`, `history` | their own forms | meaning | — |
+| track/span provenance | `trips review` | SHA-256 of the file's raw bytes | yes (the hash) | — |
+| `regions_json` in a POST | `create_trip`, `sync-header` | as `client.py` builds it | yes (request fixtures) | — |
+| caches | resolver, tiles, `api/cache.py` | implementation's own | no | — |
+
+Rules that follow from the table:
+- Swift never reads a Python cache as its own.
+- An answers file is never rewritten by the tool: re-formatting it would change its digest,
+  and with it the plan's sources.
+- New version fields are added only when a format actually changes. Until then the
+  existing `schema` and `format` fields are enough.
+
+### 6.2 Canonical JSON
+
+`WanderModel` has one JSON encoder with an explicit `Dialect`, one constant per producer
+in 6.1. It never uses `JSONEncoder`. Things that must match Python, each with fixtures:
+
+- floats as Python's `repr`: shortest round-trip, `1e-05`, `1e+16`, `-0.0`, `0.0`;
+- `sort_keys` order by Unicode code point, which is not Swift's `String.<`;
+- `ensure_ascii=True` writes non-BMP characters as surrogate-pair escapes;
+- lone surrogates are replaced as `manifest.text` replaces them. Swift `String` can't hold
+  one, so this happens in the byte-level parser;
+- `default=str`: a `date` gives `2026-12-07`, a `datetime` gives
+  `2026-12-07 10:00:00+00:00`;
+- `backslashreplace` in journal lines;
+- composed and decomposed Unicode stay as written: no normalisation anywhere;
+- keys that look numeric are still strings and sort as strings.
+
+### 6.3 Hash preimages
+
+Each of these is ported with exact preimage-and-digest fixtures:
+
+- **`Op.key`** (`plan/model.py` `_hash`):
+  - a positional array `[kind, region, visit_id, series, item, date_from, date_to,
+    quality, allow_vaguer, regions]`, encoded with default separators, `sort_keys=True`
+    and ASCII escapes;
+  - SHA-256, first 16 hex characters;
+  - for a trip, `regions` is the normalised member rows: absent, null and empty date parts
+    treated as equal, `hidden` defaulting to 0, sorted by id and then by the row's JSON;
+  - bucket and provenance fields are not in the key.
+- **`Op.legacy_key`:** trips only. Sorted `(id, quality)` pairs, same encoding.
+- **`fingerprint(state)`:** of `basis_of(snapshot, regions)`, the reduced snapshot, with
+  `default=str`; first 32 hex characters. The journal name uses the first 12 hex
+  characters of `fingerprint(plan.basis)`, and the basis may include `taken_at`.
+- **List digest:** canonical compact JSON of `_content()`.
+
+There is one fixture set per op kind (seven), plus both trip keys, the reduced basis and
+the journal name.
+
+---
+
+## 7. Conformance: Python as the oracle
+
+### 7.1 Recording
+
+A pytest plugin (`tests/conformance.py`, run with `pytest --record-conformance DIR`)
+records fixtures while the existing suite runs, without changing any assertion.
+
+1. **Request fixtures.** For each test using `FakeTransport`:
+   - the requests it sent, grouped into **batches**: a declared concurrent read batch
+     (`_many`) is recorded as a multiset, and everything else in order, every write
+     included;
+   - the canned replies;
+   - the outcome: return value, exception type and message, files written.
+2. **Function fixtures.** Inputs and outputs of the pure entry points:
+   - `grade`, the resolver stages, `plan/trips`, `plan/review`, evidence grading, `history`
+     queries, `segment` and `sweep`;
+   - the manifest digest, `Op.key`, `fingerprint` and `validate`.
+
+   Inputs are kept as raw JSON text, so integer-versus-float, duplicate keys and invalid
+   spellings survive.
+3. **Adapter fixtures.** Below the pure functions:
+   - Photos SQLite files for each schema variant the tests build;
+   - MVT tile bytes, gzipped and not, with polygon holes, shared edges, wrapped longitude,
+     stale ids and failed neighbours;
+   - track files, malformed ones included.
+4. **File fixtures.** Every plan, list, answers file, journal and verify report a test
+   writes, byte for byte. Malformed and adversarial files are kept as raw bytes: duplicate
+   keys, invalid UTF-8, a final line with no newline.
+
+**Determinism.** The suite injects wall clock, monotonic clock, "today", time zone,
+filesystem root and random sources, and the recorder uses a synthetic root path
+(`/conformance-root/`). Generated values (temporary names, `created`, `taken_at`) are
+recorded as properties, such as "a hex string of 12" or "after the plan's created", unless
+they are part of a hash preimage. In that case the test freezes them.
+
+**Clock cases.** Missing offsets, fractional-hour offsets, DST changes, the date line, and
+inclusive local-day bounds.
+
+**Safety of the fixtures.** The recorder refuses to write any fixture that contains a real
+home path, or anything matching the token's shape. The suite never reads a token, and each
+request fixture uses a synthetic token that is asserted absent from every recorded error,
+journal and snapshot.
+
+### 7.2 Running
+
+`swift/Tests/Conformance` walks the fixture tree and runs the Swift counterpart of each
+fixture:
+
+- request fixtures: the same batches, the same requests per batch, the same outcome;
+- function and adapter fixtures: equal output, exact floats, except distances measured
+  against polygons, where the fixture records a tolerance;
+- file fixtures: exact bytes where section 6.1 says so; otherwise equal meaning.
+
+A fixture with no Swift counterpart yet is `pending`. The fixture inventory is a committed
+file. CI fails if a Python test that should record produced none, so "zero pending" can't be
+reached by not recording.
+
+### 7.3 Tests that don't record
+
+Four kinds of Python test don't produce fixtures, and each is handled directly:
+
+- **The HTML pages.** The two node DOM harnesses (`review_page_dom.js` and the trips page
+  harness) run against the HTML Swift writes. Answers the pages export are fed to both the
+  Python and the Swift loaders.
+- **CLI output.** Executable fixtures check argv, stdout, stderr, exit status, files written
+  and `--json` output. Plain text must match exactly; rich formatting and progress lines
+  must match by meaning.
+- **Filesystem behaviour.** Exclusive creation, mode `0600`, symlink refusal, atomic
+  answers replacement, rollback, keeping an existing page, and journal recovery are tested
+  by asserting file metadata and directory contents.
+- **Races, faults and the architecture.** These are ported as tests directly.
+
+The parity report (section 15) lists Python test names with no Swift test covering the same
+scenario. A Python test can be marked as covered by a named Swift test, or excluded with a
+reason in this file.
+
+### 7.4 Shadow runs
+
+From phase 4, the Swift CLI accepts `--shadow PYTHON_PLAN` for `trips plan`, `series plan`
+and `check`. It builds its own result from the same inputs and sends nothing.
+
+- **With frozen inputs and time:** the bytes must be equal.
+- **Live:** the results are compared by digest of the hash-relevant parts and by meaningful
+  fields. Volatile fields (`created`, `taken_at`) are listed, and any live drift seen
+  between the two runs is reported, not hidden.
+- **Sources first:** if the sources and their coverage differ, the run stops and says so.
+
+---
+
+## 8. The write path
+
+AGENTS.md §7 is ported as it is. This section lists what the port has to get right that
+Python gets right because of its platform, or that the first draft of this plan got wrong.
+
+### 8.1 Transport
+
+**URLSession configuration.**
+- An ephemeral configuration with `urlCache = nil`, `httpShouldSetCookies = false` and no
+  credential storage.
+- `waitsForConnectivity = false`, a finite timeout, and **no background sessions ever**:
+  those can send a request later, or again, after the outcome was already classified.
+- A task delegate refuses every redirect. Before cancelling, it records the status and
+  the `Location` host, and only the host is ever printed. A redirected write is `unknown`;
+  a redirected read is an error.
+- Redirect, resend and connection-loss behaviour is tested on Darwin against a local test
+  server that counts requests. Linux Foundation is not evidence for this.
+- Phase 0 checks whether nomadmania.com redirects any API path today. If it does, every
+  write would come back `unknown`, and that has to be known before the first write.
+
+**Tiles** are sniffed for gzip (`1f 8b`) as `_inflate` does. For the API, automatic
+decoding stays on.
+
+**Outcome classification is layered, as in Python.** Each layer is its own table test:
+
+| Layer | Python | Decides |
+|---|---|---|
+| HTTP | `Transport._post` | redirect, 5xx, 408, timeout, reset are unknown; 401, 403 and other 4xx are refusals |
+| reply body | `_write_reply`, `webapi` | the body must be a JSON object; a modern `ERROR` body is a refusal |
+| endpoint | `NomadMania._write` | `result: OK`, plus a positive whole `trip_id` or `visit_id` where the endpoint answers with one; anything else is unknown |
+| legacy toggle | series toggle | the stripped text `OK` is accepted; any other text is unknown at apply |
+| undo settlement | `cli/undo.py`, `plan/apply.py` | see 8.2 |
+
+**The token** goes in the `NMTOKEN` header for `/webapi` and in the `token` form field for
+`/ajax`, and nowhere else.
+
+**Errors carry no request fields and no raw reply text** that could reflect them. This
+covers the error types' descriptions, underlying errors, journal results and snapshots.
+Tests send a synthetic token that the fake server echoes back in headers and bodies, and
+assert that it appears nowhere in output, files or errors.
+
+### 8.2 Journal
+
+**File handling.** The journal is append-only NDJSON. An `open` line is written before the
+request, and a `done` line after a known outcome. The sequence is Python's:
+
+- the resolved directory and its parent are synced before the first line;
+- newly created ancestors of the work directory are synced;
+- an empty journal left behind by a failed run is retried against;
+- a hand-edited final line with no newline is handled when appending;
+- each line is written with POSIX `write` plus `fsync`. It is never written through
+  `Data.write`, and never by atomic replacement.
+
+**Settlement.**
+- A write is settled only by a refusal (ours before sending, or the server's).
+- An unknown outcome stays `open`.
+- For `sync-header`, a refusal closes the entry only if the trip, its visits and the
+  listings of its years all read as they did before. A save that got no answer stays open
+  even when they do read the same.
+
+**On iOS** the journal directory gets explicit settings:
+- file protection `completeUntilFirstUserAuthentication`, set on the directory, so new
+  files inherit it;
+- `isExcludedFromBackup`, set again after every create.
+
+**The tool never rewrites a journal line.** The Mac app shows an open entry, the
+`uncertain` hint, and how to close it. Closing it means the owner appends the `done` line
+and states whether the write landed. The app never infers which.
+
+### 8.3 Lock
+
+- The lock is `flock(LOCK_EX | LOCK_NB)`, the same system call as Python's, never
+  `fcntl` record locks. It is taken on `.lock-<account>` in each directory Python locks:
+  the existing directories among the selected work directory, the extra ones given, and
+  `~/.local/share/wanderfill`. Duplicates are dropped and the order is fixed.
+- The file descriptor stays open in `WriteCoordinator` for the whole run, across every
+  `await`. Two `open` calls are two locks; a `dup` is one.
+- A busy lock means a refusal, not a wait.
+- Lock files are left in place.
+- Only local APFS paths are allowed. On iCloud Drive or a network volume, `flock` doesn't
+  exclude another machine, so such a work directory is refused.
+- Interop with Python is tested in both directions:
+  - Python holding the lock makes Swift refuse, and Swift holding it makes Python refuse;
+  - an `open` line left by Python, in an apply journal or a delete journal, makes Swift
+    refuse, and the reverse.
+
+### 8.4 Apply and check, in Python's order
+
+**`apply` (from `plan/apply.py`):**
+1. Validate.
+2. Check the account.
+3. With no `--confirm`, return here (dry run).
+4. Take the lock, and scan the journals for open or unreadable entries.
+5. Read the strict snapshot and keep it on disk.
+6. Compare the basis fingerprint (drift).
+7. Check the cap against every op in the apply bucket.
+8. Open the journal named after the plan.
+9. Refuse trips that are done only under a legacy key.
+10. Refuse a second copy of a visit or trip already on the profile or in the plan.
+11. Read the tick lists, and refuse ops that are done but whose result is gone.
+12. Read the lists and their membership; skip items already ticked; refuse items not in
+    their series. The tick snapshot may be written again here.
+13. Send the writes at human pace.
+14. Verify. This also runs after an early end, with `partial: true`.
+
+Exit codes: 0, 1, 2, 130.
+
+**`check` (from `cli/plans.py`)** runs its own read sequence. It collects every blocker
+instead of stopping at the first, and sends nothing.
+
+Fixtures cover blockers that compete, behaviour without `--confirm`, the cap applied before
+skips, and which files exist after each kind of failure.
+
+### 8.5 Faults
+
+A thrown error tests cleanup, but a killed process runs none. So the tests that matter use
+a child process and a local test server:
+
+- the CLI is killed with `SIGKILL`:
+  - after the `open` line and before the request;
+  - after the request bytes leave and before the reply;
+  - after the reply and before the `done` line;
+- after a restart, the tests check the server's request count (never more than one per
+  op), the journal lines, and that the next run refuses while an entry is open;
+- the reply is lost, the server redirects, or the server answers 200 with a body that is
+  not JSON, with an `ERROR` body, or with `OK` and no id: each tested for every write kind
+  that is enabled;
+- two writers race through the coordinator: two scenes, or CLI against app.
+
+**On the iPhone**, an interruption test runs on a real device: the app is backgrounded,
+locked and killed in the middle of a run. Unit tests check two things
+around the background-task expiry handler:
+- it may forbid the next op but never cancels a request in flight, because a request
+  cancelled after its bytes have left is `unknown`;
+- a killed run's entry stays `open`, and is never resumed by a background task.
+
+Fault tests ship in the same phase as the endpoints they cover.
+
+### 8.6 Several devices
+
+Every device writes: the phone, the Mac app, the CLI. No lease, no designated writer, no
+coordination service.
+
+**Why that is safe.** Before every write, `apply` reads the live profile again and refuses:
+- a plan made against a profile that has changed since (drift);
+- a visit or trip with the same region and full dates as one already there (second copy);
+- an item already ticked (skipped, never toggled again).
+
+So the same plan applied on the phone and then on the Mac sends nothing the second time.
+Two devices would only collide if a person pressed apply on both within the same seconds.
+The historical incidents (50 duplicates, a downgraded "lived here") were logic errors on one
+device, and the live checks are what caught them.
+
+**Per device:** its own lock (section 8.3) and its own journal. On a Mac, the CLI and the
+app share one work directory through a local Application Group container, so they see each
+other's journal.
+
+**The one narrow gap.** A write on device A ends with an unknown outcome, so its journal
+entry stays `open` on A only. Device B doesn't see that entry.
+- If the write did land with full dates, B's live checks see it and refuse.
+- If it didn't land, B sending it is correct.
+- The gap: undated and year-only visits, which the live checks don't compare (as in Python
+  today). That is the same gap one device has after its owner closes an entry by hand.
+
+**What covers the gap is a warning, not a lock.**
+- When iCloud is available, each device mirrors its `open` entries to a small record in
+  the owner's private CloudKit database.
+- Another device shows them before apply: "an earlier write from iPhone has an unknown
+  outcome".
+- The owner reads the server and decides.
+- Without iCloud, nothing is mirrored, and the warning is absent.
+
+Every device still writes either way.
+
+---
+
+## 9. Photo sources and provenance
+
+### 9.1 The protocol
+
+```swift
+protocol PhotoSource: Sendable {
+    var description: SourceDescription { get }
+    func points(in window: DateInterval?, origins: Set<Origin>?) async throws -> [PhotoPoint]
+    func assets(in window: DateInterval?, origins: Set<Origin>?) async throws -> [PhotoAsset]
+}
+struct SourceDescription {
+    let coverage: Coverage                 // spans and holes
+    let tellsOrigin: OriginResolution      // .full, .captureSourceOnly, .none
+    let localClock: ClockResolution        // .recorded, .estimated, .none
+    let excludesReceived: Bool
+    let excludesScreenshots: Bool
+    let writeEligible: Bool                // R12
+}
+```
+
+`PhotoPoint` and `PhotoAsset` are our own value types. A `PHAsset` is not `Sendable`, so
+the PhotoKit adapter converts each asset on PhotoKit's side and returns our own structs.
+
+### 9.2 Sources
+
+| Source | Where | Origin | Clock | Plans? |
+|---|---|---|---|---|
+| Photos SQLite (`PhotosLibrarySource`) | Mac CLI, Mac app | full: bundle id, `ZIMPORTEDBY`, `ZSAVEDASSETTYPE`, shared flags; per library, as `records_origin` | recorded | yes. Without Full Disk Access it stops, and does not fall back to PhotoKit |
+| PhotoKit (`PhotoKitSource`) | iPhone; Mac app as a fallback | `ownModel` from EXIF and the owner's declared models, otherwise `unknown` (section 9.3) | `OffsetTimeOriginal` from the same EXIF read | yes, for `ownModel` photos with a recorded clock (R12) |
+| Mac export (`MacExportSource`) | iPhone, optional | as the Mac read it | as the Mac read it | yes, if the export says so |
+| track files | all | n/a | per row | never on their own |
+| EXIF folder, Google Takeout | CLI, later | to be measured | from EXIF | later decision |
+
+The SQLite reader copies `Photos.sqlite` with its `-wal` and `-shm`, as
+`_copy_database` does, and opens the copy read-only (`query_only`). A library with neither
+origin column is `.none` for origin: the review prints that and refuses to plan, as Python
+does today.
+
+### 9.3 PhotoKit, measured, never assumed
+
+Phase 0 builds a test app with its own bundle id, separate from any later build that writes.
+It reads a library prepared with one photo of each kind:
+- the camera, back and front;
+- AirDrop from another phone;
+- saves from Messages, WhatsApp and Telegram;
+- a Meta glasses import;
+- a shared-library photo from another participant;
+- a shared-album photo;
+- a screenshot;
+- an edited photo;
+- an original that is only in iCloud.
+
+For each photo it records what public PhotoKit exposes:
+- `sourceType`, `mediaSubtypes`, and the `PHAssetResource` types and `originalFilename`;
+- the EXIF of the original: make, model, `OffsetTimeOriginal`, software;
+- whether reading that EXIF downloaded the original;
+- whether it came back as a degraded image without EXIF (`PHImageResultIsDegradedKey`);
+- the `PHCloudIdentifier` mapping.
+
+The expected design, to be confirmed or corrected by that table, is this.
+
+**The policy (`ownModel`).** The phone is the main device, so its photos have to be able to
+carry a plan. The policy follows what the Mac CLI already does with `ZIMPORTEDBY`: it
+prints the camera models year by year, and the owner says which ones were theirs.
+
+- **The EXIF read.** It covers only the photos inside candidate runs, not the whole library.
+  It reads, from the original:
+  - `Make`, `Model` and `LensModel` (an iPhone writes, for example, "iPhone 15 Pro back
+    triple camera …");
+  - `OffsetTimeOriginal`;
+  - `Software`.
+
+  For an iCloud-only original this is a download, so the review shows how many have to be
+  fetched, and it runs only on Wi-Fi unless the owner allows otherwise.
+- **The owner's declaration.** The review lists the models it found, year by year, with
+  counts. The owner marks which were theirs ("iPhone 12 in 2021–2023, iPhone 15 Pro from
+  2023"). That is their answer, stored with their words like any other. The app suggests no
+  model, not even the phone it is running on.
+- **`ownModel`** means all of these:
+  - the model is one the owner declared for that year;
+  - the lens is a built-in camera (back or front);
+  - `sourceType` is the user's library, not a shared album or shared library;
+  - the photo is not a screenshot.
+- **What it can't tell, and how that is handled.** An AirDropped photo from a partner with
+  the same model passes as `ownModel`. Two things make that visible:
+  - the existing cross-check: two `ownModel` photos far apart at a speed nobody travels are
+    `conflict`, as the glasses check works today;
+  - the card shows the model and the lens on each photo.
+
+  Messenger saves (WhatsApp, Telegram) usually have their EXIF stripped, location included,
+  so they place nothing at all. Phase 0 confirms that.
+- **The clock** comes from `OffsetTimeOriginal`. A photo without it can't be `ownModel` for
+  a plan. It shows on the map with an estimated clock, labelled as such.
+
+**Other rules:**
+- If the table shows `ownModel` is less reliable than this, the policy tightens. It doesn't
+  loosen without a decision by the owner (section 18).
+- A photo that doesn't qualify is `unknown`. It appears on the map and in labelled history,
+  and supports no plan (R12).
+- **Private PhotoKit properties are never used.**
+- **The clock.** `OffsetTimeOriginal` is used when it can be read. Otherwise the offset is
+  estimated from the coordinate with a bundled time-zone boundary file and marked
+  `estimated`.
+  - A photo with no GPS has no estimate. It never falls back to `TimeZone.current`, which
+    would stamp old travel with today's zone.
+  - No coordinate is ever sent to a reverse geocoder to find a zone.
+
+### 9.4 Mac to iPhone
+
+`wanderfill export-photos --since DATE --out FILE` writes the photo points the Mac read:
+- time, offset, coordinate;
+- origin, importer, model;
+- the local identifier and the cloud identifier.
+
+It never writes the images. The file is versioned.
+
+The iPhone imports it as `MacExportSource`, and shows the images through PhotoKit by
+matching cloud identifiers. A photo that doesn't match is a third state, shown as "not on
+this phone". It is not dropped, and it doesn't count against the run.
+
+This is optional. It is for owners who have a Mac and want the Mac's stronger provenance
+(the importing app's bundle id) on the phone. The phone doesn't need it to make plans.
+
+---
+
+## 10. Map tiles, regions and the resolver
+
+### 10.1 Tile reading
+
+`WanderGeo.TileReader` ports `geo/tiles.py`. It covers fetching, gzip sniffing, protobuf
+decoding, our own geometry command decoder, the disk cache, and `failed`: a tile that
+timed out or answered 500 is `tileError`, is not cached, and is asked for again next run.
+
+### 10.2 Resolution
+
+The resolver ports `geo/resolve.py`, stages, methods, tolerance, staleness and distance
+included. It keeps Python's per-command choice:
+
+| Command | Python today | Swift |
+|---|---|---|
+| `trips review`, `series review` | tiles only (`RegionResolver.from_tiles`, `cli/trips.py`) | the same |
+| `evidence`, `history`, reports | tiles only (`resolve_many`, `cli/reports.py`) | the same |
+| the geocoder stage | exists in `resolve.py`, with `share=0` | ported, used where Python uses it, nowhere else |
+| the apps | — | tiles only |
+
+Two rules carry over exactly:
+- a covering polygon that is known proves placement even if a neighbouring tile failed;
+- without proven containment, a failed tile blocks the nearest-polygon match.
+
+### 10.3 The map
+
+MapLibre Native, with these layers:
+
+- **Base map.** Its terms have to allow app use. Phase 0 picks it (OpenFreeMap, Protomaps on
+  our own storage, or MapTiler with a key) and records the licence. NomadMania's tiles are
+  an overlay, never the base.
+- **Regions.** The `regions` layer. Visited regions (from
+  `maps/get-visited-regions-ids-simple`) get one fill and the rest are muted, applied as an
+  expression on the id, so restyling downloads nothing.
+- **Gzip.** It is likely that MapLibre Native won't inflate these tiles itself, so phase 0
+  needs a fallback we control. In order of preference:
+  1. a local tile server on `127.0.0.1`, inside the app, that fetches, sniffs and inflates;
+  2. pre-inflated tiles written to an offline store the style points at.
+
+  A custom URL scheme is used only if phase 0 shows that the MapLibre version in use routes
+  its own session through our `URLProtocol`.
+- **Series.** The `series2` layer, filtered by series, with ticked and unticked styled
+  apart.
+- **DARE.** The `dare` layer, from `maps/get-visited-dare-ids-simple`.
+- **Photos.** A GeoJSON source built on the device, clustered, never uploaded.
+- **Offline.** The regions layer at z0–z6, cached with its snapshot time shown.
+
+**A tile request is a location disclosure.** At the zoom we ask for, the tile id is a
+coarse position. The privacy statement says so (section 16).
+
+---
+
+## 11. The apps
+
+### 11.1 Account and setup
+
+1. What this is, in three lines, and the suspension risk, shown before the token is saved
+   (AGENTS.md §0a).
+2. The token (section 12), then the account `whoami` names, and "is this you?"
+3. A snapshot, called a snapshot and not a backup.
+4. Photo access. Full access is asked for. Under limited access every review says so at the
+   top, and the coverage carries holes.
+5. Sources: what each one covers, read and shown. Tracks are imported from Files.
+
+### 11.2 Map
+
+The map of section 10.3, with:
+
+- **Header:** UN, ATLAS, NM, ranks, DARE and KYE, quoted from `profile/get-profile-data`,
+  never recomputed (§6b).
+- **Region sheet** (tap a region):
+  - name and country;
+  - visited or not;
+  - every visit, standalone and trip-owned, with its dates and its quality in the site's
+    words;
+  - when the best visit is a transit, the line that it is stored but doesn't mark the
+    region;
+  - the trips that include it;
+  - the series items inside it;
+  - the owner's photos inside it, with the evidence facts.
+- **Timeline:** a year scrubber that filters the photo layer only. The profile layer
+  doesn't move with it, and a label says so.
+- **Layers** for held stays from the last review, with the reason on tap, and for tiles not
+  read: uncoloured and labelled "not read", never drawn as ocean.
+- **Later, after the first Swift apply:**
+  - nearest unvisited from a pin the owner sets: a plain list sorted by distance, with no
+    score and no notification;
+  - a trip sketch on its own hatched layer, labelled "sketch — not on your profile". It
+    has no apply and can't become a plan or a share card;
+  - offline packs beyond z0–z6.
+
+### 11.3 Review cards
+
+The cards are built from the same ask and group output the CLI prints (`trip_ask`,
+`series_ask`). The app adds no question and leaves none out.
+
+**Navigation**
+- Left and right swipes move between cards. There are also Previous and Next buttons, since
+  the edge-swipe for back, the photo strip and VoiceOver all compete for swipes.
+- Moving on never sets, clears or changes an answer. An unanswered card stays in the queue.
+
+**Front of a stay card**
+- Region and country, first and last day, and the hold reasons in AGENTS.md §5's words.
+- The photos of this stay only, with an origin badge on each. Photos of other days, other
+  regions, or the gap around the stay are not shown (rule 7).
+
+**Flight days** come in two kinds with different controls, as in Python:
+- a day attached to the run, which the owner can leave out ("Leave this day out");
+- a day beside an impossible jump, which the owner can include ("Include this day").
+
+Each is labelled with its day and why it is in question, and the button starts unpressed.
+
+**Swipe up** shows the region polygon with the stay's photo dots, and the evidence facts:
+count, span, distance, `evidence thin`, and how many photos are glasses or `unknown`.
+
+**Answer chips**
+- `1 transit`, `2 minimal visit`, `3 good visit`, `4 worked here`, `5 lived here`,
+  `6 travelguru`, `no`, `?`, in that order.
+- None selected, all the same size and colour. They wrap onto two rows on a phone, never
+  into a horizontal scroller.
+- One line says that below 2 the visit is stored and the region is not marked.
+- On the Mac the chips are not in the initial keyboard focus, so Return can't choose
+  `transit`.
+
+**Words**
+- An empty field, "Anything you want to say about it?".
+- No placeholder sentence, no suggestions; autocorrect, autocapitalisation and predictive
+  text are off.
+- Stored verbatim as `words`, and everything the owner entered on the card as `said`.
+
+**Boundaries**
+- There is a card for every boundary the owner can act on, including cuts that nothing
+  suggests. The A, B, A case through one hub needs a cut before it can be planned, and the
+  owner picks where.
+- "Same trip" and "New trip here" are equal, and neither is pressed.
+- The standing rule is shown as text: blank is the same trip, or a new trip before a stay
+  that may be open. Whether the app should require an explicit tap instead is an open
+  decision (section 18).
+
+**Series cards**
+- The item and its series; the owner's photos within the radius they chose (20 km at most);
+  the marks `thin`, `conflict`, `one spot` and `fast` as facts.
+- `y` / `n` / `q`, none selected.
+
+**Exhibits.** A long press marks a photo as an exhibit for the dossier. A Vision hint (a
+face, or text in the image) can be shown, but it can't select a chip or mark an exhibit by
+itself. Vision hints are deferred until after the first Swift apply.
+
+**Saving**
+- Each tap is written at once through the same writer `answer` uses.
+- A change of mind is a replace, and every earlier reply is kept.
+- A held stay's quality isn't saved until the owner has written words for it.
+
+**Long lists.** Over about twenty questions, the app says how many and offers a narrower
+window, several sittings, or carrying on. It doesn't choose for the owner.
+
+### 11.4 Plan and apply (iPhone and Mac)
+
+1. **The plan** is built by `trips plan` or `series plan`, from the answered trips. Held and
+   unanswered groups stay out, as they do today, and are listed with the reason. The screen
+   shows it as `show -v` does, plus:
+   - regions that will be marked;
+   - visits that will only be stored;
+   - the 50-row cap on region visits, which is separate from the cap on writes.
+2. **`check`** runs and shows its findings. Any refusal stops here.
+3. **The owner approves this plan:** its digest is shown, along with its kind (trips, or the
+   one series). They confirm by typing the account name. A plan that changes after that
+   needs a new approval, because the approval is bound to the digest.
+4. **The run** shows progress op by op. On expiry, the background-task handler stops the
+   run before the next op and never cancels a request in flight (section 8.5).
+5. **The read-back** shows matches, mismatches, `unproven` (presented as not done) and
+   `not_counted`.
+6. **After a trips plan** the app offers a series review over the same days, as a hint, as
+   `apply` does.
+
+If another device has mirrored an `open` entry (section 8.6), the screen shows it before
+step 3.
+
+On the iPhone, the run in step 4 keeps the screen awake. If the app is about to be
+suspended, the expiry handler stops the run before the next op and never mid-request.
+Stopping between ops leaves the journal consistent, and the next run carries on from the
+journal as `apply` does today.
+
+### 11.5 Evidence, history, share
+
+- **Evidence:** the grade per region and the exhibits, with the projection given as a range
+  and never as "ready".
+- **History:** the queries, with the coverage line and unread days listed separately. The
+  output is text to copy.
+- **Share:** a card rendered from the live profile only.
+
+---
+
+## 12. Token handling
+
+**Lookup order in the CLI**, kept as today and then extended:
+1. `NM_TOKEN` in the environment;
+2. `.env`, found as Python finds it;
+3. the Keychain.
+
+The CLI says which one it used. A Keychain error such as `errSecInteractionNotAllowed`
+(locked, or over SSH) is an error, not a reason to fall through. Only an absent item falls
+through, so a locked Keychain can never switch accounts silently.
+
+**Keychain item:**
+- generic password, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, not synchronised;
+- shared between the Mac app and the CLI only through one `kSecAttrAccessGroup` under our
+  team ID, which means a CLI signed with Developer ID and that entitlement;
+- an unsigned CLI (`swift run`, a plain Homebrew build) can't see the app's item, and uses
+  `NM_TOKEN` or `.env`. Phase 0 tests this sharing.
+
+**Entry.** The owner runs `copy(localStorage.getItem('token'))` on nomadmania.com and pastes
+into a secure field. The pasteboard is read only on that paste, and cleared afterwards if it
+still holds the token. There is no web-view login, no reading the site's storage, and no
+password ever.
+
+**Never:** in logs, crash reports, analytics (there are none), URLs, screenshots of
+settings, the share sheet, or any file other than the owner's own `.env`. Section 8.1's
+echo tests enforce this.
+
+**Forget token** removes the Keychain item and tells the owner to log out and back in on the
+site to revoke it.
+
+---
+
+## 13. Phases
+
+A phase is done when its exit criteria are met, not when its work list is.
+
+### Phase 0: spikes
+
+Work:
+- **MapLibre** showing the regions layer with the visited fill on an iPhone, the gzip
+  question settled, and a fallback that works.
+- **PhotoKit measurement** (section 9.3), on its own bundle id, including the `ownModel`
+  EXIF read: what it costs for iCloud-only originals, and whether messenger saves really
+  have no location.
+- **Canonical JSON** in Swift against hand-picked values in every dialect of section 6.
+- **`flock`:** Python holds the lock and a Swift binary refuses, and the reverse.
+- **Keychain access group** shared between a Developer ID-signed CLI and the Mac app.
+- **Redirects:** whether any nomadmania.com API path redirects today (a read, sent once by
+  hand by the owner).
+- **Linux CI** building a core package with swift-crypto, swift-protobuf and zlib.
+- **Base map** chosen, licence recorded.
+
+Exit:
+- a screenshot of the map;
+- the PhotoKit table committed into section 9.3;
+- the JSON spike byte-identical;
+- `flock` and Keychain both working;
+- redirect behaviour known;
+- CI green on macOS and Linux.
+
+### Phase 1: foundations
+
+Work:
+- The conformance recorder, its determinism hooks (section 7.1), and the committed fixture
+  inventory.
+- `WanderModel`: wire and executable types, the codecs, canonical JSON, hashing, the file
+  readers and writers, `validate`, the manifest.
+- The ethos tests (R7) and the product-graph tests (R2).
+- The parity report.
+
+Exit:
+- zero pending in the manifest, key, legacy key, fingerprint, journal name and `validate`
+  fixtures, and in every recorded plan, list and answers file;
+- Swift reads every Python-written plan and list and writes it back byte-identical;
+- Swift reads every answers file Python and the pages write.
+
+### Phase 2: reads and the read-only apps
+
+Work:
+- `WanderRead` (transport, read client, reporting cache) and `WanderGeo` (tiles, geometry,
+  resolver).
+- CLI: `whoami`, `export`, `state`.
+- Keychain token store and setup screens.
+- iPhone and Mac apps, read-only: the map, the region sheet, the header, the series layer,
+  photo dots from PhotoKit, the timeline.
+- Internal TestFlight for the owner.
+
+Exit:
+- zero pending in the read request fixtures and the geo and resolver fixtures;
+- `whoami`, `export` and `state` agree with Python on the owner's account, compared by the
+  owner on their Mac;
+- neither app target links `WanderWriteKit`, checked by a target-graph assertion, and no
+  write path string (`add-visit`, `new-trip`, `my_series`, …) is in either binary;
+- two weeks on the owner's phone without a crash.
+
+### Phase 3: sources, grading and reviews
+
+Work:
+- Track files; `PhotosLibrarySource` on the Mac; `PhotoKitSource` as measured; the Mac's
+  `export-photos` and the iPhone's import of it.
+- Grade, evidence grading, runs, holds, flight days, boundaries, series candidates and
+  marks, the glasses checks.
+- CLI: `trips review`, `ask` and `answer`, and `series review`, `ask`, `answer` and
+  `named`, writing the same lists, pages and answers files. `evidence` comes in this phase,
+  since AGENTS.md runs it before a trips review.
+- The review cards in both apps.
+- Answers from the apps are planned and applied by the Python CLI during this phase.
+
+Exit:
+- zero pending in the fixtures for grade, trips, review, trip_list, ask, evidence grading
+  and sources;
+- with frozen inputs, Swift lists byte-identical to Python's;
+- on the owner's Mac, with the SQLite source and the same windows the owner picks, the list
+  digests match Python's. The phone isn't compared: its source differs by design;
+- the node DOM harnesses pass on HTML written by Swift;
+- one real review answered on the phone from its own photos (`ownModel`, with the models
+  declared by the owner). During this phase it is planned by the Python CLI, and the
+  phone's answers file has to be read by Python without error.
+
+### Phase 4: the write path, trips first
+
+Work:
+- `WanderPlan` and `WanderWrite`: plans, `show`, `check`, `apply`, the journal, the lock,
+  verify, exit codes. Only the `create_trip` dispatch is enabled.
+- The fault tests for `create_trip` (section 8.5), and journal and lock interop with
+  Python, apply and delete journals included.
+- Shadow runs (section 7.4).
+- Mirroring `open` entries to CloudKit, as a warning (section 8.6).
+- The plan and apply screens in the iPhone app first, then the Mac app.
+
+Exit:
+- zero pending in the request fixtures of `test_quirks.py` for trips, apply and check;
+- every fault and interop test for `create_trip` passes, the iPhone suspension test on a
+  real device included;
+- one plan applied on the iPhone and then on the Mac (or the CLI) sends nothing the second
+  time;
+- three shadow runs agree as section 7.4 defines it;
+- the owner reads a plan built on the iPhone from its own photos (`ownModel`), Python's
+  `check` passes on the same plan, the owner approves it, and the iPhone applies it, with
+  verify showing no mismatch and no `unproven`.
+
+### Phase 4b: series, then the side lists
+
+Each kind is enabled separately, with its own fault tests and its own first approval
+(rule 5):
+1. `tick_series`;
+2. `add_visit` and `update_visit`;
+3. `mark_dare`, `mark_kye`, `mark_tcc`.
+
+A kind that isn't enabled is refused before any request is sent.
+
+### Phase 5: everything else
+
+Work:
+- `history`, `share`, `sweep` and `segment`;
+- `delete` and `sync-header` in the CLI only, with `SyncHeaderCoordinator` and its
+  settlement rule;
+- the evidence, history and share screens.
+- Later, if wanted: nearest unvisited, the trip sketch, Vision hints, offline packs.
+
+Exit:
+- zero pending across the fixture inventory;
+- the parity report empty, except exclusions listed in this file with a reason.
+
+### Phase 6: retiring Python
+
+Exit, all of these:
+- phases 0–5 done;
+- one month of the owner using only Swift, with at least two applied plans of different
+  kinds, and both verify reports clean;
+- AGENTS.md and the README rewritten for the Swift commands, the install and the Keychain;
+- Python tagged, moved to `legacy/`, and kept runnable for replaying incidents for at least
+  one more release.
+
+The fixtures stay as the specification after that.
+
+---
+
+## 14. Port map, by responsibility
+
+| Responsibility | Python | Swift | Risk |
+|---|---|---|---|
+| HTTP and outcome layers | `api/transport.py` | WanderRead, WanderWrite (internal) | high |
+| endpoints and quirks | `api/client.py` | WanderRead (reads), WanderWrite, WanderUndo | high |
+| reporting cache | `api/cache.py` | WanderRead, its own type | medium |
+| wire model, keys, fingerprint, `validate` | `plan/model.py` | WanderModel | high |
+| list form and digest | `plan/manifest.py` | WanderModel | high |
+| lock, journal, settlement (shared by apply and undo) | `plan/apply.py`, `cli/undo.py` | WanderWrite `WriteCoordinator` | highest |
+| apply, check, verify | `plan/apply.py`, `cli/plans.py` | WanderWrite | highest |
+| delete, sync-header | `cli/undo.py`, `api/client.py` | WanderUndo | highest |
+| runs, holds, boundaries | `plan/trips.py` | WanderReview | high |
+| trips list and page data | `plan/trip_list.py`, `trips_page.html` | WanderReview, the HTML file shared | high |
+| series candidates and marks; series planner | `plan/review.py`, `review_page.html` | WanderReview; planner in WanderPlan | high |
+| ask and answer (agent path) | `plan/trip_ask.py`, `series_ask.py` | WanderReview | medium |
+| page answer export | the two HTML pages | unchanged HTML; Swift reads its output | medium |
+| trips plan | `plan/trip_plan.py` | WanderPlan | high |
+| segment and sweep (both paths) | `plan/segment.py`, `plan/trips.py`, `cli/reports.py` | WanderReview | medium |
+| tiles and geometry | `geo/tiles.py` | WanderGeo | medium |
+| resolver | `geo/resolve.py` | WanderGeo | high |
+| grade | `grade.py` | WanderReview | medium |
+| evidence | `evidence.py`, `cli/reports.py` | WanderReview, plus the apps for exhibits | medium |
+| history, country groups | `history.py`, `countries.py` | WanderReview | medium |
+| share: score collection, profile fields, map inputs, variants, `stats.json` | `share.py` | WanderRead (collection), WanderApple (renderer) | low |
+| Photos SQLite, origin rules | `sources/photos_app.py`, `cli/photos.py` | WanderApple | high |
+| tracks | `sources/files.py`, `normalize.py` | WanderReview | low |
+| private file writers | `cli/common.py` | WanderModel (writers), CLI | medium |
+| CLI surface | `cli/*` | WanderCLI | medium |
+
+---
+
+## 15. Testing and CI
+
+- **Unit tests** per module, written with Swift Testing.
+- **Conformance** (section 7) on every push, on macOS and Linux.
+- **Fault tests** (section 8.5) on every push, on macOS, with a local server and real kills.
+- **Interop tests** of lock and journal against the Python CLI, on every push until phase 6.
+- **UI tests** (XCUITest) for R9:
+  - a card opens with no chip selected;
+  - swiping or pressing Next leaves the answer as it was;
+  - Return on a fresh Mac card selects nothing;
+  - the words field has autocorrect off;
+  - apply can't be reached with a missing answer;
+  - a wrong account name doesn't apply;
+  - a changed plan needs a new approval.
+- **Graph assertions:** the transitive dependencies of each target match section 4.2, and
+  negative tests try to reach a write from `WanderReadKit`.
+- **Secret echo tests** (section 8.1).
+- **Parity report:** the Python scenarios not covered in Swift. The count only goes down.
+- **CI:** GitHub Actions.
+  - The macOS runner builds Xcode, the apps and the CLI, and runs conformance, the fault
+    tests and the UI tests.
+  - The Ubuntu runner builds the core and runs conformance.
+  - The Python suite runs until phase 6, re-recording fixtures each time. A Python change
+    that alters a fixture fails CI until the new fixture is committed.
+- **Development:** the apps need Xcode, on the Mac. The Linux dev container can build and
+  test the core packages.
+
+Device suspension can't be exercised in CI. Its real-device test runs before each release
+that changes the write path, and the result is recorded in the release notes.
+
+---
+
+## 16. Distribution and legal
+
+**Distribution**
+- **Internal TestFlight:** our own App Store Connect users. This is the path without
+  external App Review, and it is the one used.
+- **External TestFlight and the App Store** go through App Review. Guideline 5.2
+  (third-party services) makes rejection likely without NomadMania's agreement.
+- **Ad hoc builds** need device UDIDs and stop working when the certificate expires.
+- **The Mac app and the CLI** are signed with Developer ID and notarised, outside the Mac
+  App Store and not sandboxed. A sandboxed Mac App Store build couldn't read the Photos
+  database.
+- **Homebrew:** a tap may install the signed CLI. A build Homebrew compiles itself is
+  unsigned, so it has no Keychain sharing (section 12).
+
+**Branding.** Our own name and icon. The unaffiliated notice is on the first screen and in
+About.
+
+**Privacy statement.** Coordinates leave the device as map tile requests, which reveal an
+area at the zoom asked for. The CLI's geocoder stage, where it is used, sends points with
+`share=0`. We collect nothing, and there is no analytics.
+
+**Asking NomadMania** for permission, or for a supported authorisation flow, is the owner's
+decision.
+
+---
+
+## 17. Android, later
+
+Nothing here is built for Android, and nothing closes the door:
+
+- The core builds on Linux from phase 0 (R3), which is where the Swift SDK for Android
+  starts. Whether that toolchain is mature enough is a question to check then, not
+  something to assume now.
+- If it isn't, the core is ported to Kotlin and tested against the same fixtures. By then
+  the fixtures are the specification.
+- The Android photo source reads MediaStore, and its origin comes from the folder:
+  `DCIM/Camera` is the camera, while messenger, download and screenshot folders are not. It
+  is measured like PhotoKit before it is trusted, and R12 applies.
+- The map uses MapLibre Native for Android with the same style. The cards follow section
+  11.3 and R9.
+- Several devices work as on Apple (section 8.6). Only the warning about `open` entries,
+  which uses CloudKit, has no Android counterpart; without it Android writes the same way.
+- The `ownModel` policy carries over: EXIF from MediaStore, plus the owner's declared
+  models, plus the camera folder.
+
+---
+
+## 18. Open decisions
+
+These are the owner's to make. Each blocks only the phase named.
+
+1. **Base map provider** (phase 0).
+2. **Distribution beyond internal TestFlight,** and whether to approach NomadMania (phase 2).
+3. **App name and icon** (phase 2).
+4. **Boundary answers in the app** (phase 3). Today a blank boundary is the same trip (owner,
+   2026-11-26). Should the app require an explicit tap on every boundary instead? The
+   reviewers favour a tap. The CLI rule would stay as it is either way.
+5. **The `ownModel` policy** (phase 3, after the phase 0 table). Confirm it as written in
+   section 9.3, or tighten it. Loosening it, for example to let `unknown` photos plus the
+   owner's words carry a plan, would be a new decision.
+6. **Mixed versions** (phase 4). While both CLIs exist, which one the owner uses for writes,
+   and that one account keeps one work directory.
+7. **Android** (after phase 6). Whether, and when.
+
+---
+
+## 19. Review record
+
+**Codex** (Python fidelity and safety). Every finding was checked against the code and
+taken. The main ones:
+
+- The resolver baseline was wrong: `trips review`, `series review` and the reports already
+  resolve from tiles only. Section 10.2 now keeps each command's current choice.
+- The apply order was wrong. Section 8.4 now follows `plan/apply.py` and `check` separately.
+- Write outcomes are layered: HTTP, reply body, endpoint, legacy toggle, undo settlement
+  (section 8.1).
+- The answers digest is taken over raw bytes, and the CLI and the pages format answers
+  differently. List digests exclude `created`. Plans already carry `schema: 1`. Journal
+  encoding: sections 6.1 and 6.3.
+- Separate wire and executable models. Stored quality includes 0. Dates have one rule per
+  context. Section 5.
+- `trips/update-trip` lives only in `SyncHeaderCoordinator`. No umbrella re-export, no
+  generic POST (sections 4.2 and 5.5).
+- One writer can't be enforced by a per-device setting. The reviewed version answered that
+  by making the Mac the only writer; the owner rejected that (see "The owner"
+  below).
+- Phone evidence of unknown origin no longer reaches a plan through the owner's words
+  (R12). The first draft allowed that.
+- Two flight-day kinds; every boundary the owner can act on; held groups stay out of a plan
+  instead of blocking it; approval bound to the plan digest; the two caps kept apart
+  (section 11.3–11.4).
+- The token lookup keeps environment first. Synthetic-secret echo tests.
+- Concurrent reads are compared as batches. Clocks, paths and randomness are injected.
+  Adapter-level SQLite and MVT fixtures. Raw malformed files. Node harnesses run on HTML
+  written by Swift. Executable CLI fixtures.
+- Byte-identity is demanded only with frozen inputs; live shadow runs compare digests with
+  a list of volatile fields.
+- Kill tests use a child process and a local server, not a thrown error.
+- Exit criteria that could pass without exercising anything were replaced: a fixture
+  inventory, graph assertions, two applied kinds before retirement.
+- Scope cut: fewer modules; byte-exactness narrowed (R4); the sketch, nearest-unvisited,
+  Vision and offline packs moved after the first apply; no new version fields until a
+  format changes.
+
+**Grok** (Swift and iOS feasibility). Taken:
+
+- Actor re-entrancy: a non-re-entrant permit in `WriteCoordinator` (section 5.7).
+- The URLSession settings and the ban on background sessions; capturing the redirect host;
+  redirect tests on Darwin; checking for API redirects in phase 0 (section 8.1).
+- `flock`: same system call, descriptor held across `await`, non-blocking, local APFS only
+  (section 8.3).
+- Journal durability on iOS: POSIX `fsync`, protection set on the directory, backup
+  exclusion re-applied, the expiry handler never cancelling a request in flight, no resume
+  from a background task (sections 8.2 and 8.5).
+- Keychain sharing needs an access group and a signed CLI; a locked Keychain is an error,
+  not a fall-through (section 12).
+- PhotoKit assumed `unknown`; degraded images; no `TimeZone.current` fallback; `PHAsset` is
+  not `Sendable` (section 9).
+- The phase 2 exit check: a target that doesn't link the write kit plus a string scan,
+  instead of a symbol check. Phone lists aren't compared with Python's (section 13).
+- MapLibre gzip: the local inflater or pre-inflated tiles first; a custom scheme only if
+  proven (section 10.3).
+- The card fixes: Previous and Next buttons, chips wrapping instead of scrolling, Mac focus,
+  autocorrect off (section 11.3).
+- GRDB: copy the WAL trio, open read-only; without Full Disk Access, no fall-back to
+  PhotoKit (section 9.2).
+- Limited access as holes in coverage (section 5.6).
+- Distribution: only internal TestFlight skips review; a tile request discloses an area;
+  phase 2 trimmed; `sync-header` not a sixth undo case; a separate bundle id for the spike.
+
+Grok's advice to require an explicit tap on every boundary card changes an owner rule
+(2026-11-26), so it is open decision 4, not a change made here.
+
+**The owner** (2026-12-07, after both reviews). The reviewed version made the Mac the only
+writer and kept phone-only evidence out of plans. The owner rejected that: the phone will
+most often be the only device. So:
+- the phone is a full writer;
+- there is no designated writer and no lease. A CloudKit lease was drafted and dropped the
+  same day at the owner's question "why only one device?". The live checks before every
+  write already stop duplicates between devices, and the remaining gap (an unknown outcome
+  on another device) gets a warning (section 8.6);
+- phone photos reach a plan through `ownModel`, the camera models the owner declares, read
+  from EXIF with the local clock (section 9.3, R12);
+- the Mac export became optional.
+
+These changes have not been reviewed by Codex or Grok yet.
+
+Neither reviewer could check the current MapLibre resource-loader API, live PhotoKit
+behaviour, Apple's current guideline text or NomadMania's terms. Those are the phase 0
+measurements and open decisions above.
