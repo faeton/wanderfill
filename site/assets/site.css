@@ -237,3 +237,9 @@ kbd { font-size: 0.8em; border: 1.5px solid var(--contour); border-bottom-width:
 .code.prompt pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .code.prompt pre code { font-family: var(--body); font-size: 15px; line-height: 1.55; }
 .prose > * + .route { margin-top: 1em; }
+
+/* screenshots of the tool's own pages */
+.shot { margin: 1.4em 0 0; display: grid; gap: 10px; }
+.shot img { width: 100%; max-width: 560px; height: auto; border-radius: 12px; border: 1.5px solid var(--contour); box-shadow: 0 14px 34px -22px rgba(18,24,21,.45); background: #fff; }
+.shot figcaption { font-size: 14px; color: var(--muted); max-width: 60ch; }
+.code pre { white-space: pre-wrap; overflow-wrap: anywhere; }
