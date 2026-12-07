@@ -1173,6 +1173,38 @@ def test_a_failure_removes_only_what_this_run_put_there(site, monkeypatch):
     assert left.read_text() == "theirs"
 
 
+def test_a_reused_inode_is_not_taken_for_ours(site, monkeypatch):
+    """The failure above, made certain: the file put in our place gets our old inode, as a
+    filesystem may give it at once (CI's did). It is still not ours, and stays."""
+    m, path = listed(out="whole")
+    html, out = path.with_suffix(".html").read_text(), Path("out")
+    replace, lstat = Path.replace, Path.lstat
+    inode: dict[str, int] = {}
+
+    def another(self, target):
+        replace(self, target)
+        if Path(target).suffix == ".json":
+            inode["ours"] = lstat(Path(target)).st_ino
+            Path(target).unlink()
+            Path(target).write_text("theirs")
+            raise OSError(28, "No space left on device")
+
+    def same_inode(self, *a, **kw):
+        st = lstat(self, *a, **kw)
+        if self.suffix == ".json" and "ours" in inode and self.name.startswith("trips-"):
+            fields = list(st)
+            fields[1] = inode["ours"]  # st_ino
+            return os.stat_result(fields)
+        return st
+
+    monkeypatch.setattr(Path, "replace", another)
+    monkeypatch.setattr(Path, "lstat", same_inode)
+    with pytest.raises(WanderfillError):
+        common._write_pair(out, "trips", m, html)
+    (left,) = out.iterdir()
+    assert left.read_text() == "theirs"
+
+
 @pytest.mark.parametrize("fails", [".json", ".html"])
 def test_half_a_list_is_none(site, monkeypatch, fails):
     replace = Path.replace

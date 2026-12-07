@@ -1180,6 +1180,30 @@ Exit:
 - Swift reads every Python-written plan and list and writes it back byte-identical;
 - Swift reads every answers file Python and the pages write.
 
+**Progress (2026-12-07):**
+- done: the recorder, `tests/conformance.py`, run as
+  `pytest -q --record-conformance=swift/Fixtures/conformance` (with `=`: given apart,
+  pytest takes the directory for a test path). It captures inputs while the suite runs,
+  then runs each Python function again on a normalised copy (times fixed, temporary and
+  home paths to `/conformance-root`), so the fixtures are true pairs and two runs give the
+  same bytes. 4,084 fixtures: `op_key` 484, `basis` 72, `fingerprint` 86, `validate`
+  1,870, `plan_file` 112, `plan_load` 117, `list_file` 167, `answers_file` 27, `json_of`
+  1,149. About 5 MB; large adversarial inputs are stored gzipped;
+- done: WanderModel's wire plan and op (`Plan.load` with Python's `TypeError` words),
+  `Op.key`, `Op.legacy_key`, `basis_of`, `fingerprint`, the journal name, `validate`, the
+  strict reader `json_of`, the list digest. All 4,084 fixtures pass (`ConformanceTests`).
+  What that took: Python's `==`, `<` and `repr` over JSON values, CPython 3.13's small-list
+  sort (`count_run` and binary insertion, so a `TypeError` names its operands in Python's
+  order), `date.fromisoformat` with its errors, and a parser without recursion that stops
+  where CPython's scanner does (9,998 levels);
+- done: the R7 test that deletions are not plan ops;
+- CI pins Python to 3.13.5, the version the fixtures hold the messages of;
+- known gaps: lists of 64 or more items are sorted by binary insertion, not CPython's
+  merges, so only the operands named in a sort's `TypeError` could differ there; Swift's
+  Unicode tables may be newer than Python's 15.1, so `repr` of a character assigned since
+  could differ; the executable model, the parity report and the other R7 tests wait for
+  the modules they guard.
+
 ### Phase 2: reads and the read-only apps
 
 Work:

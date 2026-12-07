@@ -1,0 +1,246 @@
+import Foundation
+import Testing
+@testable import WanderModel
+
+/// Phase 1's conformance suite (docs/swift-rebuild.md, section 7.2): every fixture the
+/// Python suite recorded with `tests/conformance.py` is run through the Swift port, and must
+/// come out as Python's output, byte for byte where section 6.1 says so.
+///
+/// Record them again with:
+///     .venv/bin/pytest -q --record-conformance=swift/Fixtures/conformance
+
+let conformanceDir = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    .appendingPathComponent("Fixtures/conformance")
+
+/// The rows of one fixture file, each parsed with the (already verified) JSON reader.
+func rows(_ name: String) throws -> [JSONObject] {
+    let text = try String(contentsOf: conformanceDir.appendingPathComponent("\(name).jsonl"),
+                          encoding: .ascii)
+    return try text.split(separator: "\n").map { line in
+        guard case .object(let o) = try JSONParser.parse(String(line)) else {
+            throw FixtureError.shape(name)
+        }
+        return o
+    }
+}
+
+enum FixtureError: Error { case shape(String) }
+
+/// Bytes from a fixture: `{"bytes": base64}` or `{"gzip": base64}`.
+func payload(_ v: JSONValue?) throws -> [UInt8] {
+    guard case .object(let o) = v else { throw FixtureError.shape("payload") }
+    if case .string(let s) = o["gzip"] {
+        return try Gzip.decompress([UInt8](Data(base64Encoded: Py.text(s))!))
+    }
+    guard case .string(let s) = o["bytes"] else { throw FixtureError.shape("payload") }
+    return [UInt8](Data(base64Encoded: Py.text(s))!)
+}
+
+func text(_ v: JSONValue?) -> String? {
+    if case .string(let s) = v { return Py.text(s) }
+    return nil
+}
+
+func obj(_ v: JSONValue?) -> JSONObject {
+    if case .object(let o) = v { return o }
+    return JSONObject()
+}
+
+func planBytes(_ v: JSONValue) -> [UInt8] { (try? JSONWriter.encode(v, .plan)) ?? [] }
+
+/// Collect the differences of one fixture kind and report how many, with the first few.
+struct Mismatches {
+    let kind: String
+    var total = 0
+    var bad: [String] = []
+
+    init(_ kind: String) { self.kind = kind }
+
+    mutating func check(_ ok: Bool, _ what: @autoclosure () -> String) {
+        total += 1
+        if !ok { bad.append(what()) }
+    }
+
+    func report(sourceLocation: SourceLocation = #_sourceLocation) {
+        #expect(total > 0, "\(kind): no fixtures", sourceLocation: sourceLocation)
+        let summary = "\(kind): \(bad.count) of \(total) differ:\n"
+            + bad.prefix(8).joined(separator: "\n---\n")
+        #expect(bad.isEmpty, Comment(rawValue: summary), sourceLocation: sourceLocation)
+    }
+}
+
+@Test func opKeys() throws {
+    var m = Mismatches("op_key")
+    for row in try rows("op_key") {
+        let out = obj(row["out"])
+        let op = try WireOp(obj(row["in"]))
+        let key: String
+        do { key = try OpKeys.key(op) } catch { key = "error " + error.description }
+        let want = text(out["key"]) ?? "error " + (text(out["key_error"]) ?? "?")
+        let legacy: String?
+        do { legacy = try OpKeys.legacyKey(op) } catch { legacy = "error " + error.description }
+        let wantLegacy = text(out["legacy_key"])
+            ?? text(out["legacy_key_error"]).map { "error " + $0 }
+        m.check(key == want && legacy == wantLegacy,
+                "\(Py.r(op.json)): swift \(key) \(legacy ?? "nil"), python \(want) \(wantLegacy ?? "nil")")
+    }
+    m.report()
+}
+
+@Test func basisAndFingerprint() throws {
+    var m = Mismatches("basis")
+    for row in try rows("basis") {
+        let input = obj(row["in"])
+        guard case .array(let regions) = input["regions"] else { throw FixtureError.shape("basis") }
+        let got: [UInt8]
+        do {
+            got = planBytes(try Basis.of(snapshot: input["snapshot"]!, regions: regions))
+        } catch {
+            got = Array(error.description.utf8)
+        }
+        let want = planBytes(row["out"]!)
+        m.check(got == want, "swift \(String(decoding: got, as: UTF8.self))\npython "
+                + String(decoding: want, as: UTF8.self))
+    }
+    m.report()
+
+    var f = Mismatches("fingerprint")
+    for row in try rows("fingerprint") {
+        let got = Basis.fingerprint(row["in"]!)
+        f.check(got == text(row["out"]), "\(Py.r(row["in"]!)): \(got) vs \(text(row["out"]) ?? "")")
+    }
+    f.report()
+}
+
+@Test func validateMessages() throws {
+    var m = Mismatches("validate")
+    for row in try rows("validate") {
+        let plan = try WirePlan(fields: obj(row["in"]))
+        let got = Validate.problems(plan)
+        guard case .array(let wantValues) = row["out"] else { throw FixtureError.shape("validate") }
+        let want = wantValues.compactMap(text)
+        m.check(got == want, "plan \(Py.r(row["in"]!))\n swift  \(got)\n python \(want)")
+    }
+    m.report()
+}
+
+@Test func planFilesRoundTrip() throws {
+    var m = Mismatches("plan_file")
+    for row in try rows("plan_file") {
+        let bytes = try payload(.object(row))
+        do {
+            let plan = try WirePlan.load(bytes, path: "plan.json")
+            let back = try plan.encoded()
+            m.check(back == bytes, "written again:\n" + String(decoding: back, as: UTF8.self))
+        } catch {
+            m.check(false, "\(error)")
+        }
+    }
+    m.report()
+}
+
+@Test func planLoad() throws {
+    var m = Mismatches("plan_load")
+    let path = "/conformance-root/plan.json"
+    for row in try rows("plan_load") {
+        let bytes = try payload(row["in"])
+        let out = obj(row["out"])
+        let shown = String(decoding: bytes.prefix(120), as: UTF8.self)
+        do {
+            var plan = try WirePlan.load(bytes, path: path)
+            if out["created_is_now"] != nil {
+                let stamped = text(plan.created) ?? ""
+                m.check(stamped.hasSuffix("+00:00") && stamped.count >= 25, "created \(stamped)")
+                plan.created = .string(JSONString("2026-01-01T00:00:00+00:00"))
+            }
+            let want = out["plan"].map(planBytes)
+            let got = planBytes(plan.json)
+            m.check(want == got, "\(shown)\n swift  \(String(decoding: got, as: UTF8.self))\n python "
+                    + (text(out["message"]) ?? String(decoding: want ?? [], as: UTF8.self)))
+        } catch {
+            let got: String
+            switch error {
+            case .invalid(let msg): got = "PlanInvalid: " + msg
+            case .uncaught(let e): got = e.description
+            }
+            let want = "\(text(out["error"]) ?? "no error"): \(text(out["message"]) ?? "")"
+            m.check(got == want, "\(shown)\n swift  \(got)\n python \(want)")
+        }
+    }
+    m.report()
+}
+
+@Test func strictReader() throws {
+    var m = Mismatches("json_of")
+    let path = "/conformance-root/file.json"
+    for row in try rows("json_of") {
+        let input = obj(row["in"])
+        let bytes = try payload(row["in"])
+        let what = text(input["what"]) ?? ""
+        let out = obj(row["out"])
+        let got: String, want: String
+        do {
+            let v = try Manifest.jsonOf(bytes, path: path, what: what)
+            got = "value " + Digest.sha256Hex(try JSONWriter.encode(v, .requestBody))
+        } catch let error as PlanLoadError {
+            got = "error " + error.description
+        } catch {
+            got = "error \(error)"
+        }
+        if let digest = text(out["value_sha256"]) {
+            want = "value " + digest
+        } else {
+            want = "error " + (text(out["message"]) ?? "")
+        }
+        m.check(got == want, "\(what) \(String(decoding: bytes.prefix(100), as: UTF8.self))\n swift  \(got)\n python \(want)")
+    }
+    m.report()
+}
+
+@Test func listFiles() throws {
+    var m = Mismatches("list_file")
+    for row in try rows("list_file") {
+        let bytes = try payload(.object(row))
+        do {
+            guard case .object(let stored) = try Manifest.jsonOf(bytes, path: "list.json",
+                                                                 what: "trip list") else {
+                m.check(false, "not an object")
+                continue
+            }
+            let back = try JSONWriter.encode(.object(stored), .list)
+            m.check(back == bytes, "written again differs")
+            let digest = try Manifest.storedDigest(stored)
+            m.check(digest == text(stored["sha256"]), "digest \(digest) vs \(text(stored["sha256"]) ?? "")")
+        } catch {
+            m.check(false, "\(error)")
+        }
+    }
+    m.report()
+}
+
+@Test func answersFiles() throws {
+    var m = Mismatches("answers_file")
+    for row in try rows("answers_file") {
+        let bytes = try payload(.object(row))
+        do {
+            let v = try Manifest.jsonOf(bytes, path: "answers.json", what: "answers file")
+            let back = try JSONWriter.encode(v, .answers)
+            m.check(back == bytes, "written again:\n" + String(decoding: back, as: UTF8.self))
+        } catch {
+            m.check(false, "\(error)")
+        }
+    }
+    m.report()
+}
+
+@Test func inventoryMatchesTheFiles() throws {
+    let data = try Data(contentsOf: conformanceDir.appendingPathComponent("inventory.json"))
+    guard case .object(let inv) = try JSONParser.parse([UInt8](data)),
+          case .object(let counts) = inv["fixtures"] else { throw FixtureError.shape("inventory") }
+    for e in counts.entries {
+        let n = try rows(Py.text(e.key)).count
+        #expect(.int(n) == e.value, "\(Py.text(e.key)): \(n) rows")
+    }
+    #expect(counts.count == 9)
+}

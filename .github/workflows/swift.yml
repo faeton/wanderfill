@@ -1,9 +1,11 @@
 # The Swift rebuild (docs/swift-rebuild.md, section 15) and the Python package it is checked
 # against. Nothing here reads a token or talks to NomadMania.
 #
-# - python: the Python suite and ruff, the oracle until phase 6;
-# - fixtures: the JSON fixtures recorded again must equal the committed ones, so a Python
-#   change that alters what Swift is compared with fails until the fixtures are committed;
+# - python: the Python suite and ruff, the oracle until phase 6. The suite runs with the
+#   conformance recorder (tests/conformance.py), and every fixture recorded again, the JSON
+#   spike's included, must equal the committed one: a Python change that alters what
+#   Swift is compared with fails until the new fixtures are committed. Python is pinned
+#   to the patch version the fixtures were recorded with, since its messages are in them;
 # - swift-linux: the core builds and passes on Linux with no Apple framework (R3), the
 #   module graph is checked (R2), and the lock interop runs against the real Python lock;
 # - swift-macos: the same on macOS.
@@ -28,22 +30,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.13.5"
       - run: python -m venv .venv && .venv/bin/pip install -q -e ".[dev]"
       - run: .venv/bin/ruff check .
-      - run: .venv/bin/pytest -q
-
-  fixtures:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-      - run: python -m venv .venv && .venv/bin/pip install -q -e .
+      - run: .venv/bin/pytest -q --record-conformance=swift/Fixtures/conformance
       - run: .venv/bin/python swift/Tools/record-json-fixtures.py
       - name: recorded fixtures are the committed ones
-        run: git diff --exit-code -- swift/Fixtures
+        run: test -z "$(git status --porcelain -- swift/Fixtures)" || { git status --short -- swift/Fixtures; exit 1; }
 
   swift-linux:
     runs-on: ubuntu-24.04
@@ -51,10 +44,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.13.5"
       - run: python -m venv .venv && .venv/bin/pip install -q -e .
       - name: install Swift
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libcurl4-openssl-dev
           curl -fsSL -o swiftly.tar.gz "https://download.swift.org/swiftly/linux/swiftly-$(uname -m).tar.gz"
           mkdir -p "$RUNNER_TEMP/swiftly" && tar -xzf swiftly.tar.gz -C "$RUNNER_TEMP/swiftly"
           "$RUNNER_TEMP/swiftly/swiftly" init --assume-yes --no-modify-profile --skip-install --quiet-shell-followup
@@ -71,12 +65,13 @@ jobs:
         run: swift test
 
   swift-macos:
-    runs-on: macos-15
+    # Xcode 26: swift-crypto 5.1.2 and swift-protobuf 1.41.0 need Swift tools 6.2.
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.13.5"
       - run: python -m venv .venv && .venv/bin/pip install -q -e .
       - working-directory: swift
         run: swift --version && swift build

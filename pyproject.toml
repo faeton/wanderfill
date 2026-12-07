@@ -67,3 +67,7 @@ ignore = [
     # Nukuʻalofa keeps its ʻokina; en dashes stay en dashes in prose.
     "RUF001", "RUF002", "RUF003",
 ]
+
+[tool.pytest.ini_options]
+# So that tests/conftest.py, which adds --record-conformance, loads before options are read.
+testpaths = ["tests"]

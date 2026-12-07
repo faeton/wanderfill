@@ -1,50 +1,64 @@
-/// `json.loads` as CPython's scanner reads text, for the files wanderfill hashes or rewrites.
+/// `json.loads` as CPython 3.13's scanner reads text, for the files wanderfill hashes or
+/// rewrites.
 ///
-/// What it accepts and what it returns follow `json.loads` with its defaults:
+/// With `.python` options it reads what `json.loads` reads with its defaults:
 ///
-/// - `NaN`, `Infinity` and `-Infinity` are read as floats;
+/// - `NaN`, `Infinity` and `-Infinity` are floats;
 /// - a number with a fraction or an exponent is a float, any other an integer of any size
-///   (up to Python's 4300-digit limit);
+///   up to Python's 4300 digits;
 /// - a raw control character inside a string is refused (`strict=True`);
-/// - `😀` joins into one code point, and a surrogate escape without its pair stays
-///   a lone surrogate (`JSONString.codePoints`);
+/// - an escaped surrogate pair joins into one code point, and half of one stays a lone
+///   surrogate (`JSONString.codePoints`);
 /// - a repeated key keeps its first position and its last value;
-/// - a byte-order mark is refused, as `json.loads` refuses one on a `str`.
+/// - a byte-order mark is refused, as `json.loads` refuses one on a `str`;
+/// - 9,998 nested arrays or objects are read and one more is a `RecursionError`, measured on
+///   CPython 3.13.5 (the C scanner's recursion guard).
 ///
-/// Errors carry Python's message and position (in code points), so a message a test or a
-/// person compares reads the same.
+/// `.strict` is `manifest.json_of`: a repeated key and the three constants are refused, with
+/// its words, at the point in the text where Python's hooks refuse them.
+///
+/// Errors carry Python's message and position in code points. The parser keeps its own
+/// stack, so 9,998 levels need no deep call stack.
 public enum JSONParser {
-    public static func parse(_ bytes: some Collection<UInt8>) throws(JSONReadError) -> JSONValue {
-        let cps = try decodeUTF8(Array(bytes))
-        return try parse(codePoints: cps)
+    public struct Options: Sendable {
+        /// `object_pairs_hook=no_repeats`: refused when the object closes.
+        public var refuseRepeatedKeys = false
+        /// `parse_constant=no_number`: `NaN`, `Infinity`, `-Infinity` refused.
+        public var refuseConstants = false
+        public var maxDepth = 9998
+
+        public static let python = Options()
+        public static let strict = Options(refuseRepeatedKeys: true, refuseConstants: true)
     }
 
-    public static func parse(_ text: String) throws(JSONReadError) -> JSONValue {
-        try parse(codePoints: text.unicodeScalars.map(\.value))
+    public static func parse(_ bytes: some Collection<UInt8>, _ options: Options = .python)
+        throws(JSONReadError) -> JSONValue
+    {
+        try parse(codePoints: try decodeUTF8(Array(bytes)), options)
     }
 
-    public static func parse(codePoints: [UInt32]) throws(JSONReadError) -> JSONValue {
-        var p = Scanner(s: codePoints)
-        if p.s.first == 0xFEFF {
+    public static func parse(_ text: String, _ options: Options = .python)
+        throws(JSONReadError) -> JSONValue
+    {
+        try parse(codePoints: text.unicodeScalars.map(\.value), options)
+    }
+
+    public static func parse(codePoints: [UInt32], _ options: Options = .python)
+        throws(JSONReadError) -> JSONValue
+    {
+        if codePoints.first == 0xFEFF {
             throw .decode(JSONDecodeError(msg: "Unexpected UTF-8 BOM (decode using utf-8-sig)",
                                           s: codePoints, pos: 0))
         }
-        do throws(ScanError) {
-            p.skipWS()
-            let v = try p.value()
-            p.skipWS()
-            if p.i != p.s.count { throw .decode(p.fail("Extra data", at: p.i)) }
-            return v
-        } catch {
-            switch error {
-            case .decode(let e): throw .decode(e)
-            case .tooManyDigits(let n): throw .tooManyDigits(n)
-            }
-        }
+        var p = Scanner(s: codePoints, options: options)
+        p.skipWS()
+        let v = try p.document()
+        p.skipWS()
+        if p.i != p.s.count { throw .decode(p.fail("Extra data", at: p.i)) }
+        return v
     }
 
-    /// Strict UTF-8, as `bytes.decode("utf-8")`: no overlongs, no surrogates, nothing past
-    /// U+10FFFF.
+    /// Strict UTF-8, as `bytes.decode("utf-8")`, with CPython's error positions and words.
     static func decodeUTF8(_ b: [UInt8]) throws(JSONReadError) -> [UInt32] {
         var out: [UInt32] = []
         out.reserveCapacity(b.count)
@@ -116,24 +130,29 @@ public enum JSONReadError: Error, Equatable, CustomStringConvertible {
     /// Not UTF-8: Python fails here, reading the file, before `json` sees the text.
     case utf8(UTF8DecodeError)
     case decode(JSONDecodeError)
-    /// An integer of more than 4300 digits: a `ValueError` from `int()`, not a
-    /// `JSONDecodeError`, so it has no position.
-    case tooManyDigits(Int)
+    /// A `ValueError` that is not a `JSONDecodeError`, so it has no position: an integer of
+    /// more than 4300 digits, or a refusal of `.strict`.
+    case value(String)
+    /// `RecursionError`: nested past the scanner's limit.
+    case recursion(String)
 
     public var description: String {
         switch self {
         case .utf8(let e): return e.description
         case .decode(let e): return e.description
-        case .tooManyDigits(let n):
-            return "Exceeds the limit (4300 digits) for integer string conversion: value has "
-                + "\(n) digits; use sys.set_int_max_str_digits() to increase the limit"
+        case .value(let m), .recursion(let m): return m
         }
     }
-}
 
-enum ScanError: Error {
-    case decode(JSONDecodeError)
-    case tooManyDigits(Int)
+    /// The Python exception's type name.
+    public var pythonType: String {
+        switch self {
+        case .utf8: return "UnicodeDecodeError"
+        case .decode: return "JSONDecodeError"
+        case .value: return "ValueError"
+        case .recursion: return "RecursionError"
+        }
+    }
 }
 
 /// `json.JSONDecodeError`: its `str()` is `"<msg>: line L column C (char P)"`.
@@ -160,9 +179,13 @@ public struct JSONDecodeError: Error, Equatable, CustomStringConvertible {
 
 private struct Scanner {
     let s: [UInt32]
+    let options: JSONParser.Options
     var i = 0
 
-    init(s: [UInt32]) { self.s = s }
+    init(s: [UInt32], options: JSONParser.Options) {
+        self.s = s
+        self.options = options
+    }
 
     func fail(_ msg: String, at pos: Int) -> JSONDecodeError {
         JSONDecodeError(msg: msg, s: s, pos: pos)
@@ -175,25 +198,148 @@ private struct Scanner {
     func at(_ k: Int) -> UInt32? { k < s.count ? s[k] : nil }
 
     func matches(_ word: String, at k: Int) -> Bool {
-        let w = Array(word.unicodeScalars.map(\.value))
-        guard k + w.count <= s.count else { return false }
-        return Array(s[k..<(k + w.count)]) == w
+        var j = k
+        for u in word.unicodeScalars {
+            guard j < s.count, s[j] == u.value else { return false }
+            j += 1
+        }
+        return true
     }
 
-    mutating func value() throws(ScanError) -> JSONValue {
-        guard let c = at(i) else { throw .decode(fail("Expecting value", at: i)) }
+    /// An open container on the stack.
+    enum Frame {
+        case array([JSONValue])
+        case object(JSONObject, key: JSONString?, keys: [JSONString])
+    }
+
+    /// One value, with any number of containers inside it, without recursion.
+    mutating func document() throws(JSONReadError) -> JSONValue {
+        var stack: [Frame] = []
+        // Each pass reads one value at `i` (whitespace before it already skipped), then
+        // closes every container that ends after it.
+        while true {
+            var value: JSONValue
+            guard let c = at(i) else { throw .decode(fail("Expecting value", at: i)) }
+            if c == 0x5B || c == 0x7B {  // [ {
+                if stack.count >= options.maxDepth {
+                    let what = c == 0x5B ? "array" : "object"
+                    throw .recursion("maximum recursion depth exceeded while decoding a JSON "
+                                     + "\(what) from a unicode string")
+                }
+                i += 1
+                skipWS()
+                if c == 0x5B {
+                    if at(i) == 0x5D {
+                        i += 1
+                        value = .array([])
+                    } else {
+                        stack.append(.array([]))
+                        continue
+                    }
+                } else {
+                    if at(i) == 0x22 {
+                        i += 1
+                        let key = try string(start: i - 1)
+                        try colon()
+                        stack.append(.object(JSONObject(), key: key, keys: [key]))
+                        continue
+                    }
+                    guard at(i) == 0x7D else {
+                        throw .decode(fail("Expecting property name enclosed in double quotes",
+                                           at: i))
+                    }
+                    i += 1
+                    value = .object(JSONObject())
+                }
+            } else {
+                value = try scalar(c)
+            }
+
+            // Put the value in its container, and close what ends here.
+            while true {
+                guard let top = stack.popLast() else { return value }
+                switch top {
+                case .array(var items):
+                    items.append(value)
+                    skipWS()
+                    if at(i) == 0x5D {
+                        i += 1
+                        value = .array(items)
+                        continue  // closed: hand it to the container below
+                    }
+                    guard at(i) == 0x2C else { throw .decode(fail("Expecting ',' delimiter", at: i)) }
+                    let comma = i
+                    i += 1
+                    skipWS()
+                    if at(i) == 0x5D {
+                        throw .decode(fail("Illegal trailing comma before end of array", at: comma))
+                    }
+                    stack.append(.array(items))
+                case .object(var obj, let key, var keys):
+                    obj[key!] = value
+                    skipWS()
+                    if at(i) == 0x7D {
+                        i += 1
+                        try checkRepeats(keys)
+                        value = .object(obj)
+                        continue
+                    }
+                    guard at(i) == 0x2C else { throw .decode(fail("Expecting ',' delimiter", at: i)) }
+                    let comma = i
+                    i += 1
+                    skipWS()
+                    if at(i) == 0x7D {
+                        throw .decode(fail("Illegal trailing comma before end of object", at: comma))
+                    }
+                    guard at(i) == 0x22 else {
+                        throw .decode(fail("Expecting property name enclosed in double quotes",
+                                           at: i))
+                    }
+                    i += 1
+                    let next = try string(start: i - 1)
+                    try colon()
+                    keys.append(next)
+                    stack.append(.object(obj, key: next, keys: keys))
+                }
+                break
+            }
+        }
+    }
+
+    /// `no_repeats`: the first key given twice, in the order the pairs came.
+    func checkRepeats(_ keys: [JSONString]) throws(JSONReadError) {
+        guard options.refuseRepeatedKeys else { return }
+        var seen = Set<JSONString>()
+        for k in keys where !seen.insert(k).inserted {
+            throw .value("an object gives \(Py.r(.string(k))) twice")
+        }
+    }
+
+    /// After a key: whitespace, `:`, whitespace.
+    mutating func colon() throws(JSONReadError) {
+        skipWS()
+        guard at(i) == 0x3A else { throw .decode(fail("Expecting ':' delimiter", at: i)) }
+        i += 1
+        skipWS()
+    }
+
+    mutating func constant(_ word: String, _ v: Double) throws(JSONReadError) -> JSONValue {
+        if options.refuseConstants { throw .value("\(word) is not a number") }
+        i += word.unicodeScalars.count
+        return .double(v)
+    }
+
+    mutating func scalar(_ c: UInt32) throws(JSONReadError) -> JSONValue {
         switch c {
-        case 0x22: // "
+        case 0x22:
             i += 1
-            do throws(JSONDecodeError) { return .string(try string(start: i - 1)) } catch { throw .decode(error) }
-        case 0x7B: return try object()
-        case 0x5B: return try array()
+            return .string(try string(start: i - 1))
         case 0x6E where matches("null", at: i): i += 4; return .null
         case 0x74 where matches("true", at: i): i += 4; return .bool(true)
         case 0x66 where matches("false", at: i): i += 5; return .bool(false)
-        case 0x4E where matches("NaN", at: i): i += 3; return .double(.nan)
-        case 0x49 where matches("Infinity", at: i): i += 8; return .double(.infinity)
-        case 0x2D where matches("-Infinity", at: i): i += 9; return .double(-.infinity)
+        case 0x4E where matches("NaN", at: i): return try constant("NaN", .nan)
+        case 0x49 where matches("Infinity", at: i): return try constant("Infinity", .infinity)
+        case 0x2D where matches("-Infinity", at: i): return try constant("-Infinity", -.infinity)
         default:
             if let n = try number() { return n }
             throw .decode(fail("Expecting value", at: i))
@@ -206,7 +352,7 @@ private struct Scanner {
     }
 
     /// `(-?(?:0|[1-9][0-9]*))(\.[0-9]+)?([eE][-+]?[0-9]+)?`, or nil if nothing matches.
-    mutating func number() throws(ScanError) -> JSONValue? {
+    mutating func number() throws(JSONReadError) -> JSONValue? {
         let start = i
         var k = i
         if at(k) == 0x2D { k += 1 }
@@ -232,22 +378,26 @@ private struct Scanner {
                 isFloat = true
             }
         }
-        let text = String(String.UnicodeScalarView(s[start..<k].map { Unicode.Scalar($0)! }))
+        var text = String.UnicodeScalarView()
+        for cp in s[start..<k] { text.append(Unicode.Scalar(cp)!) }
+        let str = String(text)
         i = k
         if isFloat {
             // Swift's Double(String) rounds correctly, as Python's float() does, and gives
             // infinity for an exponent past the range, as Python does.
-            return .double(Double(text)!)
+            return .double(Double(str)!)
         }
-        if let n = Int(text) { return .int(n) }
-        let digits = text.hasPrefix("-") ? text.count - 1 : text.count
+        if let n = Int(str) { return .int(n) }
+        let digits = str.hasPrefix("-") ? str.count - 1 : str.count
         if digits > 4300 {
-            throw .tooManyDigits(digits)
+            throw .value("Exceeds the limit (4300 digits) for integer string conversion: "
+                         + "value has \(digits) digits; use sys.set_int_max_str_digits() to "
+                         + "increase the limit")
         }
-        return .bigInt(text)
+        return .bigInt(str)
     }
 
-    mutating func hex4(_ k: Int) -> UInt32? {
+    func hex4(_ k: Int) -> UInt32? {
         guard k + 4 <= s.count else { return nil }
         var v: UInt32 = 0
         for c in s[k..<(k + 4)] {
@@ -263,14 +413,18 @@ private struct Scanner {
     }
 
     /// `i` is just past the opening quote; `start` is the quote.
-    mutating func string(start: Int) throws(JSONDecodeError) -> JSONString {
+    mutating func string(start: Int) throws(JSONReadError) -> JSONString {
         var out: [UInt32] = []
         while true {
-            guard let c = at(i) else { throw fail("Unterminated string starting at", at: start) }
+            guard let c = at(i) else {
+                throw .decode(fail("Unterminated string starting at", at: start))
+            }
             if c == 0x22 { i += 1; break }
-            if c < 0x20 { throw fail("Invalid control character at", at: i) }
+            if c < 0x20 { throw .decode(fail("Invalid control character at", at: i)) }
             if c != 0x5C { out.append(c); i += 1; continue }
-            guard let e = at(i + 1) else { throw fail("Unterminated string starting at", at: start) }
+            guard let e = at(i + 1) else {
+                throw .decode(fail("Unterminated string starting at", at: start))
+            }
             switch e {
             case 0x22: out.append(0x22)
             case 0x5C: out.append(0x5C)
@@ -281,11 +435,13 @@ private struct Scanner {
             case 0x72: out.append(0x0D)
             case 0x74: out.append(0x09)
             case 0x75:
-                guard var u = hex4(i + 2) else { throw fail("Invalid \\uXXXX escape", at: i + 1) }
+                guard var u = hex4(i + 2) else {
+                    throw .decode(fail("Invalid \\uXXXX escape", at: i + 1))
+                }
                 i += 6
                 if (0xD800...0xDBFF).contains(u), at(i) == 0x5C, at(i + 1) == 0x75 {
                     guard let u2 = hex4(i + 2) else {
-                        throw fail("Invalid \\uXXXX escape", at: i + 1)
+                        throw .decode(fail("Invalid \\uXXXX escape", at: i + 1))
                     }
                     if (0xDC00...0xDFFF).contains(u2) {
                         u = 0x10000 + ((u - 0xD800) << 10) + (u2 - 0xDC00)
@@ -295,59 +451,10 @@ private struct Scanner {
                 out.append(u)
                 continue
             default:
-                throw fail("Invalid \\escape", at: i)
+                throw .decode(fail("Invalid \\escape", at: i))
             }
             i += 2
         }
         return JSONString.from(codePoints: out)
-    }
-
-    mutating func object() throws(ScanError) -> JSONValue {
-        let open = i
-        i += 1
-        var obj = JSONObject()
-        skipWS()
-        if at(i) == 0x7D { i += 1; return .object(obj) }
-        while true {
-            guard at(i) == 0x22 else {
-                throw .decode(fail("Expecting property name enclosed in double quotes", at: i))
-            }
-            i += 1
-            let key: JSONString
-            do throws(JSONDecodeError) { key = try string(start: i - 1) } catch { throw .decode(error) }
-            skipWS()
-            guard at(i) == 0x3A else { throw .decode(fail("Expecting ':' delimiter", at: i)) }
-            i += 1
-            skipWS()
-            obj[key] = try value()
-            skipWS()
-            if at(i) == 0x7D { i += 1; return .object(obj) }
-            guard at(i) == 0x2C else { throw .decode(fail("Expecting ',' delimiter", at: i)) }
-            let comma = i
-            i += 1
-            skipWS()
-            if at(i) == 0x7D { throw .decode(fail("Illegal trailing comma before end of object", at: comma)) }
-            if at(i) != 0x22 {
-                throw .decode(fail("Expecting property name enclosed in double quotes", at: i))
-            }
-            _ = open
-        }
-    }
-
-    mutating func array() throws(ScanError) -> JSONValue {
-        i += 1
-        var items: [JSONValue] = []
-        skipWS()
-        if at(i) == 0x5D { i += 1; return .array(items) }
-        while true {
-            items.append(try value())
-            skipWS()
-            if at(i) == 0x5D { i += 1; return .array(items) }
-            guard at(i) == 0x2C else { throw .decode(fail("Expecting ',' delimiter", at: i)) }
-            let comma = i
-            i += 1
-            skipWS()
-            if at(i) == 0x5D { throw .decode(fail("Illegal trailing comma before end of array", at: comma)) }
-        }
     }
 }

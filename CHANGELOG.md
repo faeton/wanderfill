@@ -3,6 +3,15 @@
 What changed for somebody driving a profile with this package. The commit
 history has the rest.
 
+## 2026-12-07
+
+- **A failed `trips review` or `series review` no longer removes a file that is not
+  its own.** When writing the list and its page failed, the files this run had made
+  were removed, and a file was taken for this run's own by its device and inode
+  alone. A filesystem can give a freed inode to the next file at once, so a file put
+  in the list's place by something else could be removed as ours. A file is now
+  known by its size and time of writing too.
+
 ## 2026-12-06
 
 - **Meta glasses can count.** Photos and videos that the Meta AI app imports from

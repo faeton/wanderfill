@@ -209,7 +209,7 @@ def _write_pair(out: Path, what: str, made, html: str) -> tuple[Path, Path]:
             if not same:
                 raise WanderfillError(
                     f"{_shown(stored)} is there and is not this list; move it away")
-        written: list[tuple[Path, tuple[int, int]]] = []
+        written: list[tuple[Path, tuple[int, int, int, int]]] = []
         try:
             for path, content in ((stored, text), (page, html)):
                 new = not os.path.lexists(path)
@@ -224,15 +224,22 @@ def _write_pair(out: Path, what: str, made, html: str) -> tuple[Path, Path]:
     return page, stored
 
 
-def _file_id(path: Path) -> tuple[int, int] | None:
+def _file_id(path: Path) -> tuple[int, int, int, int] | None:
+    """Which file is at ``path``: device and inode, and its size and time of writing.
+
+    Device and inode alone are not enough. A file removed frees its inode, and a file made
+    next can be given the same one at once (CI's filesystem did), so somebody else's file
+    put where ours was would read as ours, and be removed as ours. A rename keeps the size
+    and the time of writing; another file would have to match both to the nanosecond.
+    """
     with contextlib.suppress(OSError):
         st = path.lstat()
-        return st.st_dev, st.st_ino
+        return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns
     return None
 
 
 def _write_private(
-    path: Path, text: str, owned: list[tuple[Path, tuple[int, int]]] | None = None
+    path: Path, text: str, owned: list[tuple[Path, tuple[int, int, int, int]]] | None = None
 ) -> None:
     """Replace ``path`` whole, by a file nobody else can read.
 
