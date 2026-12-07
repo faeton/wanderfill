@@ -657,10 +657,11 @@ show what the list misses, and are no questions.
 What the flags mean. `--origin` other than `own-camera` lets in photos that may be
 somebody else's, so only when the owner asks. `glasses` is the owner's Meta glasses,
 through the Meta AI app: theirs to turn on, for trips and series alike. Each glasses
-photo carries the phone's fix, and one that is 10 km or more from a photo of the
-phone's own camera within the hour, at travel speed between them, is `against_camera`;
-so, in `trips review`, is one in another region than a camera photo strictly inside one,
-at that speed or the same moment, however near. The rejection is carried across the
+photo carries the phone's fix, and is judged by the photo of the phone's own camera
+nearest to it in time within the hour (the owner, 2026-12-07): 10 km or more from it, at
+travel speed between them, it is `against_camera`; so, in `trips review`, is one in
+another region than the nearest camera photo strictly inside one, at that speed or the
+same moment, however near. The rejection is carried across the
 whole frozen fix. It is never a flight day or a jump day, a glasses shot elsewhere does
 not release a hold unless the camera is in that region that day, and a run says how many
 of its photos are of the glasses: one on the glasses alone has nothing of its own.

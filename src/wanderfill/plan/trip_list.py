@@ -88,9 +88,10 @@ _PARAMS = ("since", "until", "gap_days", "speeds", "spans", "flight_days")
 # Only where the owner gave them, so that a list made without them keeps its hash.
 _OPTIONAL_PARAMS = ("focus", "home", "origins", "glasses_held")
 # How the glasses are held against the camera, in a list made with them. 2: the camera
-# outranks a conflict of their own, by region too, across a frozen fix (2026-12-07). A list
-# of before that may offer a fix the camera rejects as a day beside a jump, so it is refused.
-GLASSES_HELD = 2
+# outranks a conflict of their own, by region too, across a frozen fix (2026-12-07). 3: by
+# the camera photo nearest in time only (2026-12-07). A list made otherwise judged its
+# glasses by other rules, so it is refused and reviewed again.
+GLASSES_HELD = 3
 _SOURCES = ("photos", "track", "spans")
 _COVERAGE = ("tiles_read", "tiles_unread", "unread_photos")
 # Only where there is one, so that a list made without the glasses keeps its hash.

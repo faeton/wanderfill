@@ -4751,7 +4751,7 @@ def test_a_run_with_a_glasses_shot_against_the_camera_is_flagged():
     assert "against camera" in flags(run) and "conflict" not in flags(run)
 
 
-GLASSES_PARAMS = PARAMS | {"origins": ["glasses", "own-camera"], "glasses_held": 2}
+GLASSES_PARAMS = PARAMS | {"origins": ["glasses", "own-camera"], "glasses_held": 3}
 
 
 def glasses_list():
@@ -4845,13 +4845,17 @@ def test_a_glasses_list_from_before_they_were_held_as_now_is_refused(tmp_path):
     """Made before the camera outranked a conflict of the glasses' own, it may offer a stale
     fix as a day beside a jump: such a list is reviewed again, not planned from."""
     old = json.loads(glasses_list().to_json())
-    del old["params"]["glasses_held"]
-    path = tmp_path / "old.json"
-    path.write_text(json.dumps(old), encoding="utf-8")
-    with pytest.raises(PlanInvalid, match="run trips review again"):
-        TripList.load(path)
+    for held in (None, 2):
+        if held is None:
+            old["params"].pop("glasses_held", None)
+        else:
+            old["params"]["glasses_held"] = held
+        path = tmp_path / "old.json"
+        path.write_text(json.dumps(old), encoding="utf-8")
+        with pytest.raises(PlanInvalid, match="run trips review again"):
+            TripList.load(path)
     with pytest.raises(PlanInvalid, match="for a list made with the glasses"):
-        listed(params=PARAMS | {"glasses_held": 2})
+        listed(params=PARAMS | {"glasses_held": 3})
     assert "glasses_held" not in small().params  # a list without them keeps its hash
 
 
@@ -4865,3 +4869,16 @@ def test_an_answers_file_for_another_account_is_refused_before_the_list_is_hashe
     monkeypatch.setattr(TripList, "sha256", property(lambda self: pytest.fail("hashed")))
     with pytest.raises(PlanInvalid, match="answers for account 99"):
         read_answers(path, m)
+
+
+def test_the_map_judges_glasses_by_the_camera_photo_nearest_in_time():
+    """The camera inside R beside the glasses at 12:00 decides; the camera inside Q at 12:40,
+    already gone, does not."""
+    beside = ob(5, R, 12, lat=10.0, lon=20.0)
+    gone = ob(5, Q, 12 + 40 / 60, lat=12.0, lon=20.0)               # 220 km in 40 minutes
+    glasses = specs(5, R, 12 + 1 / 60, lat=10.0001, lon=20.0)
+    out = against_camera_in([beside, gone, glasses], 200.0)
+    assert out[2].shot.kind == "ground"
+    out = against_camera_in([beside, gone, specs(5, R, 12 + 39 / 60, lat=10.0002, lon=20.0)],
+                            200.0)
+    assert out[2].shot.kind == "against_camera"

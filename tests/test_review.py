@@ -4256,3 +4256,28 @@ def test_the_camera_outranks_a_conflict_of_the_glasses_own():
     shots, _ = review.grade_by_origin([*camera, stale, jump], (), {"own-camera", "glasses"},
                                       since=dt.date(2026, 1, 1))
     assert {s.uuid: s.kind for s in shots}["stale"] == "against_camera"
+
+
+def test_glasses_are_judged_by_the_camera_photo_nearest_in_time():
+    """At the gate at 10:00 with the camera beside them, and the camera in the air at 10:50:
+    the photo beside them decides, and the flight after it does not."""
+    gate = photo(10.0, 20.0, 0, uuid="gate")
+    air = photo(14.5, 20.0, 50, uuid="air")                            # 500 km in 50 minutes
+    glasses = photo(10.0001, 20.0, 1, importer=GLASSES, uuid="g")
+    shots, _ = review.grade_by_origin([gate, air, glasses], (), {"own-camera", "glasses"},
+                                      since=dt.date(2026, 1, 1))
+    assert {s.uuid: s.kind for s in shots}["g"] == "ground"
+    # The nearest one elsewhere still rejects it, whatever one farther off in time says.
+    stale = photo(10.5, 20.0, 49, importer=GLASSES, uuid="stale")      # 500 km from 'far'
+    shots, _ = review.grade_by_origin([gate, photo(15.0, 20.0, 50, uuid="far"), stale],
+                                      (), {"own-camera", "glasses"}, since=dt.date(2026, 1, 1))
+    assert {s.uuid: s.kind for s in shots}["stale"] == "against_camera"
+
+
+def test_of_two_camera_photos_as_near_in_time_either_one_elsewhere_rejects():
+    left = photo(10.0, 20.0, 0, uuid="left")
+    right = photo(11.0, 20.0, 20, uuid="right")                        # 110 km away
+    glasses = photo(10.0, 20.0, 10, importer=GLASSES, uuid="g")
+    shots, _ = review.grade_by_origin([left, right, glasses], (), {"own-camera", "glasses"},
+                                      since=dt.date(2026, 1, 1))
+    assert {s.uuid: s.kind for s in shots}["g"] == "against_camera"

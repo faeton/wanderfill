@@ -367,9 +367,12 @@ def _held_against(
 
     The glasses have no GPS: the app stamps them with the paired phone's fix, which can be
     stale. They are on the owner's face and the phone is in the owner's pocket, so the two
-    are in one place at one time. A glasses shot ``CROSS_KM`` or more from a photo of the
-    owner's camera taken within ``CROSS_HOURS`` of it, at a speed over ``fast_kmh``
-    between them, cannot be where it says: it is ``against_camera``, and shows no day.
+    are in one place at one time. A glasses shot ``CROSS_KM`` or more from the photo of the
+    owner's camera nearest to it in time, within ``CROSS_HOURS``, at a speed over
+    ``fast_kmh`` between them, cannot be where it says: it is ``against_camera``, and
+    shows no day. Only the nearest in time is asked (any of them, if two are as near):
+    at the gate with the camera beside it, a glasses shot is not rejected by the photo the
+    camera takes from the air an hour later (the owner, 2026-12-07).
     The camera is believed, for it took its own fix. Grading the glasses on their own
     (above) cannot see this, for a stale fix repeated is slow on its own device.
 
@@ -382,15 +385,29 @@ def _held_against(
     """
     if shot.origin != "glasses" or shot.taken_utc is None or shot.kind == "against_camera":
         return shot
-    window = dt.timedelta(hours=CROSS_HOURS)
-    for a in camera[bisect_left(times, shot.taken_utc - window):
-                    bisect_right(times, shot.taken_utc + window)]:
+    for a in (camera[n] for n in nearest_in_time(times, shot.taken_utc)):
         km = haversine_km(shot.lat, shot.lon, a.lat, a.lon)
         if km < CROSS_KM:
             continue
         if too_fast(km, a.taken_utc, shot.taken_utc, fast_kmh):
             return replace(shot, kind="against_camera")
     return shot
+
+
+def nearest_in_time(times: Sequence[dt.datetime], at: dt.datetime) -> list[int]:
+    """The indices of the ``times`` (in order) nearest to ``at``, within ``CROSS_HOURS``.
+
+    One, or two that are as near, or none in the window.
+    """
+    window = dt.timedelta(hours=CROSS_HOURS)
+    lo, hi = bisect_left(times, at - window), bisect_right(times, at + window)
+    if lo == hi:
+        return []
+    i = bisect_left(times, at, lo, hi)
+    near = [n for n in (i - 1, i) if lo <= n < hi]
+    best = min(abs(times[n] - at) for n in near)
+    # Every time equal to the nearest: a burst can share one second.
+    return [n for n in range(lo, hi) if abs(times[n] - at) == best]
 
 
 def too_fast(km: float, a: dt.datetime, b: dt.datetime, fast_kmh: float) -> bool:

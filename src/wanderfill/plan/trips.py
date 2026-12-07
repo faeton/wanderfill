@@ -40,7 +40,7 @@ from ..geo.resolve import Resolution
 from ..geo.tiles import deg2tile, haversine_km
 from ..sources.photos_app import CAMERAS, PhotoAsset, zone_fits
 from .model import _r
-from .review import CROSS_HOURS, Shot, carry_frozen, default_speeds, too_fast
+from .review import Shot, carry_frozen, default_speeds, nearest_in_time, too_fast
 
 GAP_DAYS = 2
 SWEEP_GAPS = (1, 2, 3, 5)
@@ -235,9 +235,10 @@ def against_camera_in(obs: Sequence[Obs], fast_kmh: float) -> list[Obs]:
 
     :func:`~wanderfill.plan.review.grade_by_origin` rejects a glasses shot 10 km or more
     from the camera at a speed nobody travels. Nearer than that it cannot tell a phone's fix
-    from a border, and here the map can: a photo of the owner's camera strictly inside
-    another region within ``CROSS_HOURS``, at over ``fast_kmh`` between the two, or at the
-    same moment however near, makes the glasses shot ``against_camera``. A camera photo on
+    from a border, and here the map can. Of the owner's camera photos strictly inside a
+    region, the one nearest to it in time within ``CROSS_HOURS`` (any of them, if two are as
+    near) is asked: in another region, at over ``fast_kmh`` between the two, or at the same
+    moment however near, it makes the glasses shot ``against_camera``. A camera photo on
     an edge is no witness, for a fix that close to a border can be on either side. The
     rejection is carried across the whole frozen fix, as there, and outranks a ``conflict``
     of the glasses' own. The order is kept.
@@ -245,14 +246,12 @@ def against_camera_in(obs: Sequence[Obs], fast_kmh: float) -> list[Obs]:
     camera = sorted((o for o in obs if o.shot.origin == "own-camera" and o.shot.taken_utc
                      and o.place.state == "inside"), key=_utc)
     times = [o.shot.taken_utc for o in camera]
-    window = dt.timedelta(hours=CROSS_HOURS)
     shots = []
     for o in obs:
         s = o.shot
         if (s.origin == "glasses" and s.taken_utc is not None and o.place.region is not None
                 and s.kind != "against_camera"):
-            for c in camera[bisect_left(times, s.taken_utc - window):
-                            bisect_right(times, s.taken_utc + window)]:
+            for c in (camera[n] for n in nearest_in_time(times, s.taken_utc)):
                 if c.place.region != o.place.region and too_fast(
                         haversine_km(s.lat, s.lon, c.shot.lat, c.shot.lon),
                         s.taken_utc, c.shot.taken_utc, fast_kmh):
