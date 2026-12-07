@@ -998,9 +998,8 @@ Two rules carry over exactly:
 
 MapLibre Native, with these layers:
 
-- **Base map.** Its terms have to allow app use. Phase 0 picks it (OpenFreeMap, Protomaps on
-  our own storage, or MapTiler with a key) and records the licence. NomadMania's tiles are
-  an overlay, never the base.
+- **Base map.** Decided on 2026-12-07: section 10.4. NomadMania's tiles are an overlay,
+  never the base.
 - **Regions.** The `regions` layer. Visited regions (from
   `maps/get-visited-regions-ids-simple`) get one fill and the rest are muted, applied as an
   expression on the id, so restyling downloads nothing.
@@ -1030,6 +1029,93 @@ MapLibre Native, with these layers:
 
 **A tile request is a location disclosure.** At the zoom we ask for, the tile id is a
 coarse position. The privacy statement says so (section 16).
+
+### 10.4 The base map: decided
+
+The owner's decision of 2026-12-07 (open decision 1, section 18). It rests on two
+research passes over the providers' own pages and on screenshots rendered on dev the same
+day: MapLibre with each candidate style and NomadMania's real `regions` tiles drawn over
+it, plus Google's and Apple's own map pages for comparison.
+
+**The renderer is MapLibre Native, on iOS and macOS.** The others were ruled out for
+this app:
+- Apple MapKit draws no vector tiles, only raster overlays. Our regions would have to be
+  decoded into polygons by hand, hit-tested by hand, and drawn as 1,381 overlays. There is
+  no offline mode and no control over the base style.
+- Google Maps SDK styles only Google's own boundaries, or datasets uploaded to Google with
+  a billing account. It cannot draw NomadMania's tiles. Google's tiles inside another
+  renderer are raster only, and caching or offline use is forbidden.
+- Mapbox requires its own SDK in place of MapLibre, with telemetry that cannot be turned
+  off, and has no macOS build.
+
+**The base map comes in two steps.**
+1. **Internal TestFlight: OpenFreeMap**, style `positron` (light) and `dark` (dark mode),
+   from `https://tiles.openfreemap.org/styles/<name>`.
+   - No key and no account; OpenMapTiles schema from OpenStreetMap.
+   - Attribution: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap".
+   - No SLA: one maintainer, funded by donations, "may discontinue at any time".
+   - Offline downloads are allowed in pieces: at most 3,000 tiles and 50 MB per download
+     the user starts, a distinct User-Agent, at most 4 requests at once.
+2. **Then: Protomaps at every zoom, with no hosting of our own.**
+   - **z0–z6:** a world extract bundled in the app and read as `pmtiles://file://…`. It
+     works with no network, so the map never comes up empty. Measured: 45 MB for the build
+     of 2026-12-06, made by `pmtiles extract https://build.protomaps.com/<date>.pmtiles
+     world-z6.pmtiles --maxzoom=6` (go-pmtiles 1.31.2) in 3 seconds.
+   - **z7–z15:** Protomaps' hosted API, `api.protomaps.com`, with a key. It is free for
+     non-commercial use, with a soft limit of about 1 million tiles a month.
+   - The same flavor (`light`, `dark`) at every zoom, so there is no visible seam.
+   - Attribution: "Protomaps © OpenStreetMap" (ODbL Produced Work).
+   - If the soft limit is reached: copy the planet to our own R2 and change one URL. The
+     style stays the same. Our own storage is not needed before that.
+
+**Alternatives allowed for the online part, at the owner's choice later.**
+- MapTiler: prettier styles, satellite included. Free for non-commercial use up to 5,000
+  sessions and 100,000 requests a month, after which the plan pauses and the map stops
+  loading for everyone. Bulk download is forbidden without an agreement, so the offline
+  z0–z6 still comes from the Protomaps file.
+- Stadia Maps: free for non-commercial use up to 200,000 credits (about tiles) a month.
+- A different look online and offline would show a seam at z7. Choosing one of these is a
+  decision about looks, not a technical need.
+
+**Not to be used.**
+- `build.protomaps.com` as a live source: Protomaps asks not to hotlink it, and it
+  refuses browsers.
+- Third-party copies of the Protomaps planet: Source Cooperative's is from July 2026 and
+  stale, `tiles.jasontally.com` is one person's server with no guarantees, and Protomaps'
+  `demo-bucket` is for demos.
+- CARTO: a key since September 2026, a 30-day cache cap and no offline.
+- OpenStreetMap's own tile servers: bulk and offline use are forbidden by their policy.
+
+**Conditions this rests on.**
+- **The app stays non-commercial: no ads, no paid features, no subscriptions.** Every
+  free tier above assumes it. If that changes, this section is decided again (Protomaps'
+  commercial access is through GitHub Sponsors).
+- **The key ships inside the app and can be extracted.** Anyone who extracts it spends
+  our soft limit. Accepted for now: the bundled z0–z6 keeps the map usable if the API
+  stops answering.
+- **A tile request discloses an area** to whoever serves it (section 16). The bundled
+  z0–z6 sends nothing. Above z6, OpenFreeMap and then Protomaps' API see which area the
+  owner looks at. Our own R2 copy would keep that from any third party, which suits
+  section 16 best (the Mac agent's note of the same day): a reason to move to it
+  besides the soft limit.
+
+**Measured on dev, 2026-12-07.**
+- MapLibre GL JS 5.24.1 draws NomadMania's `regions` layer over OpenFreeMap, Protomaps
+  and Stadia styles. The id is the feature's `id` property.
+- The tiles' gzip without a `Content-Encoding` header is handled by a protocol handler
+  that inflates by the magic bytes. That is the approach section 10.3 takes for
+  MapLibre Native, through a `URLProtocol` or a local tile server; whether Native needs
+  it is the Mac spike's question.
+
+**Not verified; for the spike or before release.**
+- What the Protomaps API does past the soft limit (their FAQ was not read), and whether
+  its terms say anything about mobile apps.
+- Whether MapLibre Native's offline packs work with a `pmtiles://` source. A secondhand
+  report says they do not; the bundled file makes that moot for z0–z6.
+- The exact definition of "non-commercial" in each provider's terms.
+
+**R13.** The extract is a data asset, not a package. Record its build date and the
+go-pmtiles version that made it, and refresh it at each release.
 
 ---
 
@@ -1257,8 +1343,9 @@ Exit:
 - done: `.github/workflows/swift.yml` green on Linux and macOS (macos-26, Xcode 26): the
   Python suite, fixture freshness, the parity count, the Swift build and tests. The
   macOS job runs the `flock` interop too, so `flock` is done on both systems;
-- left, all on the Mac or with the owner: MapLibre, PhotoKit, Keychain access group,
-  redirects, base map. The brief below is for the agent that does them.
+- done: the base map, decided by the owner (section 10.4), with its licences recorded
+  there;
+- left for the Mac or the owner: see the m5x note below, and the brief after it.
 
 **Progress on m5x (2026-12-07, Xcode 27.2, Swift 6.4.2, iOS 27.2 simulators):**
 - done: `cd swift && swift test` passes on macOS, the `flock` interop with the real
@@ -1292,7 +1379,8 @@ Exit:
 - done, redirects: the owner ran `apple/Spikes/Redirects/check_redirects.py` (the token
   only over https to nomadmania.com; the `http://` and `www.` forms without it). No API
   path we use redirects; only plain `http://` does, to https. Section 8.1 has the results;
-- open, base map: section 18, decision 1, has the candidates.
+- decided, base map: section 10.4 (owner, 2026-12-07). The spike's OpenFreeMap `positron`
+  is step one of it; the bundled z0–z6 Protomaps extract is still to be shown on a device.
 
 #### Phase 0 on the Mac: the brief for the agent on m5x
 
@@ -1340,9 +1428,10 @@ or the owner.
   using `Gzip` from the core package (`WanderModel`, `Gzip.inflateIfGzip`). Try a custom
   URL scheme only if the MapLibre version in use is shown to route its requests through
   our `URLProtocol`.
-- Any free base map is enough for the spike. Write the base map candidates (OpenFreeMap,
-  Protomaps on own storage, MapTiler with a key) with their licence terms for app use
-  into section 18's decision 1. The choice is the owner's: ask them, plainly, once.
+- The base map is decided (section 10.4): use OpenFreeMap `positron` for the spike, no
+  key. Also show the second step working: a z0–z6 extract made with `pmtiles extract
+  --maxzoom=6` (about 45 MB, not committed), bundled and read as `pmtiles://file://…`,
+  with the network off. The hosted API part needs the owner's key and waits for it.
 - Commit the screenshot as `apple/Spikes/Map/screenshot.png`, and in this note what
   MapLibre did with the gzip and which fallback works.
 
@@ -1637,7 +1726,9 @@ that changes the write path, and the result is recorded in the release notes.
 About.
 
 **Privacy statement.** Coordinates leave the device as map tile requests, which reveal an
-area at the zoom asked for. The CLI's geocoder stage, where it is used, sends points with
+area at the zoom asked for, to whoever serves the tiles: NomadMania for the overlays, and
+the base map's host (OpenFreeMap, later Protomaps' API; section 10.4). The bundled z0–z6
+base map sends nothing. The CLI's geocoder stage, where it is used, sends points with
 `share=0`. We collect nothing, and there is no analytics.
 
 **Asking NomadMania** for permission, or for a supported authorisation flow, is the owner's
@@ -1670,19 +1761,8 @@ Nothing here is built for Android, and nothing closes the door:
 
 These are the owner's to make. Each blocks only the phase named.
 
-1. **Base map provider** (phase 0). The candidates, with terms as read on 2026-12-07 (to be
-   checked again on their own pages before the choice is final):
-   - **OpenFreeMap:** no key, no registration, no stated limit, free for commercial and app
-     use; OpenStreetMap data under ODbL, so "© OpenMapTiles © OpenStreetMap contributors"
-     on the map. One operator, funded by donations, no SLA. Its server sees every base-map
-     tile request, so the area the owner is looking at. The spike uses it.
-   - **Protomaps on our own storage:** one PMTiles file built from OpenStreetMap (ODbL,
-     the same attribution), served from storage we run (for example R2). No third party
-     sees a tile request, which suits section 16's privacy statement best. Costs storage and
-     egress, and a rebuild now and then to stay current.
-   - **MapTiler with a key:** free plan for non-commercial use only, with request limits
-     and the MapTiler logo; paid plans otherwise. The key ships inside the app, where it
-     can be read out. Its server sees tile requests too.
+1. ~~**Base map provider** (phase 0).~~ Decided 2026-12-07: MapLibre Native; OpenFreeMap
+   for TestFlight, then Protomaps (bundled z0–z6, hosted API above). Section 10.4.
 2. **Distribution beyond internal TestFlight,** and whether to approach NomadMania (phase 2).
 3. **App name and icon** (phase 2).
 4. **Boundary answers in the app** (phase 3). Today a blank boundary is the same trip (owner,
