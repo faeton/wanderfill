@@ -10,6 +10,9 @@ and approve first. Read-only, it also builds a proof dossier for verification,
 answers travel-history questions for visa and tax forms, and draws your numbers
 as a card.
 
+**Website: [faeton.github.io/wanderfill](https://faeton.github.io/wanderfill/)**, with a step-by-step
+setup for a fresh Mac.
+
 New here? Read [What you need](#what-you-need), then [Install](#install) and
 [First steps](#first-steps). The rest of this file is reference.
 

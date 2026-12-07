@@ -19,14 +19,14 @@
 <a class="skip" href="#main">Skip to the content</a>
 <header class="site-head"><div class="wrap">
   <a class="brand" href="./" aria-label="wanderfill, home"><picture><source srcset="brand/lockup-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="brand/lockup-on-light.svg" alt="wanderfill" width="332" height="64"></picture></a>
-  <nav class="site-nav" aria-label="Main"><a href="start.html">Get started</a><a href="agent.html" aria-current="page">With an agent</a><a href="guide.html">Guide</a><a href="faq.html">FAQ</a><a href="https://github.com/faeton/wanderfill">GitHub</a></nav>
+  <nav class="site-nav" aria-label="Main"><a href="start.html">Get started</a><a href="agent.html" aria-current="page">With an agent</a><a href="guide.html">Guide</a><a href="next.html">Coming next</a><a href="faq.html">FAQ</a><a href="https://github.com/faeton/wanderfill">GitHub</a></nav>
 </div></header>
 
 <main id="main" class="wrap">
   <header class="page-head">
     <p class="kick">With an agent</p>
     <h1>Talk it through. It asks, you answer.</h1>
-    <p class="lede">An AI agent is optional. With one, you don't type wanderfill's commands: it runs them, puts each stay to you as a question, keeps your reply word for word, and shows you every plan before anything is sent. The one thing you always do yourself is store your token.</p>
+    <p class="lede">An AI agent is optional, and with one it becomes a travel companion that knows your map. You don't type wanderfill's commands: it runs them, puts each stay to you as a question, keeps your reply word for word, and shows you every plan before anything is sent. The one thing you always do yourself is store your token.</p>
   </header>
 
   <div class="layout">
@@ -54,6 +54,7 @@
       <p>That one sentence is all you need to say: the project's own instructions tell the agent the rest, from which Python to use to how your token is handled.</p>
       <p>From then on, open the <strong>wanderfill</strong> folder itself and just ask for what you want. The agent reads those instructions on its own every time. See <a href="#prompts">things to ask it</a>.</p>
       <p class="muted">Another agent that runs on your Mac can work too: tell it to read AGENTS.md before doing anything.</p>
+      <div class="note"><p><strong>Coming next:</strong> the same companion helping you plan where to go, which regions and series sites are on your route, and how to visit them. <a href="next.html">What's planned</a>.</p></div>
 
       <h2 id="first">The first session</h2>
       <p>Setup writes files on your Mac and changes nothing on your profile, so you can stop at any step and pick up later.</p>
@@ -142,6 +143,10 @@
 
       <h2 id="without">Without an agent</h2>
       <p><code>trips review</code> and <code>series review</code> also write a page into <code>review/</code>. Open it in your browser, answer it there, and save the answers file it offers, which lands in your Downloads folder. Then <code>trips plan</code> or <code>series plan</code> turns that file into a plan, which you read with <code>show -v</code> before <code>apply</code>. The <a href="guide.html">guide</a> has the commands.</p>
+      <figure class="shot">
+        <img src="img/review-page.webp" width="718" height="1186" loading="lazy" alt="The trips review page for a made-up journey: Aldmoor, 1 to 3 May, with buttons for each answer from 1 transit to 6 travelguru, not a visit, and I don't remember; a question whether a new trip starts between Aldmoor and Berrow; and Berrow, held because it may be an undated visit already on the profile, with a box for your own words.">
+        <figcaption>The page, for a made-up journey. Every answer is a button, none is chosen for you, and a held stay asks for your own words.</figcaption>
+      </figure>
     </div>
   </div>
 </main>

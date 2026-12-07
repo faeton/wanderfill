@@ -237,3 +237,25 @@ kbd { font-size: 0.8em; border: 1.5px solid var(--contour); border-bottom-width:
 .code.prompt pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .code.prompt pre code { font-family: var(--body); font-size: 15px; line-height: 1.55; }
 .prose > * + .route { margin-top: 1em; }
+
+/* screenshots of the tool's own pages */
+.shot { margin: 1.4em 0 0; display: grid; gap: 10px; }
+.shot img { width: 100%; max-width: 560px; height: auto; border-radius: 12px; border: 1.5px solid var(--contour); box-shadow: 0 14px 34px -22px rgba(18,24,21,.45); background: #fff; }
+.shot figcaption { font-size: 14px; color: var(--muted); max-width: 60ch; }
+.code pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* coming next: the trip as three legs, and the principle */
+.arc { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); border-block: 1.5px solid var(--contour); margin-top: 28px; }
+.leg { padding: 24px 24px 28px 0; display: grid; gap: 8px; align-content: start; justify-items: start; }
+.leg + .leg { padding-left: 24px; border-left: 1.5px solid var(--contour); }
+@media (max-width: 860px) { .leg + .leg { border-left: 0; padding-left: 0; border-top: 1.5px solid var(--contour); } }
+.leg b { font: 500 12px/1 var(--mono); color: var(--parcel-ink); letter-spacing: .08em; text-transform: uppercase; }
+.leg h2 { font-size: 24px; }
+.leg p { margin: 0; color: var(--muted); font-size: 15px; }
+.tag { font: 500 11px/1 var(--mono); text-transform: uppercase; letter-spacing: .08em; padding: 5px 7px; border-radius: 4px; background: var(--code-bg); color: var(--muted); }
+.tag.on { background: color-mix(in srgb, var(--river) 16%, transparent); color: var(--river); }
+.principle { border-radius: 16px; padding: clamp(22px, 4vw, 40px); background: var(--ink); color: var(--atlas); display: grid; gap: 12px; }
+.principle .kick { color: color-mix(in srgb, var(--parcel) 75%, var(--atlas)); margin: 0; }
+.principle h2 { font-size: clamp(26px, 3.6vw, 40px); max-width: 24ch; }
+.principle p:last-child { margin: 0; max-width: 64ch; color: color-mix(in srgb, var(--atlas) 80%, var(--ink)); }
+div.job:hover { border-color: var(--contour); }
