@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plan and approve</title>
+<link rel="stylesheet" href="brand.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Atkinson+Hyperlegible+Next:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}
+.s{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font:500 9px/1 var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.s i{width:22px;height:22px;border-radius:50%;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;font:500 11px/1 var(--mono);font-style:normal;background:var(--atlas);color:var(--ink);box-sizing:border-box}
+.s.done i{background:var(--ink);color:var(--atlas)}
+.s.now{color:var(--ink)} .s.now i{background:var(--river);border-color:var(--river);color:#fff}</style>
+</helmet>
+<div class="wf scr" style="width:390px;height:844px;padding:52px 16px 0;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;justify-content:space-between;align-items:center"><span class="back">‹ Sep–Oct 25</span><span class="mono muted" style="font-size:12px">plan 3f9c…a1</span></div>
+<div style="display:flex"><div class="s done"><i>✓</i>Answers</div><div class="s done"><i>✓</i>Plan</div><div class="s done"><i>✓</i>Check</div><div class="s now"><i>4</i>Approve</div><div class="s"><i>5</i>Run</div><div class="s"><i>6</i>Read back</div></div>
+<div class="card" style="padding:14px;display:flex;gap:10px">
+<div style="flex:1;display:flex;flex-direction:column;gap:2px"><b class="d" style="font-size:28px">4</b><span class="muted" style="font-size:12px">trips to create</span></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:2px"><b class="d" style="font-size:28px">11</b><span class="muted" style="font-size:12px">regions will be marked</span></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:2px"><b class="d" style="font-size:28px">2</b><span class="muted" style="font-size:12px">transits saved, regions not marked</span></div>
+</div>
+<div><p class="lab" style="margin-bottom:6px">Trips · writes only, nothing deleted</p>
+<div class="rows"><div class="row"><span class="mono" style="font-size:12px">12–20 Oct</span><span style="flex:1">Aldmoor 3 · Berrow 1</span><span class="muted">›</span></div><div class="row"><span class="mono" style="font-size:12px">3–9 Sep</span><span style="flex:1">[4 regions]</span><span class="muted">›</span></div><div class="row"><span class="mono" style="font-size:12px">…</span><span style="flex:1" class="muted">2 more</span><span class="muted">›</span></div></div></div>
+<div><p class="lab" style="margin-bottom:6px">Left out, and why</p>
+<div class="rows"><div class="row"><span style="flex:1">Cressing · 21–29 Oct</span><span class="tag h">held · open</span></div><div class="row"><span style="flex:1">Kestrel · 7 Sep</span><span class="tag">not answered</span></div></div></div>
+<p class="note" style="margin:0;color:var(--ink)">Before you approve: a transit is stored and doesn't mark its region. Only finished stays are written. Dating an old country visit can make YES (years since) worse.</p>
+<span class="mono" style="font-size:11.5px;color:var(--river)">✓ Your profile still matches this plan. No duplicates. Nothing unfinished.</span>
+<label style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)">Type your account name to approve this plan
+<input style="height:46px;border-radius:10px;border:1.5px solid var(--contour);background:var(--sheet);padding:0 12px;font:16px var(--body)" value=""></label>
+<span class="btn off" style="height:52px">Approve and write 4 trips</span>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

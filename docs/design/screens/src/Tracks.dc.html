@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tracks for the dates</title>
+<link rel="stylesheet" href="brand.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Atkinson+Hyperlegible+Next:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}
+.bar{position:relative;height:10px;border-radius:3px;background:var(--code-bg)}
+.bar i{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--river)}
+.win{position:absolute;top:-4px;bottom:-4px;border:2px solid var(--ink);border-radius:4px}</style>
+</helmet>
+<div class="wf scr" style="width:390px;height:844px;background:#8E9993">
+<div style="position:absolute;left:0;right:0;top:56px;bottom:0;background:var(--atlas);border-radius:16px 16px 0 0;padding:12px 18px 0;display:flex;flex-direction:column;gap:14px;box-sizing:border-box">
+<div style="display:flex;justify-content:space-between;align-items:center"><span class="back">Cancel</span><span class="grab"></span><span class="back" style="font-weight:600">Done</span></div>
+<div><p class="kick">1 Sep – 31 Oct 2025</p><h2 class="d" style="font-size:26px;margin-top:6px">Tracks for these dates</h2></div>
+<p class="muted" style="margin:0;font-size:13.5px;line-height:1.45">A day-by-day track (CSV, GPX or GeoJSON) is read beside your photos. A source that can't see a year says nothing about it.</p>
+<div class="rows">
+<div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
+<div style="display:flex;justify-content:space-between"><b>track.csv</b><span class="mono muted" style="font-size:12px">2013-03 → 2024-11</span></div>
+<div class="bar"><i style="left:0;width:84%"></i><span class="win" style="left:88%;width:8%"></span></div>
+<span style="font-size:12.5px;color:var(--parcel-ink)">Ends before these dates: it can't see them.</span>
+</div>
+<div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
+<div style="display:flex;justify-content:space-between"><b>Photos on this iPhone</b><span class="mono muted" style="font-size:12px">2018-05 → today</span></div>
+<div class="bar"><i style="left:38%;width:62%"></i><span class="win" style="left:88%;width:8%"></span></div>
+<span class="muted" style="font-size:12.5px">Covers these dates.</span>
+</div>
+</div>
+<span class="btn sec" style="height:48px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 15V3M7 10l5 5 5-5M5 21h14"></path></svg>Import a track from Files</span>
+<label class="card" style="display:flex;gap:12px;align-items:flex-start;padding:12px 14px">
+<span style="width:24px;height:24px;border-radius:6px;border:2px solid var(--ink);flex:none;box-sizing:border-box;margin-top:1px"></span>
+<span style="display:flex;flex-direction:column;gap:3px"><b style="font-size:15px">I have no track for these dates</b><span class="muted" style="font-size:12.5px;line-height:1.4">Your answer, kept with this review. Without a track or this, the review says it is incomplete.</span></span>
+</label>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

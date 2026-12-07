@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trip group</title>
+<link rel="stylesheet" href="brand.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Atkinson+Hyperlegible+Next:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}
+.st{background:var(--sheet);border:1.5px solid var(--contour);border-radius:12px;padding:11px 12px;display:flex;flex-direction:column;gap:8px}
+.ch{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.ch .chip{height:44px;font-size:14px;border-radius:8px}
+.bd{display:flex;align-items:center;gap:8px;padding:0 2px}
+.bd .btn{flex:1;height:44px;font-size:13px}</style>
+</helmet>
+<div class="wf scr" style="width:390px;height:844px;padding:52px 16px 0;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;justify-content:space-between;align-items:center"><span class="back">‹ Sep–Oct 25</span><span style="display:flex;border:1.5px solid var(--contour);border-radius:8px;overflow:hidden;font-size:13px"><a href="StayCard.dc.html" style="padding:6px 11px;color:var(--ink);text-decoration:none;background:var(--sheet)">Cards</a><span style="padding:6px 11px;background:var(--ink);color:var(--atlas);font-weight:600">List</span></span></div>
+<div style="display:flex;justify-content:space-between;align-items:baseline"><h1 class="d" style="font-size:24px">Group 2 of 5</h1><span class="mono muted" style="font-size:12px">12 Oct – 29 Oct</span></div>
+<div style="display:flex;height:10px;gap:2px"><span style="flex:8;background:var(--parcel);border-radius:2px"></span><span style="flex:1;background:var(--code-bg);border-radius:2px"></span><span style="flex:4;border:1.5px dotted var(--ink);border-radius:2px"></span><span style="flex:5;border:1.5px dotted var(--ink);border-radius:2px"></span></div>
+<span class="mono muted" style="font-size:11.5px">answered 7 of 20 · saved on every tap</span>
+<div class="st">
+<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">Aldmoor</b><span class="mono muted" style="font-size:12px">12–19 Oct · 41 photos</span></div>
+<div class="ch"><span class="chip">1</span><span class="chip">2</span><span class="chip on" aria-label="your answer: 3">3</span><span class="chip">4</span><span class="chip">5</span><span class="chip">6</span><span class="chip">no</span><span class="chip">?</span></div>
+</div>
+<div class="bd"><span class="lab">Split?</span><span class="btn sec">Same trip</span><span class="btn sec">New trip here</span></div>
+<div class="st" style="border:1.5px dotted var(--ink)">
+<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">Berrow</b><span class="mono muted" style="font-size:12px">20 Oct · 1 photo</span></div>
+<div style="display:flex;gap:8px;align-items:center"><span class="tag h">held · brief</span><span class="muted" style="font-size:12.5px">only one photo here</span></div>
+<div class="ch"><span class="chip">1</span><span class="chip">2</span><span class="chip">3</span><span class="chip">4</span><span class="chip">5</span><span class="chip">6</span><span class="chip">no</span><span class="chip">?</span></div>
+<span class="muted" style="font-size:12px">Transit needs no words. Any other answer needs your own words.</span>
+</div>
+<div class="bd"><span class="lab">Split?</span><span class="btn sec">Same trip</span><span class="btn sec">New trip here</span></div>
+<div class="st">
+<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">Cressing</b><span class="mono muted" style="font-size:12px">21–29 Oct · 63 photos</span></div>
+<div style="display:flex;gap:8px;align-items:center"><span class="tag h">held · open</span><span class="muted" style="font-size:12.5px">no later photo shows you left</span></div>
+<div class="ch"><span class="chip">1</span><span class="chip">2</span><span class="chip">3</span><span class="chip">4</span><span class="chip">5</span><span class="chip">6</span><span class="chip">no</span><span class="chip">?</span></div>
+</div>
+<span class="mono muted" style="font-size:10.5px;line-height:1.5">1 transit · 2 minimal visit · 3 good visit · 4 worked here · 5 lived here · 6 travelguru · no · ? don't remember. Split buttons left blank: same trip; before a held-open stay, a new trip.</span>
+<div style="position:absolute;left:0;right:0;bottom:0;background:var(--sheet);border-top:1.5px solid var(--contour);padding:10px 16px 28px;display:flex;gap:10px"><span class="btn sec" style="flex:1">Previous group</span><span class="btn sec" style="flex:1">Next group</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

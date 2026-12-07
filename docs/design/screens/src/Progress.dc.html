@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Writing, op by op</title>
+<link rel="stylesheet" href="brand.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Atkinson+Hyperlegible+Next:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}
+.s{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font:500 9px/1 var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.s i{width:22px;height:22px;border-radius:50%;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;font:500 11px/1 var(--mono);font-style:normal;background:var(--atlas);color:var(--ink);box-sizing:border-box}
+.s.done i{background:var(--ink);color:var(--atlas)}
+.s.now{color:var(--ink)} .s.now i{background:var(--river);border-color:var(--river);color:#fff}
+.k{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;font:500 12px/1 var(--mono);flex:none;box-sizing:border-box;border:2px solid var(--ink)}</style>
+</helmet>
+<div class="wf scr" style="width:390px;height:844px;padding:52px 16px 0;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;justify-content:space-between;align-items:center"><span class="mono muted" style="font-size:12px">Sep–Oct 25</span><span class="mono muted" style="font-size:12px">plan 3f9c…a1</span></div>
+<div style="display:flex"><div class="s done"><i>✓</i>Answers</div><div class="s done"><i>✓</i>Plan</div><div class="s done"><i>✓</i>Check</div><div class="s done"><i>✓</i>Approve</div><div class="s now"><i>5</i>Run</div><div class="s"><i>6</i>Read back</div></div>
+<div><p class="kick">Writing to your profile</p><h1 class="d" style="font-size:28px;margin-top:6px">2 of 4 trips written</h1></div>
+<div style="height:10px;border-radius:5px;background:var(--code-bg);border:1.5px solid var(--contour);overflow:hidden"><div style="width:50%;height:100%;background:var(--ink)"></div></div>
+<div class="rows">
+<div class="row"><span class="k" style="background:var(--ink);color:var(--atlas)">✓</span><span style="flex:1">Trip 3–9 Sep · 4 regions</span><span class="mono muted" style="font-size:11px">server: OK</span></div>
+<div class="row"><span class="k" style="background:var(--ink);color:var(--atlas)">✓</span><span style="flex:1">Trip 12–20 Oct · 2 regions</span><span class="mono muted" style="font-size:11px">server: OK</span></div>
+<div class="row"><span class="k" style="border-color:var(--river);color:var(--river)">…</span><span style="flex:1;line-height:1.3">Trip 22–25 Sep · 1 region<br><span class="muted" style="font-size:12px">sending now</span></span></div>
+<div class="row"><span class="k" style="border-color:var(--contour)"></span><span style="flex:1" class="muted">Trip 1–4 Oct · 3 regions</span></div>
+</div>
+<p class="note" style="margin:0;color:var(--ink)">One write at a time, with a short pause between them. A write that gets no answer is never sent again: it stays open until you have looked at your profile.</p>
+<p class="muted" style="margin:0;font-size:12.5px;line-height:1.45">The screen stays on. If you leave the app, the run stops before the next trip, never in the middle of one, and carries on from here next time.</p>
+<div style="flex:1"></div>
+<span class="btn sec" style="height:52px;margin-bottom:34px">Stop after this trip</span>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

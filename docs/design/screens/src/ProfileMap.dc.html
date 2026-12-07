@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profile map</title>
+<link rel="stylesheet" href="brand.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Atkinson+Hyperlegible+Next:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="wf scr" style="width:390px;height:844px">
+<img class="mapimg" src="assets/map-profile.svg" alt="" style="inset:0;width:390px;height:844px;object-position:40% 0">
+<span class="dot" style="left:150px;top:300px"></span><span class="dot" style="left:166px;top:312px"></span><span class="dot" style="left:220px;top:250px"></span>
+<a href="Me.dc.html" class="float back" style="left:14px;top:52px;padding:7px 11px;border-radius:9px">‹ Profile</a>
+<div class="float" style="left:14px;right:14px;top:98px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center">
+<span style="display:flex;flex-direction:column;align-items:center"><b class="d" style="font-size:19px">[n]</b><span class="lab" style="font-size:9.5px">UN /193</span></span>
+<span style="display:flex;flex-direction:column;align-items:center"><b class="d" style="font-size:19px">[n]</b><span class="lab" style="font-size:9.5px">ATLAS</span></span>
+<span style="display:flex;flex-direction:column;align-items:center"><b class="d" style="font-size:19px">[n]</b><span class="lab" style="font-size:9.5px">NM /1381</span></span>
+<span style="display:flex;flex-direction:column;align-items:center"><b class="d" style="font-size:19px">#[r]</b><span class="lab" style="font-size:9.5px">Rank</span></span>
+<button class="btn sec" aria-label="Share card" style="width:38px;height:38px;padding:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"></path></svg></button>
+</div>
+<div class="float" style="left:14px;top:176px;padding:9px 11px;display:flex;flex-direction:column;gap:6px;font-size:12px">
+<span style="display:flex;align-items:center;gap:7px"><span class="key f"></span>visited</span>
+<span style="display:flex;align-items:center;gap:7px"><span class="key h"></span>transit only</span>
+<span style="display:flex;align-items:center;gap:7px"><span class="key o"></span>stay to review</span>
+<span style="display:flex;align-items:center;gap:7px"><span class="key n"></span>map not loaded</span>
+<span style="display:flex;align-items:center;gap:7px"><span style="width:10px;height:10px;border-radius:50%;background:var(--ink);margin:0 4px"></span>my photos</span>
+</div>
+<div class="sheetp" style="top:676px;padding-bottom:30px">
+<span class="grab"></span>
+<div style="display:flex;align-items:center;gap:12px"><span class="lab" style="width:76px">Photo year</span><span style="flex:1;height:28px;border-radius:8px;background:var(--code-bg);position:relative"><span style="position:absolute;left:58%;right:6%;top:0;bottom:0;border:2px solid var(--ink);background:#D5E6E5;border-radius:8px"></span></span><span class="mono" style="font-size:12px">2023–25</span></div>
+<span class="muted" style="font-size:12px;line-height:1.4">The year moves the photo dots only. The regions are your profile as it is now.</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

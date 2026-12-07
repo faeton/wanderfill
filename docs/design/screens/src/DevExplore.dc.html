@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Explore on every device</title>
+<link rel="stylesheet" href="brand.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Atkinson+Hyperlegible+Next:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}
+.dev{position:relative;overflow:hidden;border-radius:44px;box-shadow:0 0 0 10px var(--ink);transform-origin:0 0;transform:scale(.6);background:var(--atlas)}
+.col{position:absolute;top:0;bottom:0;right:0;background:var(--sheet);border-left:1.5px solid var(--contour);padding:24px 22px;display:flex;flex-direction:column;gap:13px;box-sizing:border-box}
+.side{position:absolute;top:0;bottom:0;left:0;background:var(--sheet);border-right:1.5px solid var(--contour);padding:26px 16px;display:flex;flex-direction:column;gap:4px;box-sizing:border-box}
+.si{padding:11px 12px;border-radius:9px;font-size:17px;display:flex;align-items:center;gap:10px}
+.si.on{background:var(--ink);color:var(--atlas)}
+.seg{display:flex;background:var(--sheet);border:1.5px solid var(--contour);border-radius:22px;padding:3px;font-size:15px;box-shadow:0 2px 10px rgba(27,35,31,.10)}
+.seg span{padding:8px 16px;border-radius:18px}.seg .on{background:var(--ink);color:var(--atlas)}
+.lbl{margin-top:22px;font-size:15px;line-height:1.4}
+.fold{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed var(--parcel)}
+.inset{position:absolute;background:var(--ink);color:var(--atlas);border-radius:16px;font:500 11px/1 var(--mono);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}</style>
+</helmet>
+<div class="wf" style="width:3000px;height:1020px;background:var(--atlas);padding:36px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:30px">
+<div style="display:flex;align-items:baseline;gap:20px"><h1 class="d" style="font-size:36px">Explore + "what is this"</h1><span class="muted" style="font-size:17px">One detail view, placed in a sheet (compact) or a column (medium, wide). Drawn at 60 %, in points.</span></div>
+<div style="display:flex;gap:40px;align-items:flex-start">
+
+<div><div style="width:241px;height:524px"><div class="dev" style="width:402px;height:874px">
+<img class="mapimg" src="assets/map-explore.svg" alt="" style="inset:0;width:402px;height:874px;object-position:0 0">
+<span class="pin" style="left:118px;top:440px"></span><span class="me" style="left:200px;top:400px"></span>
+<div style="position:absolute;left:14px;right:14px;top:58px;display:flex;gap:10px"><div class="float search" style="position:relative;flex:1">Search</div><span class="avatar" style="width:46px;height:46px">[A]</span></div>
+<div style="position:absolute;right:14px;top:116px;display:flex;flex-direction:column;gap:8px"><span class="float fab" style="position:relative">◇</span><span class="float fab" style="position:relative;color:var(--river)">➤</span></div>
+<div class="sheetp" style="top:420px"><span class="grab"></span><span class="tag r" style="align-self:flex-start">UNESCO World Heritage</span><h2 class="d" style="font-size:26px">[Castle]</h2><span style="font-size:15px;line-height:1.45">[Two or three sentences from Wikipedia, with source and licence under them.]</span><div class="row"><span>Your photos within 1 km</span><span class="mono">2</span></div><div style="display:flex;gap:10px"><span class="btn sec" style="flex:1">Read more</span><span class="btn sec" style="flex:1">Maps</span></div></div>
+<nav class="tabs"><span class="t on">▣ Map</span><span class="t">▢ From photos</span></nav>
+</div></div><div class="lbl"><b>iPhone Pro</b> · 402×874<br><span class="mono muted">compact</span> · sheet + tab bar</div></div>
+
+<div><div style="width:264px;height:574px"><div class="dev" style="width:440px;height:956px">
+<img class="mapimg" src="assets/map-explore.svg" alt="" style="inset:0;width:440px;height:956px;object-position:0 0">
+<span class="pin" style="left:132px;top:496px"></span><span class="me" style="left:224px;top:450px"></span>
+<div style="position:absolute;left:14px;right:14px;top:60px;display:flex;gap:10px"><div class="float search" style="position:relative;flex:1">Search</div><span class="avatar" style="width:46px;height:46px">[A]</span></div>
+<div style="position:absolute;right:14px;top:118px;display:flex;flex-direction:column;gap:8px"><span class="float fab" style="position:relative">◇</span><span class="float fab" style="position:relative;color:var(--river)">➤</span></div>
+<div class="sheetp" style="top:452px"><span class="grab"></span><span class="tag r" style="align-self:flex-start">UNESCO World Heritage</span><h2 class="d" style="font-size:26px">[Castle]</h2><span style="font-size:15px;line-height:1.45">[Two or three sentences from Wikipedia, with source and licence under them.]</span><div><div class="row"><span>On your profile</span><span class="tag">not ticked</span></div><div class="row"><span>Your photos within 1 km</span><span class="mono">2</span></div></div><div style="display:flex;gap:10px"><span class="btn sec" style="flex:1">Read more</span><span class="btn sec" style="flex:1">Maps</span></div></div>
+<nav class="tabs"><span class="t on">▣ Map</span><span class="t">▢ From photos</span></nav>
+</div></div><div class="lbl"><b>iPhone Pro Max</b> · 440×956<br><span class="mono muted">compact</span> · same views, more rows</div></div>
+
+<div><div style="width:252px;height:366px"><div class="dev" style="width:420px;height:610px;border-radius:30px">
+<img class="mapimg" src="assets/map-explore.svg" alt="" style="inset:0;width:420px;height:610px;object-position:0 0">
+<span class="pin" style="left:150px;top:200px"></span><span class="me" style="left:230px;top:150px"></span>
+<div class="inset" style="right:8px;top:14px;width:40px;height:84px"><span>11:41</span><span>●●</span></div>
+<div style="position:absolute;left:14px;right:60px;top:16px;display:flex;gap:10px"><div class="float search" style="position:relative;flex:1">Search</div><span class="avatar" style="width:46px;height:46px">[A]</span></div>
+<div style="position:absolute;right:60px;top:74px;display:flex;flex-direction:column;gap:8px"><span class="float fab" style="position:relative">◇</span><span class="float fab" style="position:relative;color:var(--river)">➤</span></div>
+<div class="sheetp" style="top:290px;right:56px;gap:10px"><span class="grab"></span><div style="display:flex;justify-content:space-between;align-items:center"><h2 class="d" style="font-size:22px">[Castle]</h2><span class="tag r">UNESCO</span></div><span style="font-size:15px;line-height:1.45">[Two or three sentences from Wikipedia.]</span><div style="display:flex;gap:10px"><span class="btn sec" style="flex:1;height:44px">Read more</span><span class="btn sec" style="flex:1;height:44px">Maps</span><span class="btn sec" aria-label="Close" style="width:44px;height:44px;padding:0;box-shadow:inset 0 0 0 2px var(--ink)">✕</span></div></div>
+<nav class="tabs" style="right:56px;padding-bottom:10px"><span class="t on">▣ Map</span><span class="t">▢ From photos</span></nav>
+</div></div><div class="lbl"><b>Duo folded</b> · ~420×610 <span class="mono muted">(to measure)</span><br><span class="mono muted">compact</span> · clear of the side inset; Close bottom-right</div></div>
+
+<div><div style="width:504px;height:366px"><div class="dev" style="width:840px;height:610px;border-radius:30px">
+<img class="mapimg" src="assets/map-explore.svg" alt="" style="left:0;top:0;width:420px;height:610px;object-position:0 0">
+<span class="pin" style="left:150px;top:300px"></span><span class="me" style="left:230px;top:230px"></span>
+<div style="position:absolute;left:14px;width:392px;top:16px"><div class="float search" style="position:relative">Search</div></div>
+<div style="position:absolute;left:14px;top:76px"><div class="seg"><span class="on">Map</span><span>From photos</span></div></div>
+<div style="position:absolute;left:358px;top:76px;display:flex;flex-direction:column;gap:8px"><span class="float fab" style="position:relative">◇</span><span class="float fab" style="position:relative;color:var(--river)">➤</span></div>
+<div class="col" style="width:420px;padding:18px 22px;gap:11px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="tag r">UNESCO World Heritage</span><span class="avatar" style="width:40px;height:40px">[A]</span></div><h2 class="d" style="font-size:26px">[Castle]</h2><div class="photo" style="height:116px"></div><span style="font-size:15px;line-height:1.45">[Two or three sentences from Wikipedia, with source and licence.]</span><div class="row"><span>Your photos within 1 km</span><span class="mono">2</span></div><div style="display:flex;gap:10px"><span class="btn sec" style="flex:1;height:44px">Read more</span><span class="btn sec" style="flex:1;height:44px">Maps</span></div></div>
+<div class="fold" style="left:420px"></div>
+</div></div><div class="lbl"><b>Duo unfolded</b> · ~840×610 <span class="mono muted">(to measure)</span><br><span class="mono muted">medium</span> · map | detail, split at the fold; tabs as a top bar</div></div>
+
+<div><div style="width:619px;height:826px"><div class="dev" style="width:1032px;height:1376px;border-radius:36px">
+<img class="mapimg" src="assets/map-explore.svg" alt="" style="left:0;top:0;width:632px;height:1376px;object-position:0 0">
+<span class="pin" style="left:200px;top:720px"></span><span class="me" style="left:330px;top:640px"></span>
+<div style="position:absolute;left:20px;top:34px;display:flex;gap:12px;align-items:center"><span class="float fab" style="position:relative">☰</span><div class="float search" style="position:relative;width:300px">Search</div></div>
+<div style="position:absolute;left:20px;top:100px"><div class="seg"><span class="on">Map</span><span>From photos</span></div></div>
+<div style="position:absolute;left:566px;top:34px;display:flex;flex-direction:column;gap:8px"><span class="float fab" style="position:relative">◇</span><span class="float fab" style="position:relative;color:var(--river)">➤</span></div>
+<div class="col" style="width:400px;padding-top:34px"><div style="display:flex;justify-content:flex-end"><span class="avatar" style="width:46px;height:46px">[A]</span></div><span class="tag r" style="align-self:flex-start">UNESCO World Heritage</span><h2 class="d" style="font-size:32px">[Castle]</h2><div class="photo" style="height:210px"></div><span style="font-size:16px;line-height:1.5">[Two or three sentences from Wikipedia, with source and licence.]</span><div><div class="row"><span>On your profile</span><span class="tag">not ticked</span></div><div class="row"><span>Your photos within 1 km</span><span class="mono">2</span></div><div class="row"><span>In region</span><span>Cressing</span></div></div><div style="display:flex;gap:10px"><span class="btn sec" style="flex:1">Read more</span><span class="btn sec" style="flex:1">Maps</span></div></div>
+</div></div><div class="lbl"><b>iPad 13" portrait</b> · 1032×1376<br><span class="mono muted">wide</span> · sidebar folded to ☰; map + detail column</div></div>
+
+<div><div style="width:826px;height:619px"><div class="dev" style="width:1376px;height:1032px;border-radius:36px">
+<div class="side" style="width:260px"><img src="assets/lockup-on-light.svg" alt="wanderfill" style="width:150px;height:auto;margin:0 12px 22px"><span class="si on">▣ Map</span><span class="si">▢ From photos</span><div style="flex:1"></div><span class="si"><span class="avatar" style="width:32px;height:32px;font-size:13px">[A]</span>Profile</span></div>
+<img class="mapimg" src="assets/map-explore.svg" alt="" style="left:260px;top:0;width:716px;height:1032px;object-position:0 0">
+<span class="pin" style="left:420px;top:560px"></span><span class="me" style="left:540px;top:500px"></span>
+<div style="position:absolute;left:282px;top:26px"><div class="float search" style="position:relative;width:330px">Search</div></div>
+<div style="position:absolute;left:912px;top:26px;display:flex;flex-direction:column;gap:8px"><span class="float fab" style="position:relative">◇</span><span class="float fab" style="position:relative;color:var(--river)">➤</span></div>
+<div class="col" style="width:400px;padding-top:30px"><span class="tag r" style="align-self:flex-start">UNESCO World Heritage</span><h2 class="d" style="font-size:32px">[Castle]</h2><div class="photo" style="height:190px"></div><span style="font-size:16px;line-height:1.5">[Two or three sentences from Wikipedia, with source and licence.]</span><div><div class="row"><span>On your profile</span><span class="tag">not ticked</span></div><div class="row"><span>Your photos within 1 km</span><span class="mono">2</span></div></div><div style="display:flex;gap:10px"><span class="btn sec" style="flex:1">Read more</span><span class="btn sec" style="flex:1">Maps</span></div></div>
+</div></div><div class="lbl"><b>iPad 13" landscape</b> · 1376×1032<br><span class="mono muted">wide</span> · sidebar | map | detail; the avatar is "Profile" in the sidebar</div></div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":3000,"height":1020}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

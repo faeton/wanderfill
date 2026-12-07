@@ -1,0 +1,333 @@
+{
+"v": 3,
+"createdOnFiles": {
+"v": 1,
+"at": "2026-12-07T12:00:00Z"
+},
+"title": "Wanderfill screens",
+"launch": {
+"view": "canvas"
+},
+"pages": [],
+"boards": {
+"Launch.dc.html": {
+"x": 0,
+"y": 0,
+"w": 390,
+"h": 844,
+"title": "1 · Launch screen"
+},
+"Main.dc.html": {
+"x": 470,
+"y": 0,
+"w": 390,
+"h": 844,
+"title": "2 · Explore, signed out"
+},
+"What.dc.html": {
+"x": 940,
+"y": 0,
+"w": 390,
+"h": 844,
+"title": "3 · What is this"
+},
+"SignIn.dc.html": {
+"x": 1410,
+"y": 0,
+"w": 390,
+"h": 844,
+"title": "4 · Sign-in sheet"
+},
+"WebLogin.dc.html": {
+"x": 1880,
+"y": 0,
+"w": 390,
+"h": 844,
+"title": "5 · nomadmania.com in a web view"
+},
+"ExploreIn.dc.html": {
+"x": 0,
+"y": 1270,
+"w": 390,
+"h": 844,
+"title": "6 · Explore, signed in"
+},
+"Me.dc.html": {
+"x": 470,
+"y": 1270,
+"w": 390,
+"h": 844,
+"title": "7 · Profile (the avatar)"
+},
+"ProfileMap.dc.html": {
+"x": 940,
+"y": 1270,
+"w": 390,
+"h": 844,
+"title": "8 · Profile map, with the numbers"
+},
+"Region.dc.html": {
+"x": 1410,
+"y": 1270,
+"w": 390,
+"h": 844,
+"title": "9 · Region sheet"
+},
+"Proof.dc.html": {
+"x": 1880,
+"y": 1270,
+"w": 390,
+"h": 844,
+"title": "10 · Proof"
+},
+"ReviewStart.dc.html": {
+"x": 0,
+"y": 2540,
+"w": 390,
+"h": 844,
+"title": "11 · From photos: pick the days"
+},
+"Group.dc.html": {
+"x": 470,
+"y": 2540,
+"w": 390,
+"h": 844,
+"title": "12 · Trip group (list)"
+},
+"StayCard.dc.html": {
+"x": 940,
+"y": 2540,
+"w": 390,
+"h": 844,
+"title": "13 · Stay card"
+},
+"Plan.dc.html": {
+"x": 1410,
+"y": 2540,
+"w": 390,
+"h": 844,
+"title": "14 · Plan and approve"
+},
+"Run.dc.html": {
+"x": 1880,
+"y": 2540,
+"w": 390,
+"h": 844,
+"title": "15 · Run and read-back"
+},
+"DevExplore.dc.html": {
+"x": 0,
+"y": 3810,
+"w": 3000,
+"h": 1020,
+"title": "16 · Explore on every device"
+},
+"DevStay.dc.html": {
+"x": 0,
+"y": 4950,
+"w": 3000,
+"h": 1020,
+"title": "17 · Stay card on every device"
+},
+"DevProfile.dc.html": {
+"x": 0,
+"y": 6090,
+"w": 3000,
+"h": 1020,
+"title": "18 · Profile on every device"
+},
+"Object.dc.html": {
+"x": 0,
+"y": 7410,
+"w": 390,
+"h": 844,
+"title": "19 · Object: star, I was here, share"
+},
+"Spot.dc.html": {
+"x": 470,
+"y": 7410,
+"w": 390,
+"h": 844,
+"title": "20 · Marked on the spot"
+},
+"Saved.dc.html": {
+"x": 940,
+"y": 7410,
+"w": 390,
+"h": 844,
+"title": "21 · Starred, in route order"
+},
+"Export.dc.html": {
+"x": 1410,
+"y": 7410,
+"w": 390,
+"h": 844,
+"title": "22 · Open as a route"
+},
+"Tracks.dc.html": {
+"x": 0,
+"y": 8554,
+"w": 390,
+"h": 844,
+"title": "23 · Tracks for the dates"
+},
+"SeriesCard.dc.html": {
+"x": 470,
+"y": 8554,
+"w": 390,
+"h": 844,
+"title": "24 · Series question"
+},
+"Progress.dc.html": {
+"x": 940,
+"y": 8554,
+"w": 390,
+"h": 844,
+"title": "25 · Writing, op by op"
+},
+"Blocked.dc.html": {
+"x": 1410,
+"y": 8554,
+"w": 390,
+"h": 844,
+"title": "26 · Writes blocked, on every tab"
+},
+"Journal.dc.html": {
+"x": 1880,
+"y": 8554,
+"w": 390,
+"h": 844,
+"title": "27 · An unconfirmed write"
+}
+},
+"order": [
+"Launch.dc.html",
+"Main.dc.html",
+"What.dc.html",
+"SignIn.dc.html",
+"WebLogin.dc.html",
+"ExploreIn.dc.html",
+"Me.dc.html",
+"ProfileMap.dc.html",
+"Region.dc.html",
+"Proof.dc.html",
+"ReviewStart.dc.html",
+"Group.dc.html",
+"StayCard.dc.html",
+"Plan.dc.html",
+"Run.dc.html",
+"DevExplore.dc.html",
+"DevStay.dc.html",
+"DevProfile.dc.html",
+"Object.dc.html",
+"Spot.dc.html",
+"Saved.dc.html",
+"Export.dc.html",
+"Tracks.dc.html",
+"SeriesCard.dc.html",
+"Progress.dc.html",
+"Blocked.dc.html",
+"Journal.dc.html"
+],
+"notes": {
+"t1": {
+"x": 0,
+"y": -300,
+"text": "First launch, signed out",
+"kind": "title1",
+"maxW": 2270
+},
+"t2": {
+"x": 0,
+"y": 970,
+"text": "Signed in: explore, and the profile behind the avatar",
+"kind": "title1",
+"maxW": 2270
+},
+"t3": {
+"x": 0,
+"y": 2240,
+"text": "From photos: review → plan → apply",
+"kind": "title1",
+"maxW": 2270
+},
+"ia": {
+"x": 2350,
+"y": 0,
+"w": 380,
+"fill": "blue",
+"size": "s",
+"text": "Навигация (план §11.0)\n\nЛого только на системном launch screen, без ожидания. Открываемся сразу на карте.\n\nВкладки: Карта · Из фото. «Маршруты» — третья, скрыта до готовности.\nАватар справа вверху на всех вкладках: без логина → вход, с логином → профиль (цифры, карта профиля, Proof, History, Share, источники, журналы).\n\nБез логина видно: все регионы и объекты (тайлы публичные), поиск, «вокруг меня», «что это», точки своих фото и «фото есть в N регионах» — без заливки visited.\n\nЛогин просим только когда нужен: профиль, цифры, первый вопрос разбора."
+},
+"maps": {
+"x": 2350,
+"y": 1270,
+"w": 380,
+"fill": "green",
+"size": "s",
+"text": "Карта: один движок, разные виды (§11.2)\n\nExplore (вкладка Карта): без шапки с цифрами. Посещённые — лёгкая заливка, чтобы непосещённое читалось первым. Объекты серий точками.\nProfile (за аватаром): шапка UN · ATLAS · NM · ранг, транзит штриховкой, удержанные стоянки точечным контуром, ползунок лет, «не прочитано».\nReview: только стоянки окна и их фото.\nRoute (позже): штрихованный слой «набросок, не в профиле».\n\nВид выбирается тем, где ты в приложении, а не переключателем на карте."
+},
+"rules": {
+"x": 2350,
+"y": 2540,
+"w": 380,
+"fill": "orange",
+"size": "s",
+"text": "Визуальный язык честности\n\n• Чипы ответа одинаковые: ни один не нажат и не в фокусе.\n• Никаких «Рекомендуем» и подсветки «вероятного».\n• Факты серым моноширинным, решения владельца — полным цветом.\n• Язык карты как на сайте (site/brand/map.svg): заливка parcel = посещён, штриховка = только транзит («хранится, регион не отмечен»), точечный контур = удержанная стоянка, серая подложка + слово = «не прочитано».\n• Красная плашка открытой записи журнала на всех вкладках блокирует запись.\n• Delete и sync-header в приложении v1 нет, только CLI."
+},
+"t4": {
+"x": 0,
+"y": 3540,
+"text": "Every device: one code path, three layout classes",
+"kind": "title1",
+"maxW": 3000
+},
+"adapt": {
+"x": 3080,
+"y": 3810,
+"w": 420,
+"fill": "purple",
+"size": "s",
+"text": "Как писать UI сразу под всё (план §11.7)\n\n1. LayoutClass из ширины окна, не из модели устройства: compact < 500 pt, medium 500–899, wide ≥ 900. Пороги в одном файле, выставим после замера Duo.\n2. Каждый экран = основной вид + деталь. Деталь — один и тот же View: в compact в шторке снизу, в medium/wide в колонке справа. Второй «iPad-версии» нет.\n3. Состояние (выбор, ответы, детенты, скролл по id) в моделях, не во view: сложил/разложил Duo — открытая карточка остаётся открытой.\n4. Плавающие кнопки внутри safe area со всех четырёх сторон: на сложенном Duo системный UI сбоку.\n5. Если UIKit отдаёт положение сгиба, две панели делятся по нему; через сгиб не кладём чипы, поля и лица на фото.\n6. Snapshot-тесты каждого экрана на всех размерах + тест смены размера с открытым выбором — в CI с первого экрана.\n\nРазмеры Duo на канвасе — допущение по пропорциям скриншота фазы 0. Первым делом фазы 2 замерить на Маке."
+},
+"brand": {
+"x": 2810,
+"y": 0,
+"w": 380,
+"fill": "teal",
+"size": "s",
+"text": "Стиль = бренд сайта «Atlas» (site/assets/site.css, site/brand/)\n\nЦвета: ink #1B231F, atlas #EEF1EC (фон), sheet #F8FAF7 (карточки), parcel #D46233 (только «заполненный регион» и акцент), river #2B6F73 (действия, ссылки, «я здесь»), contour #BAC5BE (границы), unread #8A958F.\nШрифты: Bricolage Grotesque (заголовки), Atkinson Hyperlegible Next (текст), IBM Plex Mono (факты, даты, метки).\nЛого: lockup и mark из site/brand. Тёмная тема — те же токены из site.css.\n\nВ приложении: токены → Asset Catalog, шрифты в бандле (OFL)."
+},
+"t5": {
+"x": 0,
+"y": 7140,
+"text": "Starred, marked, exported",
+"kind": "title1",
+"maxW": 1800
+},
+"star": {
+"x": 1890,
+"y": 7410,
+"w": 400,
+"fill": "blue",
+"size": "s",
+"text": "Звёзды, «я был здесь», экспорт (план §11.8)\n\n★ — свой список «хочу посетить», на устройстве и в личном iCloud, на NomadMania не уходит. На карте свой стиль и фильтр.\n\n«I was here» — только по нажатию самого человека: без подсказок по геопозиции и без уведомлений «вы рядом». Записывает время и расстояние до объекта (только на устройстве), предлагает сразу сделать фото-доказательство. Это не галочка: уходит в «To write» и пишется тем же путём план → check → одобрение.\n\nЭкспорт: одна точка — системный Share (Apple/Google/Waze). Несколько — порядок перетаскиванием, «ближайший следующий» по кнопке; Google Maps ссылкой с остановками (лимит измерить, длинный список — частями), Apple Maps пинами, Waze по одной, GPX-файл для Organic Maps/OsmAnd/My Maps."
+},
+"nav": {
+"x": 3080,
+"y": 4950,
+"w": 420,
+"fill": "orange",
+"size": "s",
+"text": "Навигация (план §11.7)\n\n• Экран, открытый поверх: «‹ Куда вернусь» + свайп от края всегда работает.\n• Лист: граббер, ✕ и свайп вниз. Нижний лист карты в Explore — часть карты, без ✕.\n• Модальный поток (вход, экспорт, одобрение): Cancel, в конце Done.\n• Никакого действия только жестом: у каждого свайпа есть кнопка.\n\nГде они стоят — тоже решение раскладки (ChromePlacement):\n• телефоны: как в iOS, Back/Cancel сверху слева, ✕/Done сверху справа;\n• Duo сложенный: один кластер снизу справа, у большого пальца; Prev/Next левее на той же полосе.\nВыбор по замеренным safe area (системный UI сбоку), не по имени устройства. Сначала проверить, не ставит ли iOS на Duo системный Back туда сам — тогда берём системный."
+},
+"t6": {
+"x": 0,
+"y": 8284,
+"text": "The rest: tracks, series, the run, a blocked write",
+"kind": "title1",
+"maxW": 2270
+}
+},
+"designSystems": []
+}

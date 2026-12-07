@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign-in sheet</title>
+<link rel="stylesheet" href="brand.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Atkinson+Hyperlegible+Next:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="wf scr" style="width:390px;height:844px;background:#8E9993">
+<div style="position:absolute;left:0;right:0;top:56px;bottom:0;background:var(--atlas);border-radius:16px 16px 0 0;padding:12px 22px 0;display:flex;flex-direction:column;gap:20px;box-sizing:border-box">
+<div style="display:flex;justify-content:space-between;align-items:center"><span class="back">Cancel</span><span class="grab"></span><span style="width:60px"></span></div>
+<img src="assets/lockup-on-light.svg" alt="wanderfill" style="width:150px;height:auto">
+<div><p class="kick">Connect your profile</p><h1 class="d" style="font-size:30px;line-height:1.08;margin-top:8px">Sign in to NomadMania</h1></div>
+<div class="rows">
+<div class="row" style="align-items:flex-start;justify-content:flex-start"><span class="key o" style="margin-top:3px"></span><span style="font-size:15px;line-height:1.4">An unofficial app, not made by NomadMania.</span></div>
+<div class="row" style="align-items:flex-start;justify-content:flex-start"><span class="key f" style="margin-top:3px"></span><span style="font-size:15px;line-height:1.4">It can write to your public, ranked profile, and only a plan you have read and approved.</span></div>
+<div class="row" style="align-items:flex-start;justify-content:flex-start"><span class="key h" style="margin-top:3px"></span><span style="font-size:15px;line-height:1.4">NomadMania may suspend accounts at its discretion. That risk is yours.</span></div>
+</div>
+<div style="flex:1"></div>
+<div style="display:flex;flex-direction:column;gap:10px">
+<a href="WebLogin.dc.html" class="btn sec" style="height:52px">Sign in on nomadmania.com</a>
+<span class="btn sec" style="height:52px">Paste a token</span>
+<p class="muted" style="font-size:12.5px;line-height:1.45;margin:4px 0 0">The site's login page opens inside this app, so you are trusting the app with it. Only the session token is read, after you sign in, and kept in this device's Keychain. Your password is never stored. Signed in to the site with Google or Apple? Paste a token.</p>
+</div>
+<div style="height:30px"></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

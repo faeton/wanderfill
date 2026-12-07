@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Marked on the spot</title>
+<link rel="stylesheet" href="brand.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Atkinson+Hyperlegible+Next:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="wf scr" style="width:390px;height:844px">
+<img class="mapimg" src="assets/map-explore.svg" alt="" style="inset:0;width:390px;height:844px;object-position:0 -80px">
+<span class="pin" style="left:104px;top:336px;width:28px;height:28px;border-width:7px"></span><span class="me" style="left:150px;top:330px"></span>
+<div class="sheetp" style="top:300px;gap:14px">
+<span class="grab"></span>
+<button class="btn sec" aria-label="Close" style="position:absolute;right:14px;top:12px;width:34px;height:34px;padding:0;border-radius:50%;font-size:15px">✕</button>
+
+<p class="kick">Marked · not on your profile yet</p>
+<h2 class="d" style="font-size:28px;line-height:1.1">I was here: [Castle]</h2>
+<div class="rows">
+<div class="row"><span>Marked</span><span class="mono" style="font-size:13px">7 Dec 2026 · 14:32</span></div>
+<div class="row"><span>Your position</span><span class="mono" style="font-size:13px">0.4 km from it</span></div>
+<div class="row"><span>Kept</span><span class="muted" style="font-size:13px">on this device only</span></div>
+</div>
+<span class="btn pri" style="height:52px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>Take a proof photo now</span>
+<p class="muted" style="margin:0;font-size:13px;line-height:1.45">A selfie with the place is the strongest proof if NomadMania ever asks. It goes into your Photos like any other.</p>
+<div class="note" style="color:var(--ink)">This is not a tick yet. It waits in <b>From photos → Marks to write</b>, and goes to your profile only in a plan you approve.</div>
+<div style="display:flex;gap:10px"><span class="btn sec" style="flex:1">Remove the mark</span><span class="btn sec" style="flex:1">Done</span></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

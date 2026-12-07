@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>From photos: pick the days</title>
+<link rel="stylesheet" href="brand.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Atkinson+Hyperlegible+Next:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}
+.m{display:flex;align-items:center;gap:8px}
+.m .mono{width:46px;font-size:11px;color:var(--muted)}
+.m i{flex:1;height:14px;border-radius:2px;background:var(--river)}</style>
+</helmet>
+<div class="wf scr" style="width:390px;height:844px;padding:52px 16px 0;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;justify-content:space-between;align-items:center"><h1 class="d" style="font-size:32px">From photos</h1><a href="Me.dc.html" class="avatar" aria-label="Profile" style="width:40px;height:40px;text-decoration:none">[A]</a></div>
+<div style="display:flex;gap:6px"><span class="btn pri" style="flex:1;height:44px;font-size:14px">Trips</span><span class="btn sec" style="flex:1;height:44px;font-size:14px">Series</span></div>
+<div class="card" style="padding:12px 14px;display:flex;flex-direction:column;gap:6px">
+<p class="lab" style="margin-bottom:4px">Choose the dates to review</p>
+<div class="m"><span class="mono">Jul 25</span><span style="flex:1;display:flex;gap:2px"><i style="opacity:.25"></i><i style="opacity:.1"></i><i style="opacity:.6"></i><i style="opacity:.9"></i><i style="opacity:.4"></i><i style="opacity:.1"></i></span></div>
+<div class="m"><span class="mono">Aug 25</span><span style="flex:1;display:flex;gap:2px"><i style="opacity:.1"></i><i style="opacity:.1"></i><i style="opacity:.2"></i><i style="opacity:.1"></i><i style="opacity:.1"></i><i style="opacity:.15"></i></span></div>
+<div style="border:2px solid var(--ink);border-radius:8px;padding:5px;margin:0 -7px;display:flex;flex-direction:column;gap:6px">
+<div class="m"><span class="mono" style="color:var(--ink)">Sep 25</span><span style="flex:1;display:flex;gap:2px"><i style="opacity:.5"></i><i style="opacity:.9"></i><i style="opacity:.8"></i><i style="opacity:.3"></i><i style="opacity:.1"></i><i style="opacity:.1"></i></span></div>
+<div class="m"><span class="mono" style="color:var(--ink)">Oct 25</span><span style="flex:1;display:flex;gap:2px"><i style="opacity:.2"></i><i style="opacity:.7"></i><i style="opacity:1"></i><i style="opacity:.6"></i><i style="opacity:.2"></i><i style="opacity:.1"></i></span></div>
+<div class="m"><span style="width:46px"></span><span style="flex:1;position:relative;height:6px"><span style="position:absolute;left:18%;width:44%;top:0;bottom:0;background:var(--parcel);border-radius:3px"></span></span></div>
+</div>
+<div class="m"><span class="mono">Nov 25</span><span style="flex:1;display:flex;gap:2px"><i style="opacity:.1"></i><i style="opacity:.3"></i><i style="opacity:.1"></i><i style="opacity:.1"></i><i style="opacity:.1"></i><i style="opacity:.1"></i></span></div>
+<div style="display:flex;gap:14px;font-size:11.5px;color:var(--muted);margin-top:4px"><span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;background:var(--river);border-radius:2px"></span>days with photos</span><span style="display:flex;align-items:center;gap:5px"><span style="width:14px;height:5px;background:var(--parcel);border-radius:2px"></span>trip on your profile</span></div>
+</div>
+<div class="rows">
+<div class="row"><span>From</span><span class="mono">1 Sep 2025</span></div>
+<div class="row"><span>To</span><span class="mono">31 Oct 2025</span></div>
+<div class="row"><span>Tracks for these dates</span><span class="mono" style="font-size:12px;color:var(--river)">track.csv · 2013–2024 · change</span></div>
+</div>
+<span class="btn pri" style="height:52px">Read photos for these days</span>
+<div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px"><span style="display:flex;flex-direction:column;gap:2px"><b>Marks to write</b><span class="mono muted" style="font-size:12px">2 marked on the spot · UNESCO</span></span><span style="color:var(--river);font-weight:600">Review these marks ›</span></div>
+<div><p class="lab" style="margin-bottom:6px">Earlier reviews</p>
+<div class="rows"><div class="row"><span class="mono" style="font-size:13px">Jun–Jul 25</span><span class="muted" style="font-size:13px">answered 9 of 14 ›</span></div><div class="row"><span class="mono" style="font-size:13px">Mar 25</span><span class="muted" style="font-size:13px">applied · read back ›</span></div></div></div>
+<nav class="tabs">
+<span class="t"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15"></path></svg>Map</span>
+<span class="t on"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="9" cy="11" r="2"></circle><path d="M21 17l-5-5-6 6"></path></svg>From photos</span>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

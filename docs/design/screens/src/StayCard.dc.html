@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stay card</title>
+<link rel="stylesheet" href="brand.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Atkinson+Hyperlegible+Next:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="wf scr" style="width:390px;height:844px;padding:52px 12px 0;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px"><a href="Group.dc.html" class="back">‹ Group 2</a><span class="mono muted" style="font-size:12px">8 of 20 answered · saved on each tap</span></div>
+<div class="card" style="padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:0 4px 16px rgba(27,35,31,.08)">
+<div style="display:grid;grid-template-columns:2fr 1fr;grid-template-rows:98px 98px;gap:6px">
+<div class="photo" style="grid-row:span 2"><span class="origin">camera · 14:02</span></div>
+<div style="border-radius:10px;overflow:hidden;border:1.5px solid var(--contour)"><img src="assets/map-profile.svg" alt="" style="width:100%;height:100%;object-fit:cover;object-position:60% 10%;display:block"></div>
+<span class="btn sec" style="height:auto;font-size:13px;padding:6px">Show region map</span>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:baseline"><h2 class="d" style="font-size:28px">Berrow</h2><span class="mono muted" style="font-size:13px">20 Oct 2025</span></div>
+<div style="display:flex;gap:8px;align-items:center"><span class="tag h">held · brief</span><span class="muted" style="font-size:13px">only one photo here</span></div>
+<span class="mono muted" style="font-size:11.5px">1 photo · own camera · evidence thin</span>
+<div style="border-top:1.5px solid var(--contour);padding-top:10px;display:flex;align-items:center;justify-content:space-between;gap:10px">
+<span style="font-size:13px;line-height:1.35"><span class="mono">21 Oct</span> · one photo inside Berrow at travel speed. <b>Counted in this stay.</b></span>
+<span class="btn sec" style="height:44px;font-size:12.5px;padding:0 10px;white-space:nowrap">Leave this day out</span>
+</div>
+</div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">
+<span class="chip">1<small>transit</small></span><span class="chip">2<small>minimal visit</small></span><span class="chip">3<small>good visit</small></span><span class="chip">4<small>worked here</small></span>
+<span class="chip">5<small>lived here</small></span><span class="chip">6<small>travelguru</small></span><span class="chip">no<small>not there</small></span><span class="chip">?<small>don't remember</small></span>
+</div>
+<span class="muted" style="font-size:12px;padding:0 4px;line-height:1.4">Transit is saved but does not mark the region. "Don't remember" is a final answer. Any answer but transit needs your words while this stay is held.</span>
+<label style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted);padding:0 4px">Anything you want to say about it?
+<textarea style="height:46px;border-radius:10px;border:1.5px solid var(--contour);background:var(--sheet);padding:8px;font:15px var(--body);resize:none"></textarea></label>
+<div style="position:absolute;left:0;right:0;bottom:0;background:var(--sheet);border-top:1.5px solid var(--contour);padding:10px 16px 28px;display:flex;gap:10px"><span class="btn sec" style="flex:1">‹ Previous</span><span class="btn sec" style="flex:1">Next ›</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

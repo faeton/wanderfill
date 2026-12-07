@@ -1132,9 +1132,10 @@ its phase ends.
 
 ### 11.0 Navigation, launch, and the signed-out app
 
-Decided by the owner on 2026-12-07. Mockups: the "Wanderfill screens" design canvas
-(claude.ai artifact `ddd1c432-cb35-4046-8197-51e9587c5889`); the canvas follows this section,
-and where they differ this section wins.
+Decided by the owner on 2026-12-07. Mockups: `docs/design/screens/` (rendered PNGs, their
+HTML, and how to re-render them), also on the "Wanderfill screens" design canvas (claude.ai
+artifact `ddd1c432-cb35-4046-8197-51e9587c5889`). The mockups follow this section, and where
+they differ this section wins.
 
 **Launch.** The logo is on the system launch screen and stays only while the app loads.
 There is no splash screen that waits, and no animation held for its own sake. The app opens

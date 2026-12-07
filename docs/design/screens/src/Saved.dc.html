@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Starred, in route order</title>
+<link rel="stylesheet" href="brand.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Atkinson+Hyperlegible+Next:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}
+.it{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1.5px solid var(--contour)}
+.it:last-child{border-bottom:0}
+.n{width:26px;height:26px;border-radius:50%;border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;font:500 12px/1 var(--mono);flex:none;box-sizing:border-box}
+.n.on{background:var(--ink);color:var(--atlas)}
+.grip{color:var(--unread);font-size:18px;letter-spacing:-2px}</style>
+</helmet>
+<div class="wf scr" style="width:390px;height:844px">
+<div style="position:absolute;left:0;right:0;top:0;height:250px;overflow:hidden"><img src="assets/map-explore.svg" alt="" style="width:390px;height:422px;object-fit:cover;object-position:0 0;display:block"></div>
+<svg aria-hidden="true" width="390" height="250" style="position:absolute;left:0;top:0"><path d="M120 200 L190 150 L260 120 L300 70" fill="none" stroke="var(--river)" stroke-width="3" stroke-dasharray="6 6"></path></svg>
+<span class="n on" style="position:absolute;left:107px;top:187px">1</span><span class="n on" style="position:absolute;left:177px;top:137px">2</span><span class="n on" style="position:absolute;left:247px;top:107px">3</span><span class="n on" style="position:absolute;left:287px;top:57px">4</span>
+<span class="me" style="left:60px;top:220px"></span>
+<div class="sheetp" style="top:226px;gap:12px">
+<span class="grab"></span>
+<button class="btn sec" aria-label="Close" style="position:absolute;right:14px;top:12px;width:34px;height:34px;padding:0;border-radius:50%;font-size:15px">✕</button>
+
+<div style="display:flex;justify-content:space-between;align-items:baseline"><h2 class="d" style="font-size:24px">Want to go</h2><span class="mono muted" style="font-size:12px;margin-right:44px">5 starred · 4 picked</span></div>
+<div style="display:flex;gap:8px"><span class="btn sec" style="height:44px;font-size:13px;padding:0 12px">Reorder by nearest</span><span class="btn sec" style="height:44px;font-size:13px;padding:0 12px">Pick on map</span></div>
+<div class="rows" style="padding:0 12px">
+<div class="it"><span class="n on">1</span><span style="flex:1;display:flex;flex-direction:column"><b style="font-size:15px">[Castle]</b><span class="mono muted" style="font-size:11.5px">UNESCO · Cressing · 0.4 km</span></span><span class="grip">⋮⋮</span></div>
+<div class="it"><span class="n on">2</span><span style="flex:1;display:flex;flex-direction:column"><b style="font-size:15px">Kestrel</b><span class="mono muted" style="font-size:11.5px">region · not visited · 38 km</span></span><span class="grip">⋮⋮</span></div>
+<div class="it"><span class="n on">3</span><span style="flex:1;display:flex;flex-direction:column"><b style="font-size:15px">[Abbey]</b><span class="mono muted" style="font-size:11.5px">UNESCO · Kestrel · 52 km</span></span><span class="grip">⋮⋮</span></div>
+<div class="it"><span class="n on">4</span><span style="flex:1;display:flex;flex-direction:column"><b style="font-size:15px">[Airport]</b><span class="mono muted" style="font-size:11.5px">Airports · Berrow · 90 km</span></span><span class="grip">⋮⋮</span></div>
+<div class="it"><span class="n"></span><span style="flex:1;display:flex;flex-direction:column"><b style="font-size:15px">[Lighthouse]</b><span class="mono muted" style="font-size:11.5px">Lighthouses · Harrowgate · 140 km</span></span><span class="grip">⋮⋮</span></div>
+</div>
+<span class="muted" style="font-size:12px">Drag to change the order. The app only sorts when you press the button.</span>
+<a href="Export.dc.html" class="btn pri" style="height:52px">Open 4 places as a route</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

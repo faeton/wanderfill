@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Explore, signed out</title>
+<link rel="stylesheet" href="brand.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Atkinson+Hyperlegible+Next:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="wf scr" style="width:390px;height:844px">
+<img class="mapimg" src="assets/map-explore.svg" alt="" style="inset:0;width:390px;height:844px;object-position:0 0">
+<span class="dot" style="left:120px;top:262px"></span><span class="dot" style="left:134px;top:276px"></span><span class="dot" style="left:226px;top:330px"></span>
+<span class="pin" style="left:250px;top:190px"></span><span class="pin" style="left:118px;top:428px"></span>
+<span class="me" style="left:196px;top:400px"></span>
+<div class="card" style="position:absolute;left:14px;right:72px;top:116px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;box-shadow:0 4px 16px rgba(27,35,31,.12)"><p class="kick">First time here</p><span style="font-size:13.5px;line-height:1.45">Reads the public map and the photos on this phone. Writes nothing until you sign in and approve a plan.</span><span class="back" style="font-size:14px;font-weight:600">Got it</span></div>
+<a href="What.dc.html" class="mono" style="position:absolute;left:96px;top:452px;font-size:11px;font-weight:500;color:var(--ink);background:var(--sheet);border:1.5px solid var(--contour);padding:3px 6px;border-radius:5px;text-decoration:none">[Castle]</a>
+<div style="position:absolute;left:14px;right:14px;top:56px;display:flex;gap:10px;align-items:center">
+<label class="float search" style="position:relative;flex:1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg><input aria-label="Search" placeholder="Region, country, place" style="border:0;background:none;font:16px var(--body);flex:1;outline:none;color:var(--ink)"></label>
+<a href="SignIn.dc.html" class="float" style="position:relative;height:46px;display:flex;align-items:center;gap:6px;padding:0 12px;font-weight:600;font-size:15px;color:var(--ink);text-decoration:none;border-radius:23px">Sign in</a>
+</div>
+<div style="position:absolute;right:14px;top:114px;display:flex;flex-direction:column;gap:8px">
+<button class="float fab" style="position:relative" aria-label="Layers"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z M3 13l9 5 9-5"></path></svg></button>
+<button class="float fab" style="position:relative;color:var(--river)" aria-label="Around me"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 3L3 10.5l7.5 3L13.5 21z"></path></svg></button>
+</div>
+<div class="sheetp" style="top:560px">
+<span class="grab"></span>
+<div style="display:flex;justify-content:space-between;align-items:baseline"><h2 class="d" style="font-size:22px">Cressing</h2><span class="lab">you are here</span></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><span class="tag">3 series objects near</span><span class="tag">4 regions within 50 km</span></div>
+<a href="SignIn.dc.html" class="card" style="display:flex;gap:12px;align-items:flex-start;padding:12px 14px;text-decoration:none;color:var(--ink)">
+<span class="key f" style="margin-top:3px"></span>
+<span style="display:flex;flex-direction:column;gap:3px"><b style="font-size:15px">Your photos are in [n] regions</b><span class="muted" style="font-size:13px;line-height:1.4">Where your pictures were taken, read on this phone. Sign in to compare with your profile; nothing changes there without a plan you approve.</span></span>
+</a>
+</div>
+<nav class="tabs">
+<span class="t on"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15"></path></svg>Map</span>
+<span class="t"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="9" cy="11" r="2"></circle><path d="M21 17l-5-5-6 6"></path></svg>From photos</span>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

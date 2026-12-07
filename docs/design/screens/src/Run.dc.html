@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Run and read-back</title>
+<link rel="stylesheet" href="brand.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Atkinson+Hyperlegible+Next:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}
+.k{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;font:500 13px/1 var(--mono);flex:none;box-sizing:border-box;border:2px solid var(--ink)}
+.tile{border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:3px;border:1.5px solid var(--contour);background:var(--sheet)}</style>
+</helmet>
+<div class="wf scr" style="width:390px;height:844px;padding:52px 16px 0;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;justify-content:space-between;align-items:center"><span class="mono muted" style="font-size:12px">Sep–Oct 25</span><span class="back" style="font-weight:600">Close</span></div>
+<div><p class="kick">Step 6</p><h1 class="d" style="font-size:28px;margin-top:6px">Read back from the server</h1></div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">
+<div class="tile"><b class="d" style="font-size:24px;color:var(--river)">12</b><span class="mono muted" style="font-size:10px">as planned</span></div>
+<div class="tile"><b class="d" style="font-size:24px;color:var(--parcel-ink)">0</b><span class="mono muted" style="font-size:10px">different</span></div>
+<div class="tile" style="background:rgba(138,149,143,.18)"><b class="d" style="font-size:24px">1</b><span class="mono muted" style="font-size:10px">not confirmed</span></div>
+<div class="tile" style="background:repeating-linear-gradient(45deg,rgba(138,149,143,.35) 0 2px,var(--sheet) 2px 7px)"><b class="d" style="font-size:24px">1</b><span class="mono" style="font-size:10px;color:var(--ink)">not counted</span></div>
+</div>
+<p class="note" style="margin:0;color:var(--ink)">1 change is not confirmed yet: treat it as not done until you have looked. The server answered OK, and that alone is not proof.</p>
+<div><p class="lab" style="margin-bottom:6px">Each change</p>
+<div class="rows">
+<div class="row"><span class="k" style="background:var(--river);border-color:var(--river);color:#fff">✓</span><span style="flex:1">Trip 12–20 Oct · Aldmoor</span><span class="mono muted" style="font-size:11px">trip [id]</span></div>
+<div class="row"><span class="k" style="background:repeating-linear-gradient(45deg,var(--unread) 0 2px,transparent 2px 5px)"></span><span style="flex:1;line-height:1.3">… Berrow · transit<br><span class="muted" style="font-size:12px">transit saved · region not marked</span></span></div>
+<div class="row"><span class="k" style="background:var(--river);border-color:var(--river);color:#fff">✓</span><span style="flex:1">Trip 3–9 Sep · 4 regions</span><span class="mono muted" style="font-size:11px">trip [id]</span></div>
+<div class="row"><span class="k" style="border-color:var(--unread);color:var(--muted)">?</span><span style="flex:1;line-height:1.3">Trip [dates] · Kestrel<br><span class="muted" style="font-size:12px">its visits could not be read</span></span><span style="font-size:13px;color:var(--river);font-weight:600">Check again</span></div>
+</div></div>
+<div class="card" style="padding:12px 14px;display:flex;flex-direction:column;gap:7px">
+<b style="font-size:15px">Series near these days</b>
+<span class="muted" style="font-size:13px;line-height:1.4">New regions may have series items in them. A review asks about each one; nothing is ticked without your answer.</span>
+<a href="ReviewStart.dc.html" style="font-size:14px;color:var(--river);text-decoration:none;font-weight:600">Review series for 3 Sep – 20 Oct ›</a>
+</div>
+<span class="muted" style="font-size:12px;line-height:1.4">Profile numbers change when NomadMania's batch runs. The map shows them then, not before.</span>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

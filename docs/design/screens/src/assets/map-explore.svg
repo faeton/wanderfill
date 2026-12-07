@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1300" width="1200" height="1300">
+<rect width="1200" height="1300" fill="#F8FAF7"/>
+<g stroke="#56625C" stroke-width="2.5" stroke-linejoin="round" fill="none">
+<path d="M0 0H300L320 230 0 250Z"/>
+<path d="M300 0H600L610 280 320 230Z"/>
+<path d="M600 0H900L880 240 610 280Z" fill="#D46233" fill-opacity=".22"/>
+<path d="M900 0H1200V270L880 240Z"/>
+<path d="M0 250 320 230 290 500 0 520Z"/>
+<path d="M320 230 610 280 640 540 290 500Z" fill="#D46233" fill-opacity=".22"/>
+<path d="M610 280 880 240 900 510 640 540Z" fill="#D46233" fill-opacity=".22"/>
+<path d="M880 240 1200 270V530L900 510Z"/>
+<path d="M0 520 290 500 330 760 0 790Z" fill="#D46233" fill-opacity=".22"/>
+<path d="M290 500 640 540 600 800 330 760Z"/>
+<path d="M640 540 900 510 920 780 600 800Z"/>
+<path d="M900 510 1200 530V770L920 780Z"/>
+<path d="M0 790 330 760 300 1060 0 1040Z"/>
+<path d="M330 760 600 800 630 1030 300 1060Z"/>
+<path d="M600 800 920 780 880 1070 630 1030Z"/>
+<path d="M920 780 1200 770V1040L880 1070Z" fill="#D46233" fill-opacity=".22"/>
+<path d="M300 1060 630 1030 600 1300H300Z"/>
+<path d="M630 1030 880 1070 900 1300H600Z"/>
+<path d="M880 1070 1200 1040V1300H900Z"/>
+</g>
+<path d="M0 880Q120 900 190 1000T260 1160Q290 1240 330 1300H0Z" fill="#D9E3E0" stroke="#56625C" stroke-width="2.5"/>
+<path d="M1200 140Q1100 150 1060 90T1000 0H1200Z" fill="#D9E3E0" stroke="#56625C" stroke-width="2.5"/>
+<g font-family="Atkinson Hyperlegible Next, Helvetica, Arial, sans-serif" font-size="22" fill="#56625C" font-weight="600">
+<text x="420" y="410">Aldmoor</text><text x="700" y="140">Berrow</text><text x="410" y="660">Cressing</text><text x="700" y="680">Kestrel</text><text x="980" y="660">Harrowgate</text>
+</g>
+</svg>

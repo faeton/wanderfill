@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profile on every device</title>
+<link rel="stylesheet" href="brand.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Atkinson+Hyperlegible+Next:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}
+.dev{position:relative;overflow:hidden;border-radius:44px;box-shadow:0 0 0 10px var(--ink);transform-origin:0 0;transform:scale(.6);background:var(--atlas)}
+.nums{display:flex;justify-content:space-between;background:var(--sheet);border:1.5px solid var(--contour);border-radius:12px;padding:11px 14px}
+.nums div{display:flex;flex-direction:column;align-items:center;gap:2px}
+.nums b{font:700 20px/1 var(--display)}
+.nums span{font:500 9.5px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.mp{border-radius:12px;overflow:hidden;border:1.5px solid var(--contour);position:relative}
+.mp img{width:100%;height:100%;object-fit:cover;object-position:40% 10%;display:block}
+.pane{position:absolute;left:0;top:0;bottom:0;padding:22px 16px 0;display:flex;flex-direction:column;gap:12px;box-sizing:border-box;border-right:1.5px solid var(--contour);background:var(--atlas)}
+.sel{background:var(--ink);color:var(--atlas);margin:0 -14px;padding:11px 14px;border-radius:9px;border-bottom:0}
+.lbl{margin-top:22px;font-size:15px;line-height:1.4}
+.fold{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed var(--parcel)}
+.inset{position:absolute;background:var(--ink);color:var(--atlas);border-radius:16px;font:500 11px/1 var(--mono);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}</style>
+</helmet>
+<div class="wf" style="width:3000px;height:1020px;background:var(--atlas);padding:36px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:30px">
+<div style="display:flex;align-items:baseline;gap:20px"><h1 class="d" style="font-size:36px">Profile, behind the avatar</h1><span class="muted" style="font-size:17px">compact: the list, each section a screen. medium and wide: list | the profile map, with the numbers on it and nowhere else.</span></div>
+<div style="display:flex;gap:40px;align-items:flex-start">
+
+<div><div style="width:241px;height:524px"><div class="dev" style="width:402px;height:874px">
+<div style="position:absolute;inset:0;padding:58px 16px 0;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:center;gap:12px"><span class="avatar" style="width:52px;height:52px;font-size:19px">[A]</span><span style="display:flex;flex-direction:column;gap:2px"><b class="d" style="font-size:23px">[Account]</b><span class="mono muted" style="font-size:12px">id [n]</span></span></div>
+<div class="block"><b>1 open journal entry.</b> Writes are blocked.</div>
+<div class="nums"><div><b>[n]</b><span>UN</span></div><div><b>[n]</b><span>ATLAS</span></div><div><b>[n]</b><span>NM</span></div><div><b>#[r]</b><span>Rank</span></div><div><b>[n]</b><span>DARE</span></div><div><b>[n]</b><span>KYE</span></div></div>
+<div class="mp" style="height:150px"><img src="assets/map-profile.svg" alt=""></div>
+<div class="rows"><div class="row"><span>Proof</span><span class="muted">›</span></div><div class="row"><span>Travel history</span><span class="muted">›</span></div><div class="row"><span>Profile card</span><span class="muted">›</span></div><div class="row"><span>Sources</span><span class="muted">›</span></div><div class="row"><span>Journals</span><span class="mono" style="font-size:12px;color:var(--parcel-ink)">1 open ›</span></div></div>
+</div>
+</div></div><div class="lbl"><b>iPhone Pro</b> · 402×874<br><span class="mono muted">compact</span> · list; the map opens full screen</div></div>
+
+<div><div style="width:264px;height:574px"><div class="dev" style="width:440px;height:956px">
+<div style="position:absolute;inset:0;padding:60px 18px 0;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:center;gap:12px"><span class="avatar" style="width:56px;height:56px;font-size:20px">[A]</span><span style="display:flex;flex-direction:column;gap:2px"><b class="d" style="font-size:25px">[Account]</b><span class="mono muted" style="font-size:12px">id [n]</span></span></div>
+<div class="block"><b>1 open journal entry.</b> Writes are blocked.</div>
+<div class="nums"><div><b>[n]</b><span>UN</span></div><div><b>[n]</b><span>ATLAS</span></div><div><b>[n]</b><span>NM</span></div><div><b>#[r]</b><span>Rank</span></div><div><b>[n]</b><span>DARE</span></div><div><b>[n]</b><span>KYE</span></div></div>
+<div class="mp" style="height:190px"><img src="assets/map-profile.svg" alt=""></div>
+<div class="rows"><div class="row"><span>Proof</span><span class="muted">›</span></div><div class="row"><span>Travel history</span><span class="muted">›</span></div><div class="row"><span>Profile card</span><span class="muted">›</span></div><div class="row"><span>Sources</span><span class="muted">›</span></div><div class="row"><span>Journals</span><span class="mono" style="font-size:12px;color:var(--parcel-ink)">1 open ›</span></div></div>
+</div>
+</div></div><div class="lbl"><b>iPhone Pro Max</b> · 440×956<br><span class="mono muted">compact</span> · same six numbers, more room</div></div>
+
+<div><div style="width:252px;height:366px"><div class="dev" style="width:420px;height:610px;border-radius:30px">
+<div class="inset" style="right:8px;top:14px;width:40px;height:84px"><span>11:41</span><span>●●</span></div>
+<div style="position:absolute;left:0;right:56px;top:0;bottom:0;padding:16px 14px 0;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:10px"><span class="avatar" style="width:42px;height:42px">[A]</span><b class="d" style="font-size:21px">[Account]</b></div>
+<div class="block" style="padding:8px 10px"><b>1 open entry.</b> Writes blocked.</div>
+<div class="nums"><div><b>[n]</b><span>UN</span></div><div><b>[n]</b><span>ATLAS</span></div><div><b>[n]</b><span>NM</span></div><div><b>#[r]</b><span>Rank</span></div><div><b>[n]</b><span>DARE</span></div><div><b>[n]</b><span>KYE</span></div></div>
+<div class="rows"><div class="row"><span>Profile map</span><span class="muted">›</span></div><div class="row"><span>Proof</span><span class="muted">›</span></div><div class="row"><span>History · Profile card</span><span class="muted">›</span></div><div class="row"><span>Journals</span><span class="mono" style="font-size:12px;color:var(--parcel-ink)">1 open ›</span></div></div>
+</div>
+<span class="btn sec" style="position:absolute;right:14px;bottom:14px;height:46px;padding:0 20px;box-shadow:inset 0 0 0 2px var(--ink)">Done</span>
+</div></div><div class="lbl"><b>Duo folded</b> · ~420×610 <span class="mono muted">(to measure)</span><br><span class="mono muted">compact</span> · short screen: the map is a row; Done bottom-right</div></div>
+
+<div><div style="width:504px;height:366px"><div class="dev" style="width:840px;height:610px;border-radius:30px">
+<div class="pane" style="width:420px;padding-top:18px">
+<div style="display:flex;align-items:center;gap:10px"><span class="avatar" style="width:44px;height:44px">[A]</span><span style="display:flex;flex-direction:column"><b class="d" style="font-size:21px">[Account]</b><span class="mono muted" style="font-size:12px">id [n]</span></span></div>
+<div class="block" style="padding:8px 10px"><b>1 open entry.</b> Writes blocked.</div>
+<div class="rows"><div class="row sel"><span>Profile map</span><span>›</span></div><div class="row"><span>Proof</span><span class="muted">›</span></div><div class="row"><span>Travel history</span><span class="muted">›</span></div><div class="row"><span>Profile card</span><span class="muted">›</span></div><div class="row"><span>Journals</span><span class="mono" style="font-size:12px;color:var(--parcel-ink)">1 open ›</span></div></div>
+</div>
+<img class="mapimg" src="assets/map-profile.svg" alt="" style="left:420px;top:0;width:420px;height:610px;object-position:40% 0">
+<div class="nums float" style="left:434px;right:14px;top:14px"><div><b>[n]</b><span>UN</span></div><div><b>[n]</b><span>ATLAS</span></div><div><b>[n]</b><span>NM</span></div><div><b>#[r]</b><span>Rank</span></div><div><b>[n]</b><span>DARE</span></div><div><b>[n]</b><span>KYE</span></div></div>
+<div class="fold" style="left:420px"></div>
+</div></div><div class="lbl"><b>Duo unfolded</b> · ~840×610 <span class="mono muted">(to measure)</span><br><span class="mono muted">medium</span> · list | profile map with the numbers on it</div></div>
+
+<div><div style="width:619px;height:826px"><div class="dev" style="width:1032px;height:1376px;border-radius:36px">
+<div class="pane" style="width:380px;padding-top:40px;gap:14px">
+<div style="display:flex;align-items:center;gap:12px"><span class="avatar" style="width:56px;height:56px;font-size:20px">[A]</span><span style="display:flex;flex-direction:column;gap:2px"><b class="d" style="font-size:25px">[Account]</b><span class="mono muted" style="font-size:12px">id [n] · snapshot [date]</span></span></div>
+<div class="block"><b>1 open journal entry.</b> Writes are blocked until you close it.</div>
+<div class="rows"><div class="row sel"><span>Profile map</span><span>›</span></div><div class="row"><span>Proof</span><span class="muted">›</span></div><div class="row"><span>Travel history</span><span class="muted">›</span></div><div class="row"><span>Profile card</span><span class="muted">›</span></div><div class="row"><span>Sources</span><span class="muted">›</span></div><div class="row"><span>Journals</span><span class="mono" style="font-size:12px;color:var(--parcel-ink)">1 open ›</span></div><div class="row"><span>Forget token</span><span class="muted" style="font-size:12px">log out on the site to revoke</span></div></div>
+</div>
+<img class="mapimg" src="assets/map-profile.svg" alt="" style="left:380px;top:0;width:652px;height:1376px;object-position:30% 0">
+<div class="nums float" style="left:400px;right:20px;top:34px"><div><b>[n]</b><span>UN /193</span></div><div><b>[n]</b><span>ATLAS</span></div><div><b>[n]</b><span>NM /1381</span></div><div><b>#[r]</b><span>Rank</span></div><div><b>[n]</b><span>DARE</span></div><div><b>[n]</b><span>KYE</span></div></div>
+<div class="float" style="left:400px;right:20px;bottom:30px;padding:14px 16px;display:flex;align-items:center;gap:14px"><span class="lab" style="width:86px">Photo year</span><span style="flex:1;height:26px;background:var(--code-bg);border-radius:8px;position:relative"><span style="position:absolute;left:58%;right:6%;top:0;bottom:0;border:2px solid var(--ink);background:#D5E6E5;border-radius:8px"></span></span></div>
+</div></div><div class="lbl"><b>iPad 13" portrait</b> · 1032×1376<br><span class="mono muted">wide</span> · list | map; a region opens as a sheet over the map</div></div>
+
+<div><div style="width:826px;height:619px"><div class="dev" style="width:1376px;height:1032px;border-radius:36px">
+<div class="pane" style="width:340px;padding-top:30px;gap:14px">
+<div style="display:flex;align-items:center;gap:12px"><span class="avatar" style="width:52px;height:52px;font-size:19px">[A]</span><b class="d" style="font-size:23px">[Account]</b></div>
+<div class="block"><b>1 open journal entry.</b> Writes are blocked.</div>
+<div class="rows"><div class="row sel"><span>Profile map</span><span>›</span></div><div class="row"><span>Proof</span><span class="muted">›</span></div><div class="row"><span>Travel history</span><span class="muted">›</span></div><div class="row"><span>Profile card</span><span class="muted">›</span></div><div class="row"><span>Sources</span><span class="muted">›</span></div><div class="row"><span>Journals</span><span class="mono" style="font-size:12px;color:var(--parcel-ink)">1 open ›</span></div></div>
+</div>
+<img class="mapimg" src="assets/map-profile.svg" alt="" style="left:340px;top:0;width:636px;height:1032px;object-position:30% 0">
+<div class="nums float" style="left:360px;right:420px;top:26px"><div><b>[n]</b><span>UN /193</span></div><div><b>[n]</b><span>ATLAS</span></div><div><b>[n]</b><span>NM /1381</span></div><div><b>#[r]</b><span>Rank</span></div><div><b>[n]</b><span>DARE</span></div><div><b>[n]</b><span>KYE</span></div></div>
+<div style="position:absolute;right:0;width:400px;top:0;bottom:0;background:var(--sheet);border-left:1.5px solid var(--contour);padding:30px 22px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box">
+<div style="display:flex;justify-content:space-between;align-items:center"><h2 class="d" style="font-size:32px">Aldmoor</h2><span class="tag w">Visited</span></div>
+<span class="mono muted" style="font-size:13px">[Country] · region [id]</span>
+<div><div class="row"><span class="mono" style="font-size:13px">12–19 Oct 2025</span><span>good visit · trip</span></div><div class="row"><span class="mono" style="font-size:13px">2019</span><span>minimal · standalone</span></div><div class="row"><span class="mono" style="font-size:13px">no date</span><span>transit · standalone</span></div></div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;height:100px"><div class="photo"><span class="origin">camera</span></div><div class="photo b"></div><div class="photo c"><span class="origin">glasses</span></div></div>
+<span class="mono muted" style="font-size:12px">[n] photos · 3 days · 1 glasses</span>
+</div>
+</div></div><div class="lbl"><b>iPad 13" landscape</b> · 1376×1032<br><span class="mono muted">wide</span> · list | profile map | region</div></div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":3000,"height":1020}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

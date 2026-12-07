@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stay card on every device</title>
+<link rel="stylesheet" href="brand.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Atkinson+Hyperlegible+Next:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}
+.dev{position:relative;overflow:hidden;border-radius:44px;box-shadow:0 0 0 10px var(--ink);transform-origin:0 0;transform:scale(.6);background:var(--atlas)}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.g8{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.w{border:1.5px solid var(--contour);border-radius:10px;background:var(--sheet)}
+.nav{position:absolute;left:0;right:0;bottom:0;background:var(--sheet);border-top:1.5px solid var(--contour);display:flex;gap:12px;padding:12px 18px 30px}
+.list{position:absolute;top:0;bottom:0;left:0;background:var(--sheet);border-right:1.5px solid var(--contour);padding:22px 16px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box}
+.it{border:1.5px solid var(--contour);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:3px;font-size:15px;background:var(--atlas)}
+.it.sel{border:2px solid var(--ink);background:var(--sheet)}
+.bdy{display:flex;gap:6px;align-items:center}.bdy .btn{flex:1;height:44px;font-size:12.5px}
+.lbl{margin-top:22px;font-size:15px;line-height:1.4}
+.fold{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed var(--parcel)}
+.inset{position:absolute;background:var(--ink);color:var(--atlas);border-radius:16px;font:500 11px/1 var(--mono);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}</style>
+</helmet>
+<div class="wf" style="width:3000px;height:1020px;background:var(--atlas);padding:36px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:30px">
+<div style="display:flex;align-items:baseline;gap:20px"><h1 class="d" style="font-size:36px">From photos: the stay card</h1><span class="muted" style="font-size:17px">compact: list and card are two screens. medium: list | card, the Duo's two views. wide: list | photos | answers.</span></div>
+<div style="display:flex;gap:40px;align-items:flex-start">
+
+<div><div style="width:241px;height:524px"><div class="dev" style="width:402px;height:874px">
+<div style="position:absolute;inset:0;padding:60px 16px 0;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;justify-content:space-between"><span class="back">‹ Group 2</span><span class="mono muted" style="font-size:12px">8 of 20</span></div>
+<div style="display:grid;grid-template-columns:2fr 1fr;grid-template-rows:108px 108px;gap:6px"><div class="photo" style="grid-row:span 2"><span class="origin">camera</span></div><div class="photo b"></div><div class="photo c"></div></div>
+<div style="display:flex;justify-content:space-between;align-items:baseline"><h2 class="d" style="font-size:28px">Berrow</h2><span class="mono muted" style="font-size:13px">20 Oct 2025</span></div>
+<div style="display:flex;gap:8px;align-items:center"><span class="tag h">held · brief</span><span class="muted" style="font-size:13px">only one photo here</span></div>
+<div class="g4"><span class="chip">1<small>transit</small></span><span class="chip">2<small>minimal visit</small></span><span class="chip">3<small>good visit</small></span><span class="chip">4<small>worked here</small></span><span class="chip">5<small>lived here</small></span><span class="chip">6<small>travelguru</small></span><span class="chip">no<small>not there</small></span><span class="chip">?<small>don't remember</small></span></div>
+<span class="muted" style="font-size:13px">Anything you want to say about it?</span><div class="w" style="height:62px"></div>
+</div>
+<div class="nav"><span class="btn sec" style="flex:1">‹ Previous</span><span class="btn sec" style="flex:1">Next ›</span></div>
+</div></div><div class="lbl"><b>iPhone Pro</b> · 402×874<br><span class="mono muted">compact</span> · card alone; the list is the screen before</div></div>
+
+<div><div style="width:264px;height:574px"><div class="dev" style="width:440px;height:956px">
+<div style="position:absolute;inset:0;padding:62px 18px 0;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;justify-content:space-between"><span class="back">‹ Group 2</span><span class="mono muted" style="font-size:12px">8 of 20</span></div>
+<div style="display:grid;grid-template-columns:2fr 1fr;grid-template-rows:130px 130px;gap:6px"><div class="photo" style="grid-row:span 2"><span class="origin">camera</span></div><div class="photo b"></div><div class="photo c"></div></div>
+<div style="display:flex;justify-content:space-between;align-items:baseline"><h2 class="d" style="font-size:28px">Berrow</h2><span class="mono muted" style="font-size:13px">20 Oct 2025</span></div>
+<div style="display:flex;gap:8px;align-items:center"><span class="tag h">held · brief</span><span class="muted" style="font-size:13px">only one photo here</span></div>
+<div class="g4"><span class="chip">1<small>transit</small></span><span class="chip">2<small>minimal visit</small></span><span class="chip">3<small>good visit</small></span><span class="chip">4<small>worked here</small></span><span class="chip">5<small>lived here</small></span><span class="chip">6<small>travelguru</small></span><span class="chip">no<small>not there</small></span><span class="chip">?<small>don't remember</small></span></div>
+<span class="muted" style="font-size:13px">Anything you want to say about it?</span><div class="w" style="height:70px"></div>
+</div>
+<div class="nav"><span class="btn sec" style="flex:1">‹ Previous</span><span class="btn sec" style="flex:1">Next ›</span></div>
+</div></div><div class="lbl"><b>iPhone Pro Max</b> · 440×956<br><span class="mono muted">compact</span> · bigger photos, same order</div></div>
+
+<div><div style="width:252px;height:366px"><div class="dev" style="width:420px;height:610px;border-radius:30px">
+<div class="inset" style="right:8px;top:14px;width:40px;height:84px"><span>11:41</span><span>●●</span></div>
+<div style="position:absolute;left:0;right:56px;top:0;bottom:0;padding:16px 14px 0;display:flex;flex-direction:column;gap:9px">
+<div style="display:flex;justify-content:space-between"><b style="font-size:15px">Group 2 · Berrow</b><span class="mono muted" style="font-size:12px">8 of 20</span></div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;height:94px"><div class="photo"><span class="origin">camera</span></div><div class="photo b"></div><div class="photo c"></div></div>
+<div style="display:flex;justify-content:space-between;align-items:center"><h2 class="d" style="font-size:23px">Berrow</h2><span class="tag h">held · brief</span></div>
+<div class="g4" style="gap:5px"><span class="chip" style="min-height:44px">1<small>transit</small></span><span class="chip" style="min-height:44px">2<small>minimal visit</small></span><span class="chip" style="min-height:44px">3<small>good visit</small></span><span class="chip" style="min-height:44px">4<small>worked here</small></span><span class="chip" style="min-height:44px">5<small>lived here</small></span><span class="chip" style="min-height:44px">6<small>travelguru</small></span><span class="chip" style="min-height:44px">no<small>not there</small></span><span class="chip" style="min-height:44px">?<small>don't remember</small></span></div>
+<div class="w" style="height:44px"></div>
+</div>
+<div class="nav" style="padding:10px 14px 12px;gap:8px"><span class="btn sec" style="flex:1;height:44px">‹ Prev</span><span class="btn sec" style="flex:1;height:44px">Next ›</span><span class="btn sec" style="height:44px;padding:0 14px;box-shadow:inset 0 0 0 2px var(--ink)">‹ Group 2</span></div>
+</div></div><div class="lbl"><b>Duo folded</b> · ~420×610 <span class="mono muted">(to measure)</span><br><span class="mono muted">compact</span> · Back moves to the bottom-right cluster, by the thumb</div></div>
+
+<div><div style="width:504px;height:366px"><div class="dev" style="width:840px;height:610px;border-radius:30px">
+<div class="list" style="width:420px;padding:18px 16px"><h2 class="d" style="font-size:21px;margin-bottom:4px">Group 2 · 12–29 Oct</h2>
+<div class="it"><b>Aldmoor</b><span class="mono muted" style="font-size:12px">12–19 Oct · 3 good</span></div>
+<div class="bdy"><span class="btn sec">Same trip</span><span class="btn sec">New trip here</span></div>
+<div class="it sel"><b>Berrow</b><span class="mono muted" style="font-size:12px">20 Oct · brief · no answer</span></div>
+<div class="bdy"><span class="btn sec">Same trip</span><span class="btn sec">New trip here</span></div>
+<div class="it"><b>Cressing</b><span class="mono muted" style="font-size:12px">21–29 Oct · open</span></div>
+</div>
+<div class="fold" style="left:420px"></div>
+<div style="position:absolute;left:420px;right:0;top:0;bottom:0;padding:18px 18px 0;display:flex;flex-direction:column;gap:10px">
+<div style="display:grid;grid-template-columns:2fr 1fr;grid-template-rows:80px 80px;gap:6px"><div class="photo" style="grid-row:span 2"><span class="origin">camera</span></div><div class="photo b"></div><div class="photo c"></div></div>
+<div style="display:flex;justify-content:space-between;align-items:center"><h2 class="d" style="font-size:23px">Berrow</h2><span class="tag h">held · brief</span></div>
+<div class="g4" style="gap:5px"><span class="chip" style="min-height:44px">1<small>transit</small></span><span class="chip" style="min-height:44px">2<small>minimal visit</small></span><span class="chip" style="min-height:44px">3<small>good visit</small></span><span class="chip" style="min-height:44px">4<small>worked here</small></span><span class="chip" style="min-height:44px">5<small>lived here</small></span><span class="chip" style="min-height:44px">6<small>travelguru</small></span><span class="chip" style="min-height:44px">no<small>not there</small></span><span class="chip" style="min-height:44px">?<small>don't remember</small></span></div>
+<div class="w" style="height:48px"></div>
+<div style="display:flex;gap:10px"><span class="btn sec" style="flex:1;height:44px">‹ Previous</span><span class="btn sec" style="flex:1;height:44px">Next ›</span></div>
+</div>
+</div></div><div class="lbl"><b>Duo unfolded</b> · ~840×610 <span class="mono muted">(to measure)</span><br><span class="mono muted">medium</span> · the group with its boundaries | the card. Nothing crosses the fold</div></div>
+
+<div><div style="width:619px;height:826px"><div class="dev" style="width:1032px;height:1376px;border-radius:36px">
+<div class="list" style="width:380px;padding-top:40px"><h2 class="d" style="font-size:25px;margin-bottom:6px">Group 2 · 12–29 Oct</h2>
+<div class="it"><b>Aldmoor</b><span class="mono muted" style="font-size:13px">12–19 Oct · 3 good</span></div>
+<div class="bdy"><span class="btn sec">Same trip</span><span class="btn sec">New trip here</span></div>
+<div class="it sel"><b>Berrow</b><span class="mono muted" style="font-size:13px">20 Oct · brief · no answer</span></div>
+<div class="bdy"><span class="btn sec">Same trip</span><span class="btn sec">New trip here</span></div>
+<div class="it"><b>Cressing</b><span class="mono muted" style="font-size:13px">21–29 Oct · open</span></div>
+</div>
+<div style="position:absolute;left:380px;right:0;top:0;bottom:0;padding:40px 28px 0;display:flex;flex-direction:column;gap:14px">
+<div style="display:grid;grid-template-columns:2fr 1fr;grid-template-rows:200px 200px;gap:8px"><div class="photo" style="grid-row:span 2"><span class="origin">camera · 14:02</span></div><div class="photo b"></div><div class="photo c"></div></div>
+<div style="display:flex;justify-content:space-between;align-items:baseline"><h2 class="d" style="font-size:34px">Berrow</h2><span class="mono muted" style="font-size:15px">20 Oct 2025</span></div>
+<div style="display:flex;gap:8px;align-items:center"><span class="tag h">held · brief</span><span class="muted" style="font-size:15px">only one photo here · evidence thin</span></div>
+<div class="g8"><span class="chip">1<small>transit</small></span><span class="chip">2<small>minimal visit</small></span><span class="chip">3<small>good visit</small></span><span class="chip">4<small>worked here</small></span><span class="chip">5<small>lived here</small></span><span class="chip">6<small>travelguru</small></span><span class="chip">no<small>not there</small></span><span class="chip">?<small>don't remember</small></span></div>
+<span class="muted" style="font-size:15px">Anything you want to say about it?</span><div class="w" style="height:96px"></div>
+<div style="display:flex;gap:12px"><span class="btn sec" style="flex:1">‹ Previous</span><span class="btn sec" style="flex:1">Next ›</span></div>
+</div>
+</div></div><div class="lbl"><b>iPad 13" portrait</b> · 1032×1376<br><span class="mono muted">wide</span> · list | card; chips in one row</div></div>
+
+<div><div style="width:826px;height:619px"><div class="dev" style="width:1376px;height:1032px;border-radius:36px">
+<div class="list" style="width:340px;padding-top:30px"><h2 class="d" style="font-size:25px;margin-bottom:6px">Group 2 · 12–29 Oct</h2>
+<div class="it"><b>Aldmoor</b><span class="mono muted" style="font-size:13px">12–19 Oct · 3 good</span></div>
+<div class="bdy"><span class="btn sec">Same trip</span><span class="btn sec">New trip here</span></div>
+<div class="it sel"><b>Berrow</b><span class="mono muted" style="font-size:13px">20 Oct · brief · no answer</span></div>
+<div class="bdy"><span class="btn sec">Same trip</span><span class="btn sec">New trip here</span></div>
+<div class="it"><b>Cressing</b><span class="mono muted" style="font-size:13px">21–29 Oct · open</span></div>
+</div>
+<div style="position:absolute;left:340px;width:636px;top:0;bottom:0;padding:30px 24px;display:flex;flex-direction:column;gap:10px;box-sizing:border-box">
+<div class="photo" style="height:530px"><span class="origin">camera · 14:02</span></div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;height:120px"><div class="photo b"></div><div class="photo c"></div><div style="border-radius:10px;overflow:hidden;border:1.5px solid var(--contour)"><img src="assets/map-profile.svg" alt="" style="width:100%;height:100%;object-fit:cover;object-position:60% 10%"></div><div></div></div>
+</div>
+<div style="position:absolute;right:0;width:400px;top:0;bottom:0;background:var(--sheet);border-left:1.5px solid var(--contour);padding:30px 22px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><h2 class="d" style="font-size:34px">Berrow</h2><span class="mono muted" style="font-size:15px">20 Oct 2025</span></div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="tag h">held · brief</span><span class="muted" style="font-size:15px">only one photo here</span></div>
+<span class="mono muted" style="font-size:13px">1 photo · own camera · evidence thin</span>
+<div class="g4"><span class="chip">1<small>transit</small></span><span class="chip">2<small>minimal visit</small></span><span class="chip">3<small>good visit</small></span><span class="chip">4<small>worked here</small></span><span class="chip">5<small>lived here</small></span><span class="chip">6<small>travelguru</small></span><span class="chip">no<small>not there</small></span><span class="chip">?<small>don't remember</small></span></div>
+<span class="muted" style="font-size:13px">Transit is saved but does not mark the region.</span>
+<span class="muted" style="font-size:15px">Anything you want to say about it?</span><div class="w" style="height:110px;background:var(--atlas)"></div>
+<div style="flex:1"></div>
+<div style="display:flex;gap:12px"><span class="btn sec" style="flex:1">‹ Previous</span><span class="btn sec" style="flex:1">Next ›</span></div>
+</div>
+</div></div><div class="lbl"><b>iPad 13" landscape</b> · 1376×1032<br><span class="mono muted">wide</span> · list | photos | answers</div></div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":3000,"height":1020}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profile</title>
+<link rel="stylesheet" href="brand.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&amp;family=Atkinson+Hyperlegible+Next:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="wf scr" style="width:390px;height:844px;padding:52px 16px 0;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;justify-content:space-between;align-items:center"><span style="width:44px"></span><span class="grab"></span><span class="back" style="font-weight:600">Done</span></div>
+<div style="display:flex;align-items:center;gap:12px">
+<span class="avatar" style="width:52px;height:52px;font-size:19px">[A]</span>
+<span style="display:flex;flex-direction:column;gap:2px"><b class="d" style="font-size:24px">[Account name]</b><span class="mono muted" style="font-size:12px">id [n] · snapshot [date]</span></span>
+</div>
+<div class="block"><b>1 open journal entry.</b> Writes are blocked. A write on [date] got no answer. <span style="text-decoration:underline">Review it ›</span></div>
+<a href="ProfileMap.dc.html" class="card" style="display:flex;flex-direction:column;gap:10px;padding:12px 14px;text-decoration:none;color:var(--ink)">
+<div style="display:flex;justify-content:space-between">
+<span style="display:flex;flex-direction:column;align-items:center"><b class="d" style="font-size:20px">[n]</b><span class="lab" style="font-size:9.5px">UN /193</span></span>
+<span style="display:flex;flex-direction:column;align-items:center"><b class="d" style="font-size:20px">[n]</b><span class="lab" style="font-size:9.5px">ATLAS</span></span>
+<span style="display:flex;flex-direction:column;align-items:center"><b class="d" style="font-size:20px">[n]</b><span class="lab" style="font-size:9.5px">NM /1381</span></span>
+<span style="display:flex;flex-direction:column;align-items:center"><b class="d" style="font-size:20px">#[r]</b><span class="lab" style="font-size:9.5px">Rank</span></span>
+<span style="display:flex;flex-direction:column;align-items:center"><b class="d" style="font-size:20px">[n]</b><span class="lab" style="font-size:9.5px">DARE</span></span>
+<span style="display:flex;flex-direction:column;align-items:center"><b class="d" style="font-size:20px">[n]</b><span class="lab" style="font-size:9.5px">KYE</span></span>
+</div>
+<div style="height:96px;border-radius:9px;overflow:hidden;position:relative;border:1.5px solid var(--contour)"><img src="assets/map-profile.svg" alt="" style="width:100%;height:100%;object-fit:cover;object-position:40% 20%"><span class="mono" style="position:absolute;right:8px;bottom:8px;font-size:12px;font-weight:500;background:var(--sheet);border:1.5px solid var(--contour);padding:4px 8px;border-radius:6px">Profile map ›</span></div>
+</a>
+<div class="rows">
+<a href="Proof.dc.html" class="row"><span>Proof for verification</span><span class="muted">›</span></a>
+<div class="row"><span>Travel history for a form</span><span class="muted">›</span></div>
+<div class="row"><span>Profile card</span><span class="muted">›</span></div>
+</div>
+<div class="card" style="padding:10px 14px;display:flex;flex-direction:column;gap:7px">
+<div style="display:flex;justify-content:space-between;font-size:15px"><span>Sources</span><span class="muted">›</span></div>
+<div style="display:flex;align-items:center;gap:8px"><span class="mono muted" style="font-size:11px;width:64px">Photos</span><span style="flex:1;height:8px;border-radius:2px;background:linear-gradient(90deg,var(--code-bg) 0 38%,var(--river) 38% 100%)"></span></div>
+<div style="display:flex;align-items:center;gap:8px"><span class="mono muted" style="font-size:11px;width:64px">track.csv</span><span style="flex:1;height:8px;border-radius:2px;background:linear-gradient(90deg,var(--river) 0 76%,var(--code-bg) 76% 100%)"></span></div>
+<span class="muted" style="font-size:12px">Grey: years a source cannot see. That is not "nowhere".</span>
+</div>
+<div class="rows">
+<div class="row"><span>Journals and past runs</span><span class="mono" style="font-size:12px;color:var(--parcel-ink);font-weight:500">1 open ›</span></div>
+<div class="row"><span>Forget token</span><span class="muted" style="font-size:12px">log out on the site to revoke</span></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
