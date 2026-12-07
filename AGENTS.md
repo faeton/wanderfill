@@ -58,7 +58,10 @@ politely constructing a fabrication.
 ## 0a. The first session with someone new
 
 When somebody opens this repository and says "set me up", "onboard me" or "what
-can this do", take them through these steps in this order. Setup writes files on
+can this do", or asks you to clone it and set them up, take them through these
+steps in this order. The website gives a newcomer one sentence to paste, "Clone
+https://github.com/faeton/wanderfill and set me up", so every detail below is
+yours to know, not theirs to say. Setup writes files on
 their machine and changes nothing on their NomadMania profile: nothing is sent to
 it until they have said yes to a plan, so the session can end at any step with
 nothing written. Carry on by yourself until you need something from them, and say
@@ -70,15 +73,24 @@ what the next step is when you stop.
    `~/Pictures`), say so before anything else. A token pasted to you there
    would be a leak. Tell them to open Claude Code or Codex in a clone on that
    Mac instead (README, "Working with an AI agent").
+   If you cloned it at their request, the session began outside the clone and
+   this file did not load by itself: work inside the clone from here on, and tell
+   them to open their next session in that folder, where it loads on its own and
+   they can simply ask for what they want.
 1. **Tell them what this is, in three lines.** It is an unofficial client for
    NomadMania's undocumented API. It writes to their real, publicly ranked
    profile. NomadMania may suspend accounts at its discretion, and that risk is
    theirs. Nothing is written without a plan they have read and a yes from them.
    If they came to add places they did not visit, this is the wrong tool (README,
    "Don't use this to cheat"); say so and stop.
-2. **Install.** Check whether `.venv/bin/wanderfill --version` runs. If not, check
-   `python3 --version` (3.10 or later), then run
-   `python3 -m venv .venv && .venv/bin/pip install -e ".[all]"`. Use
+2. **Install.** Check whether `.venv/bin/wanderfill --version` runs. If not, find
+   a Python 3.10 or later. On a Mac, `python3` is usually Apple's 3.9, which is
+   too old, so try `python3.13`, `python3.12`, `python3.11` and `python3.10`
+   (`--version` on each) before `python3`. If none is there, stop and send them to
+   the website's "Get started" step 3 (the python.org installer, which they run
+   themselves); a missing git is step 2 there (`xcode-select --install` opens a
+   dialog only they can click). Then run
+   `<that python> -m venv .venv && .venv/bin/pip install -e ".[all]"`. Use
    `.venv/bin/wanderfill` for every command after that: an activated shell does
    not last from one of your commands to the next. The package is not on PyPI:
    `pip install wanderfill` installs nothing, or somebody else's package.

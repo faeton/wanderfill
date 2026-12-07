@@ -13,6 +13,9 @@ as a card.
 New here? Read [What you need](#what-you-need), then [Install](#install) and
 [First steps](#first-steps). The rest of this file is reference.
 
+**AI agents: read [`AGENTS.md`](AGENTS.md) before doing anything else.** Someone who
+asked you to clone this and set them up wants its section 0a.
+
 > **Unofficial and unaffiliated.** NomadMania is a trademark of NomadMania OÜ.
 > This project is not affiliated with, endorsed by, or supported by NomadMania.
 > Please do not contact them about bugs in this tool.
@@ -28,7 +31,9 @@ New here? Read [What you need](#what-you-need), then [Install](#install) and
   own is not enough: the photos have to be in the library of the Mac you run
   this on, which with iCloud Photos happens by itself once it has synced. The
   terminal app may need Full Disk Access (System Settings → Privacy & Security).
-- **Python 3.10 or later, and git.** `python3 --version` says which Python you have.
+- **Python 3.10 or later, and git.** The `python3` that macOS provides is 3.9, too old:
+  install 3.13 from [python.org](https://www.python.org/downloads/macos/). `xcode-select --install`
+  gives you git.
 - **A NomadMania account**, logged in in a browser, to copy the token from.
 - **An AI agent, if you want one; it is optional.** It has to run on that same
   Mac with a shell: Claude Code (in a terminal, the desktop app or an IDE) or
@@ -73,9 +78,9 @@ package. Install from a clone, which is also where an AI agent finds its
 instructions:
 
 ```bash
-python3 --version                  # 3.10 or later
+python3.13 --version               # 3.10 or later; macOS's own python3 is 3.9
 git clone https://github.com/faeton/wanderfill && cd wanderfill
-python3 -m venv .venv && .venv/bin/pip install -e ".[all]"
+python3.13 -m venv .venv && .venv/bin/pip install -e ".[all]"
 source .venv/bin/activate          # or type .venv/bin/wanderfill each time
 wanderfill --version
 ```
