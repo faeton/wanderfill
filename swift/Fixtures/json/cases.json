@@ -1,0 +1,2189 @@
+{
+ "python": "3.13.5",
+ "cases": [
+  {
+   "input": "bnVsbA==",
+   "outputs": {
+    "plan": {
+     "bytes": "bnVsbA=="
+    },
+    "list": {
+     "bytes": "bnVsbA=="
+    },
+    "canonical": {
+     "bytes": "bnVsbA=="
+    },
+    "hashMaterial": {
+     "bytes": "bnVsbA=="
+    },
+    "journal": {
+     "bytes": "bnVsbAo="
+    },
+    "report": {
+     "bytes": "bnVsbA=="
+    },
+    "answers": {
+     "bytes": "bnVsbA=="
+    },
+    "stats": {
+     "bytes": "bnVsbAo="
+    },
+    "requestBody": {
+     "bytes": "bnVsbA=="
+    }
+   }
+  },
+  {
+   "input": "dHJ1ZQ==",
+   "outputs": {
+    "plan": {
+     "bytes": "dHJ1ZQ=="
+    },
+    "list": {
+     "bytes": "dHJ1ZQ=="
+    },
+    "canonical": {
+     "bytes": "dHJ1ZQ=="
+    },
+    "hashMaterial": {
+     "bytes": "dHJ1ZQ=="
+    },
+    "journal": {
+     "bytes": "dHJ1ZQo="
+    },
+    "report": {
+     "bytes": "dHJ1ZQ=="
+    },
+    "answers": {
+     "bytes": "dHJ1ZQ=="
+    },
+    "stats": {
+     "bytes": "dHJ1ZQo="
+    },
+    "requestBody": {
+     "bytes": "dHJ1ZQ=="
+    }
+   }
+  },
+  {
+   "input": "ZmFsc2U=",
+   "outputs": {
+    "plan": {
+     "bytes": "ZmFsc2U="
+    },
+    "list": {
+     "bytes": "ZmFsc2U="
+    },
+    "canonical": {
+     "bytes": "ZmFsc2U="
+    },
+    "hashMaterial": {
+     "bytes": "ZmFsc2U="
+    },
+    "journal": {
+     "bytes": "ZmFsc2UK"
+    },
+    "report": {
+     "bytes": "ZmFsc2U="
+    },
+    "answers": {
+     "bytes": "ZmFsc2U="
+    },
+    "stats": {
+     "bytes": "ZmFsc2UK"
+    },
+    "requestBody": {
+     "bytes": "ZmFsc2U="
+    }
+   }
+  },
+  {
+   "input": "MA==",
+   "outputs": {
+    "plan": {
+     "bytes": "MA=="
+    },
+    "list": {
+     "bytes": "MA=="
+    },
+    "canonical": {
+     "bytes": "MA=="
+    },
+    "hashMaterial": {
+     "bytes": "MA=="
+    },
+    "journal": {
+     "bytes": "MAo="
+    },
+    "report": {
+     "bytes": "MA=="
+    },
+    "answers": {
+     "bytes": "MA=="
+    },
+    "stats": {
+     "bytes": "MAo="
+    },
+    "requestBody": {
+     "bytes": "MA=="
+    }
+   }
+  },
+  {
+   "input": "LTA=",
+   "outputs": {
+    "plan": {
+     "bytes": "MA=="
+    },
+    "list": {
+     "bytes": "MA=="
+    },
+    "canonical": {
+     "bytes": "MA=="
+    },
+    "hashMaterial": {
+     "bytes": "MA=="
+    },
+    "journal": {
+     "bytes": "MAo="
+    },
+    "report": {
+     "bytes": "MA=="
+    },
+    "answers": {
+     "bytes": "MA=="
+    },
+    "stats": {
+     "bytes": "MAo="
+    },
+    "requestBody": {
+     "bytes": "MA=="
+    }
+   }
+  },
+  {
+   "input": "MQ==",
+   "outputs": {
+    "plan": {
+     "bytes": "MQ=="
+    },
+    "list": {
+     "bytes": "MQ=="
+    },
+    "canonical": {
+     "bytes": "MQ=="
+    },
+    "hashMaterial": {
+     "bytes": "MQ=="
+    },
+    "journal": {
+     "bytes": "MQo="
+    },
+    "report": {
+     "bytes": "MQ=="
+    },
+    "answers": {
+     "bytes": "MQ=="
+    },
+    "stats": {
+     "bytes": "MQo="
+    },
+    "requestBody": {
+     "bytes": "MQ=="
+    }
+   }
+  },
+  {
+   "input": "LTE=",
+   "outputs": {
+    "plan": {
+     "bytes": "LTE="
+    },
+    "list": {
+     "bytes": "LTE="
+    },
+    "canonical": {
+     "bytes": "LTE="
+    },
+    "hashMaterial": {
+     "bytes": "LTE="
+    },
+    "journal": {
+     "bytes": "LTEK"
+    },
+    "report": {
+     "bytes": "LTE="
+    },
+    "answers": {
+     "bytes": "LTE="
+    },
+    "stats": {
+     "bytes": "LTEK"
+    },
+    "requestBody": {
+     "bytes": "LTE="
+    }
+   }
+  },
+  {
+   "input": "OTIyMzM3MjAzNjg1NDc3NTgwNw==",
+   "outputs": {
+    "plan": {
+     "bytes": "OTIyMzM3MjAzNjg1NDc3NTgwNw=="
+    },
+    "list": {
+     "bytes": "OTIyMzM3MjAzNjg1NDc3NTgwNw=="
+    },
+    "canonical": {
+     "bytes": "OTIyMzM3MjAzNjg1NDc3NTgwNw=="
+    },
+    "hashMaterial": {
+     "bytes": "OTIyMzM3MjAzNjg1NDc3NTgwNw=="
+    },
+    "journal": {
+     "bytes": "OTIyMzM3MjAzNjg1NDc3NTgwNwo="
+    },
+    "report": {
+     "bytes": "OTIyMzM3MjAzNjg1NDc3NTgwNw=="
+    },
+    "answers": {
+     "bytes": "OTIyMzM3MjAzNjg1NDc3NTgwNw=="
+    },
+    "stats": {
+     "bytes": "OTIyMzM3MjAzNjg1NDc3NTgwNwo="
+    },
+    "requestBody": {
+     "bytes": "OTIyMzM3MjAzNjg1NDc3NTgwNw=="
+    }
+   }
+  },
+  {
+   "input": "LTkyMjMzNzIwMzY4NTQ3NzU4MDg=",
+   "outputs": {
+    "plan": {
+     "bytes": "LTkyMjMzNzIwMzY4NTQ3NzU4MDg="
+    },
+    "list": {
+     "bytes": "LTkyMjMzNzIwMzY4NTQ3NzU4MDg="
+    },
+    "canonical": {
+     "bytes": "LTkyMjMzNzIwMzY4NTQ3NzU4MDg="
+    },
+    "hashMaterial": {
+     "bytes": "LTkyMjMzNzIwMzY4NTQ3NzU4MDg="
+    },
+    "journal": {
+     "bytes": "LTkyMjMzNzIwMzY4NTQ3NzU4MDgK"
+    },
+    "report": {
+     "bytes": "LTkyMjMzNzIwMzY4NTQ3NzU4MDg="
+    },
+    "answers": {
+     "bytes": "LTkyMjMzNzIwMzY4NTQ3NzU4MDg="
+    },
+    "stats": {
+     "bytes": "LTkyMjMzNzIwMzY4NTQ3NzU4MDgK"
+    },
+    "requestBody": {
+     "bytes": "LTkyMjMzNzIwMzY4NTQ3NzU4MDg="
+    }
+   }
+  },
+  {
+   "input": "OTIyMzM3MjAzNjg1NDc3NTgwOA==",
+   "outputs": {
+    "plan": {
+     "bytes": "OTIyMzM3MjAzNjg1NDc3NTgwOA=="
+    },
+    "list": {
+     "bytes": "OTIyMzM3MjAzNjg1NDc3NTgwOA=="
+    },
+    "canonical": {
+     "bytes": "OTIyMzM3MjAzNjg1NDc3NTgwOA=="
+    },
+    "hashMaterial": {
+     "bytes": "OTIyMzM3MjAzNjg1NDc3NTgwOA=="
+    },
+    "journal": {
+     "bytes": "OTIyMzM3MjAzNjg1NDc3NTgwOAo="
+    },
+    "report": {
+     "bytes": "OTIyMzM3MjAzNjg1NDc3NTgwOA=="
+    },
+    "answers": {
+     "bytes": "OTIyMzM3MjAzNjg1NDc3NTgwOA=="
+    },
+    "stats": {
+     "bytes": "OTIyMzM3MjAzNjg1NDc3NTgwOAo="
+    },
+    "requestBody": {
+     "bytes": "OTIyMzM3MjAzNjg1NDc3NTgwOA=="
+    }
+   }
+  },
+  {
+   "input": "LTkyMjMzNzIwMzY4NTQ3NzU4MDk=",
+   "outputs": {
+    "plan": {
+     "bytes": "LTkyMjMzNzIwMzY4NTQ3NzU4MDk="
+    },
+    "list": {
+     "bytes": "LTkyMjMzNzIwMzY4NTQ3NzU4MDk="
+    },
+    "canonical": {
+     "bytes": "LTkyMjMzNzIwMzY4NTQ3NzU4MDk="
+    },
+    "hashMaterial": {
+     "bytes": "LTkyMjMzNzIwMzY4NTQ3NzU4MDk="
+    },
+    "journal": {
+     "bytes": "LTkyMjMzNzIwMzY4NTQ3NzU4MDkK"
+    },
+    "report": {
+     "bytes": "LTkyMjMzNzIwMzY4NTQ3NzU4MDk="
+    },
+    "answers": {
+     "bytes": "LTkyMjMzNzIwMzY4NTQ3NzU4MDk="
+    },
+    "stats": {
+     "bytes": "LTkyMjMzNzIwMzY4NTQ3NzU4MDkK"
+    },
+    "requestBody": {
+     "bytes": "LTkyMjMzNzIwMzY4NTQ3NzU4MDk="
+    }
+   }
+  },
+  {
+   "input": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkw",
+   "outputs": {
+    "plan": {
+     "bytes": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkw"
+    },
+    "list": {
+     "bytes": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkw"
+    },
+    "canonical": {
+     "bytes": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkw"
+    },
+    "hashMaterial": {
+     "bytes": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkw"
+    },
+    "journal": {
+     "bytes": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwCg=="
+    },
+    "report": {
+     "bytes": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkw"
+    },
+    "answers": {
+     "bytes": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkw"
+    },
+    "stats": {
+     "bytes": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwCg=="
+    },
+    "requestBody": {
+     "bytes": "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkw"
+    }
+   }
+  },
+  {
+   "input": "MS4w",
+   "outputs": {
+    "plan": {
+     "bytes": "MS4w"
+    },
+    "list": {
+     "bytes": "MS4w"
+    },
+    "canonical": {
+     "bytes": "MS4w"
+    },
+    "hashMaterial": {
+     "bytes": "MS4w"
+    },
+    "journal": {
+     "bytes": "MS4wCg=="
+    },
+    "report": {
+     "bytes": "MS4w"
+    },
+    "answers": {
+     "bytes": "MS4w"
+    },
+    "stats": {
+     "bytes": "MS4wCg=="
+    },
+    "requestBody": {
+     "bytes": "MS4w"
+    }
+   }
+  },
+  {
+   "input": "LTAuMA==",
+   "outputs": {
+    "plan": {
+     "bytes": "LTAuMA=="
+    },
+    "list": {
+     "bytes": "LTAuMA=="
+    },
+    "canonical": {
+     "bytes": "LTAuMA=="
+    },
+    "hashMaterial": {
+     "bytes": "LTAuMA=="
+    },
+    "journal": {
+     "bytes": "LTAuMAo="
+    },
+    "report": {
+     "bytes": "LTAuMA=="
+    },
+    "answers": {
+     "bytes": "LTAuMA=="
+    },
+    "stats": {
+     "bytes": "LTAuMAo="
+    },
+    "requestBody": {
+     "bytes": "LTAuMA=="
+    }
+   }
+  },
+  {
+   "input": "MC4w",
+   "outputs": {
+    "plan": {
+     "bytes": "MC4w"
+    },
+    "list": {
+     "bytes": "MC4w"
+    },
+    "canonical": {
+     "bytes": "MC4w"
+    },
+    "hashMaterial": {
+     "bytes": "MC4w"
+    },
+    "journal": {
+     "bytes": "MC4wCg=="
+    },
+    "report": {
+     "bytes": "MC4w"
+    },
+    "answers": {
+     "bytes": "MC4w"
+    },
+    "stats": {
+     "bytes": "MC4wCg=="
+    },
+    "requestBody": {
+     "bytes": "MC4w"
+    }
+   }
+  },
+  {
+   "input": "MWU1",
+   "outputs": {
+    "plan": {
+     "bytes": "MTAwMDAwLjA="
+    },
+    "list": {
+     "bytes": "MTAwMDAwLjA="
+    },
+    "canonical": {
+     "bytes": "MTAwMDAwLjA="
+    },
+    "hashMaterial": {
+     "bytes": "MTAwMDAwLjA="
+    },
+    "journal": {
+     "bytes": "MTAwMDAwLjAK"
+    },
+    "report": {
+     "bytes": "MTAwMDAwLjA="
+    },
+    "answers": {
+     "bytes": "MTAwMDAwLjA="
+    },
+    "stats": {
+     "bytes": "MTAwMDAwLjAK"
+    },
+    "requestBody": {
+     "bytes": "MTAwMDAwLjA="
+    }
+   }
+  },
+  {
+   "input": "MUUtNQ==",
+   "outputs": {
+    "plan": {
+     "bytes": "MWUtMDU="
+    },
+    "list": {
+     "bytes": "MWUtMDU="
+    },
+    "canonical": {
+     "bytes": "MWUtMDU="
+    },
+    "hashMaterial": {
+     "bytes": "MWUtMDU="
+    },
+    "journal": {
+     "bytes": "MWUtMDUK"
+    },
+    "report": {
+     "bytes": "MWUtMDU="
+    },
+    "answers": {
+     "bytes": "MWUtMDU="
+    },
+    "stats": {
+     "bytes": "MWUtMDUK"
+    },
+    "requestBody": {
+     "bytes": "MWUtMDU="
+    }
+   }
+  },
+  {
+   "input": "MC4x",
+   "outputs": {
+    "plan": {
+     "bytes": "MC4x"
+    },
+    "list": {
+     "bytes": "MC4x"
+    },
+    "canonical": {
+     "bytes": "MC4x"
+    },
+    "hashMaterial": {
+     "bytes": "MC4x"
+    },
+    "journal": {
+     "bytes": "MC4xCg=="
+    },
+    "report": {
+     "bytes": "MC4x"
+    },
+    "answers": {
+     "bytes": "MC4x"
+    },
+    "stats": {
+     "bytes": "MC4xCg=="
+    },
+    "requestBody": {
+     "bytes": "MC4x"
+    }
+   }
+  },
+  {
+   "input": "MWU0MDA=",
+   "outputs": {
+    "plan": {
+     "bytes": "SW5maW5pdHk="
+    },
+    "list": {
+     "error": "ValueError",
+     "message": "Out of range float values are not JSON compliant: inf"
+    },
+    "canonical": {
+     "error": "ValueError",
+     "message": "Out of range float values are not JSON compliant: inf"
+    },
+    "hashMaterial": {
+     "bytes": "SW5maW5pdHk="
+    },
+    "journal": {
+     "bytes": "SW5maW5pdHkK"
+    },
+    "report": {
+     "bytes": "SW5maW5pdHk="
+    },
+    "answers": {
+     "bytes": "SW5maW5pdHk="
+    },
+    "stats": {
+     "bytes": "SW5maW5pdHkK"
+    },
+    "requestBody": {
+     "bytes": "SW5maW5pdHk="
+    }
+   }
+  },
+  {
+   "input": "LTFlNDAw",
+   "outputs": {
+    "plan": {
+     "bytes": "LUluZmluaXR5"
+    },
+    "list": {
+     "error": "ValueError",
+     "message": "Out of range float values are not JSON compliant: -inf"
+    },
+    "canonical": {
+     "error": "ValueError",
+     "message": "Out of range float values are not JSON compliant: -inf"
+    },
+    "hashMaterial": {
+     "bytes": "LUluZmluaXR5"
+    },
+    "journal": {
+     "bytes": "LUluZmluaXR5Cg=="
+    },
+    "report": {
+     "bytes": "LUluZmluaXR5"
+    },
+    "answers": {
+     "bytes": "LUluZmluaXR5"
+    },
+    "stats": {
+     "bytes": "LUluZmluaXR5Cg=="
+    },
+    "requestBody": {
+     "bytes": "LUluZmluaXR5"
+    }
+   }
+  },
+  {
+   "input": "TmFO",
+   "outputs": {
+    "plan": {
+     "bytes": "TmFO"
+    },
+    "list": {
+     "error": "ValueError",
+     "message": "Out of range float values are not JSON compliant: nan"
+    },
+    "canonical": {
+     "error": "ValueError",
+     "message": "Out of range float values are not JSON compliant: nan"
+    },
+    "hashMaterial": {
+     "bytes": "TmFO"
+    },
+    "journal": {
+     "bytes": "TmFOCg=="
+    },
+    "report": {
+     "bytes": "TmFO"
+    },
+    "answers": {
+     "bytes": "TmFO"
+    },
+    "stats": {
+     "bytes": "TmFOCg=="
+    },
+    "requestBody": {
+     "bytes": "TmFO"
+    }
+   }
+  },
+  {
+   "input": "SW5maW5pdHk=",
+   "outputs": {
+    "plan": {
+     "bytes": "SW5maW5pdHk="
+    },
+    "list": {
+     "error": "ValueError",
+     "message": "Out of range float values are not JSON compliant: inf"
+    },
+    "canonical": {
+     "error": "ValueError",
+     "message": "Out of range float values are not JSON compliant: inf"
+    },
+    "hashMaterial": {
+     "bytes": "SW5maW5pdHk="
+    },
+    "journal": {
+     "bytes": "SW5maW5pdHkK"
+    },
+    "report": {
+     "bytes": "SW5maW5pdHk="
+    },
+    "answers": {
+     "bytes": "SW5maW5pdHk="
+    },
+    "stats": {
+     "bytes": "SW5maW5pdHkK"
+    },
+    "requestBody": {
+     "bytes": "SW5maW5pdHk="
+    }
+   }
+  },
+  {
+   "input": "LUluZmluaXR5",
+   "outputs": {
+    "plan": {
+     "bytes": "LUluZmluaXR5"
+    },
+    "list": {
+     "error": "ValueError",
+     "message": "Out of range float values are not JSON compliant: -inf"
+    },
+    "canonical": {
+     "error": "ValueError",
+     "message": "Out of range float values are not JSON compliant: -inf"
+    },
+    "hashMaterial": {
+     "bytes": "LUluZmluaXR5"
+    },
+    "journal": {
+     "bytes": "LUluZmluaXR5Cg=="
+    },
+    "report": {
+     "bytes": "LUluZmluaXR5"
+    },
+    "answers": {
+     "bytes": "LUluZmluaXR5"
+    },
+    "stats": {
+     "bytes": "LUluZmluaXR5Cg=="
+    },
+    "requestBody": {
+     "bytes": "LUluZmluaXR5"
+    }
+   }
+  },
+  {
+   "input": "Mi41ZS0xMA==",
+   "outputs": {
+    "plan": {
+     "bytes": "Mi41ZS0xMA=="
+    },
+    "list": {
+     "bytes": "Mi41ZS0xMA=="
+    },
+    "canonical": {
+     "bytes": "Mi41ZS0xMA=="
+    },
+    "hashMaterial": {
+     "bytes": "Mi41ZS0xMA=="
+    },
+    "journal": {
+     "bytes": "Mi41ZS0xMAo="
+    },
+    "report": {
+     "bytes": "Mi41ZS0xMA=="
+    },
+    "answers": {
+     "bytes": "Mi41ZS0xMA=="
+    },
+    "stats": {
+     "bytes": "Mi41ZS0xMAo="
+    },
+    "requestBody": {
+     "bytes": "Mi41ZS0xMA=="
+    }
+   }
+  },
+  {
+   "input": "MWUxNg==",
+   "outputs": {
+    "plan": {
+     "bytes": "MWUrMTY="
+    },
+    "list": {
+     "bytes": "MWUrMTY="
+    },
+    "canonical": {
+     "bytes": "MWUrMTY="
+    },
+    "hashMaterial": {
+     "bytes": "MWUrMTY="
+    },
+    "journal": {
+     "bytes": "MWUrMTYK"
+    },
+    "report": {
+     "bytes": "MWUrMTY="
+    },
+    "answers": {
+     "bytes": "MWUrMTY="
+    },
+    "stats": {
+     "bytes": "MWUrMTYK"
+    },
+    "requestBody": {
+     "bytes": "MWUrMTY="
+    }
+   }
+  },
+  {
+   "input": "MWUxNQ==",
+   "outputs": {
+    "plan": {
+     "bytes": "MTAwMDAwMDAwMDAwMDAwMC4w"
+    },
+    "list": {
+     "bytes": "MTAwMDAwMDAwMDAwMDAwMC4w"
+    },
+    "canonical": {
+     "bytes": "MTAwMDAwMDAwMDAwMDAwMC4w"
+    },
+    "hashMaterial": {
+     "bytes": "MTAwMDAwMDAwMDAwMDAwMC4w"
+    },
+    "journal": {
+     "bytes": "MTAwMDAwMDAwMDAwMDAwMC4wCg=="
+    },
+    "report": {
+     "bytes": "MTAwMDAwMDAwMDAwMDAwMC4w"
+    },
+    "answers": {
+     "bytes": "MTAwMDAwMDAwMDAwMDAwMC4w"
+    },
+    "stats": {
+     "bytes": "MTAwMDAwMDAwMDAwMDAwMC4wCg=="
+    },
+    "requestBody": {
+     "bytes": "MTAwMDAwMDAwMDAwMDAwMC4w"
+    }
+   }
+  },
+  {
+   "input": "MTIzNDU2Ljc4OQ==",
+   "outputs": {
+    "plan": {
+     "bytes": "MTIzNDU2Ljc4OQ=="
+    },
+    "list": {
+     "bytes": "MTIzNDU2Ljc4OQ=="
+    },
+    "canonical": {
+     "bytes": "MTIzNDU2Ljc4OQ=="
+    },
+    "hashMaterial": {
+     "bytes": "MTIzNDU2Ljc4OQ=="
+    },
+    "journal": {
+     "bytes": "MTIzNDU2Ljc4OQo="
+    },
+    "report": {
+     "bytes": "MTIzNDU2Ljc4OQ=="
+    },
+    "answers": {
+     "bytes": "MTIzNDU2Ljc4OQ=="
+    },
+    "stats": {
+     "bytes": "MTIzNDU2Ljc4OQo="
+    },
+    "requestBody": {
+     "bytes": "MTIzNDU2Ljc4OQ=="
+    }
+   }
+  },
+  {
+   "input": "NWUtMzI0",
+   "outputs": {
+    "plan": {
+     "bytes": "NWUtMzI0"
+    },
+    "list": {
+     "bytes": "NWUtMzI0"
+    },
+    "canonical": {
+     "bytes": "NWUtMzI0"
+    },
+    "hashMaterial": {
+     "bytes": "NWUtMzI0"
+    },
+    "journal": {
+     "bytes": "NWUtMzI0Cg=="
+    },
+    "report": {
+     "bytes": "NWUtMzI0"
+    },
+    "answers": {
+     "bytes": "NWUtMzI0"
+    },
+    "stats": {
+     "bytes": "NWUtMzI0Cg=="
+    },
+    "requestBody": {
+     "bytes": "NWUtMzI0"
+    }
+   }
+  },
+  {
+   "input": "MS43OTc2OTMxMzQ4NjIzMTU3ZTMwOA==",
+   "outputs": {
+    "plan": {
+     "bytes": "MS43OTc2OTMxMzQ4NjIzMTU3ZSszMDg="
+    },
+    "list": {
+     "bytes": "MS43OTc2OTMxMzQ4NjIzMTU3ZSszMDg="
+    },
+    "canonical": {
+     "bytes": "MS43OTc2OTMxMzQ4NjIzMTU3ZSszMDg="
+    },
+    "hashMaterial": {
+     "bytes": "MS43OTc2OTMxMzQ4NjIzMTU3ZSszMDg="
+    },
+    "journal": {
+     "bytes": "MS43OTc2OTMxMzQ4NjIzMTU3ZSszMDgK"
+    },
+    "report": {
+     "bytes": "MS43OTc2OTMxMzQ4NjIzMTU3ZSszMDg="
+    },
+    "answers": {
+     "bytes": "MS43OTc2OTMxMzQ4NjIzMTU3ZSszMDg="
+    },
+    "stats": {
+     "bytes": "MS43OTc2OTMxMzQ4NjIzMTU3ZSszMDgK"
+    },
+    "requestBody": {
+     "bytes": "MS43OTc2OTMxMzQ4NjIzMTU3ZSszMDg="
+    }
+   }
+  },
+  {
+   "input": "MC4wMDAx",
+   "outputs": {
+    "plan": {
+     "bytes": "MC4wMDAx"
+    },
+    "list": {
+     "bytes": "MC4wMDAx"
+    },
+    "canonical": {
+     "bytes": "MC4wMDAx"
+    },
+    "hashMaterial": {
+     "bytes": "MC4wMDAx"
+    },
+    "journal": {
+     "bytes": "MC4wMDAxCg=="
+    },
+    "report": {
+     "bytes": "MC4wMDAx"
+    },
+    "answers": {
+     "bytes": "MC4wMDAx"
+    },
+    "stats": {
+     "bytes": "MC4wMDAxCg=="
+    },
+    "requestBody": {
+     "bytes": "MC4wMDAx"
+    }
+   }
+  },
+  {
+   "input": "MC4wMDAwMQ==",
+   "outputs": {
+    "plan": {
+     "bytes": "MWUtMDU="
+    },
+    "list": {
+     "bytes": "MWUtMDU="
+    },
+    "canonical": {
+     "bytes": "MWUtMDU="
+    },
+    "hashMaterial": {
+     "bytes": "MWUtMDU="
+    },
+    "journal": {
+     "bytes": "MWUtMDUK"
+    },
+    "report": {
+     "bytes": "MWUtMDU="
+    },
+    "answers": {
+     "bytes": "MWUtMDU="
+    },
+    "stats": {
+     "bytes": "MWUtMDUK"
+    },
+    "requestBody": {
+     "bytes": "MWUtMDU="
+    }
+   }
+  },
+  {
+   "input": "MTAwLjA=",
+   "outputs": {
+    "plan": {
+     "bytes": "MTAwLjA="
+    },
+    "list": {
+     "bytes": "MTAwLjA="
+    },
+    "canonical": {
+     "bytes": "MTAwLjA="
+    },
+    "hashMaterial": {
+     "bytes": "MTAwLjA="
+    },
+    "journal": {
+     "bytes": "MTAwLjAK"
+    },
+    "report": {
+     "bytes": "MTAwLjA="
+    },
+    "answers": {
+     "bytes": "MTAwLjA="
+    },
+    "stats": {
+     "bytes": "MTAwLjAK"
+    },
+    "requestBody": {
+     "bytes": "MTAwLjA="
+    }
+   }
+  },
+  {
+   "input": "MWUyMg==",
+   "outputs": {
+    "plan": {
+     "bytes": "MWUrMjI="
+    },
+    "list": {
+     "bytes": "MWUrMjI="
+    },
+    "canonical": {
+     "bytes": "MWUrMjI="
+    },
+    "hashMaterial": {
+     "bytes": "MWUrMjI="
+    },
+    "journal": {
+     "bytes": "MWUrMjIK"
+    },
+    "report": {
+     "bytes": "MWUrMjI="
+    },
+    "answers": {
+     "bytes": "MWUrMjI="
+    },
+    "stats": {
+     "bytes": "MWUrMjIK"
+    },
+    "requestBody": {
+     "bytes": "MWUrMjI="
+    }
+   }
+  },
+  {
+   "input": "MTIzNDU2Nzg5MDEyMzQ1NjcuMA==",
+   "outputs": {
+    "plan": {
+     "bytes": "MS4yMzQ1Njc4OTAxMjM0NTY4ZSsxNg=="
+    },
+    "list": {
+     "bytes": "MS4yMzQ1Njc4OTAxMjM0NTY4ZSsxNg=="
+    },
+    "canonical": {
+     "bytes": "MS4yMzQ1Njc4OTAxMjM0NTY4ZSsxNg=="
+    },
+    "hashMaterial": {
+     "bytes": "MS4yMzQ1Njc4OTAxMjM0NTY4ZSsxNg=="
+    },
+    "journal": {
+     "bytes": "MS4yMzQ1Njc4OTAxMjM0NTY4ZSsxNgo="
+    },
+    "report": {
+     "bytes": "MS4yMzQ1Njc4OTAxMjM0NTY4ZSsxNg=="
+    },
+    "answers": {
+     "bytes": "MS4yMzQ1Njc4OTAxMjM0NTY4ZSsxNg=="
+    },
+    "stats": {
+     "bytes": "MS4yMzQ1Njc4OTAxMjM0NTY4ZSsxNgo="
+    },
+    "requestBody": {
+     "bytes": "MS4yMzQ1Njc4OTAxMjM0NTY4ZSsxNg=="
+    }
+   }
+  },
+  {
+   "input": "WzAuMSwgMWUxNiwgMWUxNSwgMTIzNDU2Ljc4OSwgNWUtMzI0LCAxZS01LCAwLjAwMDEsIDEwMC4wLCAtMi41ZS0xMCwgMy4wLCAxLjVlMzAwXQ==",
+   "outputs": {
+    "plan": {
+     "bytes": "WwogMC4xLAogMWUrMTYsCiAxMDAwMDAwMDAwMDAwMDAwLjAsCiAxMjM0NTYuNzg5LAogNWUtMzI0LAogMWUtMDUsCiAwLjAwMDEsCiAxMDAuMCwKIC0yLjVlLTEwLAogMy4wLAogMS41ZSszMDAKXQ=="
+    },
+    "list": {
+     "bytes": "WwogMC4xLAogMWUrMTYsCiAxMDAwMDAwMDAwMDAwMDAwLjAsCiAxMjM0NTYuNzg5LAogNWUtMzI0LAogMWUtMDUsCiAwLjAwMDEsCiAxMDAuMCwKIC0yLjVlLTEwLAogMy4wLAogMS41ZSszMDAKXQ=="
+    },
+    "canonical": {
+     "bytes": "WzAuMSwxZSsxNiwxMDAwMDAwMDAwMDAwMDAwLjAsMTIzNDU2Ljc4OSw1ZS0zMjQsMWUtMDUsMC4wMDAxLDEwMC4wLC0yLjVlLTEwLDMuMCwxLjVlKzMwMF0="
+    },
+    "hashMaterial": {
+     "bytes": "WzAuMSwgMWUrMTYsIDEwMDAwMDAwMDAwMDAwMDAuMCwgMTIzNDU2Ljc4OSwgNWUtMzI0LCAxZS0wNSwgMC4wMDAxLCAxMDAuMCwgLTIuNWUtMTAsIDMuMCwgMS41ZSszMDBd"
+    },
+    "journal": {
+     "bytes": "WzAuMSwgMWUrMTYsIDEwMDAwMDAwMDAwMDAwMDAuMCwgMTIzNDU2Ljc4OSwgNWUtMzI0LCAxZS0wNSwgMC4wMDAxLCAxMDAuMCwgLTIuNWUtMTAsIDMuMCwgMS41ZSszMDBdCg=="
+    },
+    "report": {
+     "bytes": "WwogMC4xLAogMWUrMTYsCiAxMDAwMDAwMDAwMDAwMDAwLjAsCiAxMjM0NTYuNzg5LAogNWUtMzI0LAogMWUtMDUsCiAwLjAwMDEsCiAxMDAuMCwKIC0yLjVlLTEwLAogMy4wLAogMS41ZSszMDAKXQ=="
+    },
+    "answers": {
+     "bytes": "WwogMC4xLAogMWUrMTYsCiAxMDAwMDAwMDAwMDAwMDAwLjAsCiAxMjM0NTYuNzg5LAogNWUtMzI0LAogMWUtMDUsCiAwLjAwMDEsCiAxMDAuMCwKIC0yLjVlLTEwLAogMy4wLAogMS41ZSszMDAKXQ=="
+    },
+    "stats": {
+     "bytes": "WwogMC4xLAogMWUrMTYsCiAxMDAwMDAwMDAwMDAwMDAwLjAsCiAxMjM0NTYuNzg5LAogNWUtMzI0LAogMWUtMDUsCiAwLjAwMDEsCiAxMDAuMCwKIC0yLjVlLTEwLAogMy4wLAogMS41ZSszMDAKXQo="
+    },
+    "requestBody": {
+     "bytes": "WzAuMSwgMWUrMTYsIDEwMDAwMDAwMDAwMDAwMDAuMCwgMTIzNDU2Ljc4OSwgNWUtMzI0LCAxZS0wNSwgMC4wMDAxLCAxMDAuMCwgLTIuNWUtMTAsIDMuMCwgMS41ZSszMDBd"
+    }
+   }
+  },
+  {
+   "input": "ImFcImJcXGNcL1xiXGZcblxyXHRcdTAwMDFcdTAwMWZcdTAwN2Yi",
+   "outputs": {
+    "plan": {
+     "bytes": "ImFcImJcXGMvXGJcZlxuXHJcdFx1MDAwMVx1MDAxZn8i"
+    },
+    "list": {
+     "bytes": "ImFcImJcXGMvXGJcZlxuXHJcdFx1MDAwMVx1MDAxZn8i"
+    },
+    "canonical": {
+     "bytes": "ImFcImJcXGMvXGJcZlxuXHJcdFx1MDAwMVx1MDAxZn8i"
+    },
+    "hashMaterial": {
+     "bytes": "ImFcImJcXGMvXGJcZlxuXHJcdFx1MDAwMVx1MDAxZlx1MDA3ZiI="
+    },
+    "journal": {
+     "bytes": "ImFcImJcXGMvXGJcZlxuXHJcdFx1MDAwMVx1MDAxZn8iCg=="
+    },
+    "report": {
+     "bytes": "ImFcImJcXGMvXGJcZlxuXHJcdFx1MDAwMVx1MDAxZlx1MDA3ZiI="
+    },
+    "answers": {
+     "bytes": "ImFcImJcXGMvXGJcZlxuXHJcdFx1MDAwMVx1MDAxZn8i"
+    },
+    "stats": {
+     "bytes": "ImFcImJcXGMvXGJcZlxuXHJcdFx1MDAwMVx1MDAxZn8iCg=="
+    },
+    "requestBody": {
+     "bytes": "ImFcImJcXGMvXGJcZlxuXHJcdFx1MDAwMVx1MDAxZlx1MDA3ZiI="
+    }
+   }
+  },
+  {
+   "input": "IsOpIOaXpeacrCDwn5iAIOKAqOKAqSA8PiYi",
+   "outputs": {
+    "plan": {
+     "bytes": "IsOpIOaXpeacrCDwn5iAIOKAqOKAqSA8PiYi"
+    },
+    "list": {
+     "bytes": "IsOpIOaXpeacrCDwn5iAIOKAqOKAqSA8PiYi"
+    },
+    "canonical": {
+     "bytes": "IsOpIOaXpeacrCDwn5iAIOKAqOKAqSA8PiYi"
+    },
+    "hashMaterial": {
+     "bytes": "Ilx1MDBlOSBcdTY1ZTVcdTY3MmMgXHVkODNkXHVkZTAwIFx1MjAyOFx1MjAyOSA8PiYi"
+    },
+    "journal": {
+     "bytes": "IsOpIOaXpeacrCDwn5iAIOKAqOKAqSA8PiYiCg=="
+    },
+    "report": {
+     "bytes": "Ilx1MDBlOSBcdTY1ZTVcdTY3MmMgXHVkODNkXHVkZTAwIFx1MjAyOFx1MjAyOSA8PiYi"
+    },
+    "answers": {
+     "bytes": "IsOpIOaXpeacrCDwn5iAIOKAqOKAqSA8PiYi"
+    },
+    "stats": {
+     "bytes": "IsOpIOaXpeacrCDwn5iAIOKAqOKAqSA8PiYiCg=="
+    },
+    "requestBody": {
+     "bytes": "Ilx1MDBlOSBcdTY1ZTVcdTY3MmMgXHVkODNkXHVkZTAwIFx1MjAyOFx1MjAyOSA8PiYi"
+    }
+   }
+  },
+  {
+   "input": "Ilx1ZDgzZFx1ZGUwMCI=",
+   "outputs": {
+    "plan": {
+     "bytes": "IvCfmIAi"
+    },
+    "list": {
+     "bytes": "IvCfmIAi"
+    },
+    "canonical": {
+     "bytes": "IvCfmIAi"
+    },
+    "hashMaterial": {
+     "bytes": "Ilx1ZDgzZFx1ZGUwMCI="
+    },
+    "journal": {
+     "bytes": "IvCfmIAiCg=="
+    },
+    "report": {
+     "bytes": "Ilx1ZDgzZFx1ZGUwMCI="
+    },
+    "answers": {
+     "bytes": "IvCfmIAi"
+    },
+    "stats": {
+     "bytes": "IvCfmIAiCg=="
+    },
+    "requestBody": {
+     "bytes": "Ilx1ZDgzZFx1ZGUwMCI="
+    }
+   }
+  },
+  {
+   "input": "Ilx1ZDgwMCI=",
+   "outputs": {
+    "plan": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\ud800' in position 1: surrogates not allowed"
+    },
+    "list": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\ud800' in position 1: surrogates not allowed"
+    },
+    "canonical": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\ud800' in position 1: surrogates not allowed"
+    },
+    "hashMaterial": {
+     "bytes": "Ilx1ZDgwMCI="
+    },
+    "journal": {
+     "bytes": "Ilx1ZDgwMCIK"
+    },
+    "report": {
+     "bytes": "Ilx1ZDgwMCI="
+    },
+    "answers": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\ud800' in position 1: surrogates not allowed"
+    },
+    "stats": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\ud800' in position 1: surrogates not allowed"
+    },
+    "requestBody": {
+     "bytes": "Ilx1ZDgwMCI="
+    }
+   }
+  },
+  {
+   "input": "Ilx1ZGMwMHgi",
+   "outputs": {
+    "plan": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\udc00' in position 1: surrogates not allowed"
+    },
+    "list": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\udc00' in position 1: surrogates not allowed"
+    },
+    "canonical": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\udc00' in position 1: surrogates not allowed"
+    },
+    "hashMaterial": {
+     "bytes": "Ilx1ZGMwMHgi"
+    },
+    "journal": {
+     "bytes": "Ilx1ZGMwMHgiCg=="
+    },
+    "report": {
+     "bytes": "Ilx1ZGMwMHgi"
+    },
+    "answers": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\udc00' in position 1: surrogates not allowed"
+    },
+    "stats": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\udc00' in position 1: surrogates not allowed"
+    },
+    "requestBody": {
+     "bytes": "Ilx1ZGMwMHgi"
+    }
+   }
+  },
+  {
+   "input": "Ilx1ZDgwMEEi",
+   "outputs": {
+    "plan": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\ud800' in position 1: surrogates not allowed"
+    },
+    "list": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\ud800' in position 1: surrogates not allowed"
+    },
+    "canonical": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\ud800' in position 1: surrogates not allowed"
+    },
+    "hashMaterial": {
+     "bytes": "Ilx1ZDgwMEEi"
+    },
+    "journal": {
+     "bytes": "Ilx1ZDgwMEEiCg=="
+    },
+    "report": {
+     "bytes": "Ilx1ZDgwMEEi"
+    },
+    "answers": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\ud800' in position 1: surrogates not allowed"
+    },
+    "stats": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\ud800' in position 1: surrogates not allowed"
+    },
+    "requestBody": {
+     "bytes": "Ilx1ZDgwMEEi"
+    }
+   }
+  },
+  {
+   "input": "Ilx1ZDgwMFx1ZDgwMCI=",
+   "outputs": {
+    "plan": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode characters in position 1-2: surrogates not allowed"
+    },
+    "list": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode characters in position 1-2: surrogates not allowed"
+    },
+    "canonical": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode characters in position 1-2: surrogates not allowed"
+    },
+    "hashMaterial": {
+     "bytes": "Ilx1ZDgwMFx1ZDgwMCI="
+    },
+    "journal": {
+     "bytes": "Ilx1ZDgwMFx1ZDgwMCIK"
+    },
+    "report": {
+     "bytes": "Ilx1ZDgwMFx1ZDgwMCI="
+    },
+    "answers": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode characters in position 1-2: surrogates not allowed"
+    },
+    "stats": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode characters in position 1-2: surrogates not allowed"
+    },
+    "requestBody": {
+     "bytes": "Ilx1ZDgwMFx1ZDgwMCI="
+    }
+   }
+  },
+  {
+   "input": "Ilx1ZGJmZlx1ZGZmZiI=",
+   "outputs": {
+    "plan": {
+     "bytes": "IvSPv78i"
+    },
+    "list": {
+     "bytes": "IvSPv78i"
+    },
+    "canonical": {
+     "bytes": "IvSPv78i"
+    },
+    "hashMaterial": {
+     "bytes": "Ilx1ZGJmZlx1ZGZmZiI="
+    },
+    "journal": {
+     "bytes": "IvSPv78iCg=="
+    },
+    "report": {
+     "bytes": "Ilx1ZGJmZlx1ZGZmZiI="
+    },
+    "answers": {
+     "bytes": "IvSPv78i"
+    },
+    "stats": {
+     "bytes": "IvSPv78iCg=="
+    },
+    "requestBody": {
+     "bytes": "Ilx1ZGJmZlx1ZGZmZiI="
+    }
+   }
+  },
+  {
+   "input": "Ilx1MDBlOWVcdTAzMDEi",
+   "outputs": {
+    "plan": {
+     "bytes": "IsOpZcyBIg=="
+    },
+    "list": {
+     "bytes": "IsOpZcyBIg=="
+    },
+    "canonical": {
+     "bytes": "IsOpZcyBIg=="
+    },
+    "hashMaterial": {
+     "bytes": "Ilx1MDBlOWVcdTAzMDEi"
+    },
+    "journal": {
+     "bytes": "IsOpZcyBIgo="
+    },
+    "report": {
+     "bytes": "Ilx1MDBlOWVcdTAzMDEi"
+    },
+    "answers": {
+     "bytes": "IsOpZcyBIg=="
+    },
+    "stats": {
+     "bytes": "IsOpZcyBIgo="
+    },
+    "requestBody": {
+     "bytes": "Ilx1MDBlOWVcdTAzMDEi"
+    }
+   }
+  },
+  {
+   "input": "IsOpIGXMgSI=",
+   "outputs": {
+    "plan": {
+     "bytes": "IsOpIGXMgSI="
+    },
+    "list": {
+     "bytes": "IsOpIGXMgSI="
+    },
+    "canonical": {
+     "bytes": "IsOpIGXMgSI="
+    },
+    "hashMaterial": {
+     "bytes": "Ilx1MDBlOSBlXHUwMzAxIg=="
+    },
+    "journal": {
+     "bytes": "IsOpIGXMgSIK"
+    },
+    "report": {
+     "bytes": "Ilx1MDBlOSBlXHUwMzAxIg=="
+    },
+    "answers": {
+     "bytes": "IsOpIGXMgSI="
+    },
+    "stats": {
+     "bytes": "IsOpIGXMgSIK"
+    },
+    "requestBody": {
+     "bytes": "Ilx1MDBlOSBlXHUwMzAxIg=="
+    }
+   }
+  },
+  {
+   "input": "In8i",
+   "outputs": {
+    "plan": {
+     "bytes": "In8i"
+    },
+    "list": {
+     "bytes": "In8i"
+    },
+    "canonical": {
+     "bytes": "In8i"
+    },
+    "hashMaterial": {
+     "bytes": "Ilx1MDA3ZiI="
+    },
+    "journal": {
+     "bytes": "In8iCg=="
+    },
+    "report": {
+     "bytes": "Ilx1MDA3ZiI="
+    },
+    "answers": {
+     "bytes": "In8i"
+    },
+    "stats": {
+     "bytes": "In8iCg=="
+    },
+    "requestBody": {
+     "bytes": "Ilx1MDA3ZiI="
+    }
+   }
+  },
+  {
+   "input": "eyJiIjoxLCJhIjoyLCJCIjozLCJcdTAwZTkiOjQsImVcdTAzMDEiOjUsIlx1ZDgzZFx1ZGUwMCI6NiwiXHVmZmZmIjo3LCIxMCI6OCwiOSI6OSwiIjoxMCwiXHVkODAwIjoxMSwiXHVlMDAwIjoxMn0=",
+   "outputs": {
+    "plan": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\ud800' in position 96: surrogates not allowed"
+    },
+    "list": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\ud800' in position 96: surrogates not allowed"
+    },
+    "canonical": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\ud800' in position 52: surrogates not allowed"
+    },
+    "hashMaterial": {
+     "bytes": "eyIiOiAxMCwgIjEwIjogOCwgIjkiOiA5LCAiQiI6IDMsICJhIjogMiwgImIiOiAxLCAiZVx1MDMwMSI6IDUsICJcdTAwZTkiOiA0LCAiXHVkODAwIjogMTEsICJcdWUwMDAiOiAxMiwgIlx1ZmZmZiI6IDcsICJcdWQ4M2RcdWRlMDAiOiA2fQ=="
+    },
+    "journal": {
+     "bytes": "eyJiIjogMSwgImEiOiAyLCAiQiI6IDMsICLDqSI6IDQsICJlzIEiOiA1LCAi8J+YgCI6IDYsICLvv78iOiA3LCAiMTAiOiA4LCAiOSI6IDksICIiOiAxMCwgIlx1ZDgwMCI6IDExLCAi7oCAIjogMTJ9Cg=="
+    },
+    "report": {
+     "bytes": "ewogImIiOiAxLAogImEiOiAyLAogIkIiOiAzLAogIlx1MDBlOSI6IDQsCiAiZVx1MDMwMSI6IDUsCiAiXHVkODNkXHVkZTAwIjogNiwKICJcdWZmZmYiOiA3LAogIjEwIjogOCwKICI5IjogOSwKICIiOiAxMCwKICJcdWQ4MDAiOiAxMSwKICJcdWUwMDAiOiAxMgp9"
+    },
+    "answers": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\ud800' in position 96: surrogates not allowed"
+    },
+    "stats": {
+     "error": "UnicodeEncodeError",
+     "message": "'utf-8' codec can't encode character '\\ud800' in position 96: surrogates not allowed"
+    },
+    "requestBody": {
+     "bytes": "eyJiIjogMSwgImEiOiAyLCAiQiI6IDMsICJcdTAwZTkiOiA0LCAiZVx1MDMwMSI6IDUsICJcdWQ4M2RcdWRlMDAiOiA2LCAiXHVmZmZmIjogNywgIjEwIjogOCwgIjkiOiA5LCAiIjogMTAsICJcdWQ4MDAiOiAxMSwgIlx1ZTAwMCI6IDEyfQ=="
+    }
+   }
+  },
+  {
+   "input": "eyJhIjoxLCJiIjoyLCJhIjozfQ==",
+   "outputs": {
+    "plan": {
+     "bytes": "ewogImEiOiAzLAogImIiOiAyCn0="
+    },
+    "list": {
+     "bytes": "ewogImEiOiAzLAogImIiOiAyCn0="
+    },
+    "canonical": {
+     "bytes": "eyJhIjozLCJiIjoyfQ=="
+    },
+    "hashMaterial": {
+     "bytes": "eyJhIjogMywgImIiOiAyfQ=="
+    },
+    "journal": {
+     "bytes": "eyJhIjogMywgImIiOiAyfQo="
+    },
+    "report": {
+     "bytes": "ewogImEiOiAzLAogImIiOiAyCn0="
+    },
+    "answers": {
+     "bytes": "ewogImEiOiAzLAogImIiOiAyCn0="
+    },
+    "stats": {
+     "bytes": "ewogImEiOiAzLAogImIiOiAyCn0K"
+    },
+    "requestBody": {
+     "bytes": "eyJhIjogMywgImIiOiAyfQ=="
+    }
+   }
+  },
+  {
+   "input": "eyJhIjp7InoiOjEsImEiOlsxLHsiYyI6bnVsbCwiYiI6dHJ1ZX1dfX0=",
+   "outputs": {
+    "plan": {
+     "bytes": "ewogImEiOiB7CiAgInoiOiAxLAogICJhIjogWwogICAxLAogICB7CiAgICAiYyI6IG51bGwsCiAgICAiYiI6IHRydWUKICAgfQogIF0KIH0KfQ=="
+    },
+    "list": {
+     "bytes": "ewogImEiOiB7CiAgInoiOiAxLAogICJhIjogWwogICAxLAogICB7CiAgICAiYyI6IG51bGwsCiAgICAiYiI6IHRydWUKICAgfQogIF0KIH0KfQ=="
+    },
+    "canonical": {
+     "bytes": "eyJhIjp7ImEiOlsxLHsiYiI6dHJ1ZSwiYyI6bnVsbH1dLCJ6IjoxfX0="
+    },
+    "hashMaterial": {
+     "bytes": "eyJhIjogeyJhIjogWzEsIHsiYiI6IHRydWUsICJjIjogbnVsbH1dLCAieiI6IDF9fQ=="
+    },
+    "journal": {
+     "bytes": "eyJhIjogeyJ6IjogMSwgImEiOiBbMSwgeyJjIjogbnVsbCwgImIiOiB0cnVlfV19fQo="
+    },
+    "report": {
+     "bytes": "ewogImEiOiB7CiAgInoiOiAxLAogICJhIjogWwogICAxLAogICB7CiAgICAiYyI6IG51bGwsCiAgICAiYiI6IHRydWUKICAgfQogIF0KIH0KfQ=="
+    },
+    "answers": {
+     "bytes": "ewogImEiOiB7CiAgInoiOiAxLAogICJhIjogWwogICAxLAogICB7CiAgICAiYyI6IG51bGwsCiAgICAiYiI6IHRydWUKICAgfQogIF0KIH0KfQ=="
+    },
+    "stats": {
+     "bytes": "ewogImEiOiB7CiAgInoiOiAxLAogICJhIjogWwogICAxLAogICB7CiAgICAiYyI6IG51bGwsCiAgICAiYiI6IHRydWUKICAgfQogIF0KIH0KfQo="
+    },
+    "requestBody": {
+     "bytes": "eyJhIjogeyJ6IjogMSwgImEiOiBbMSwgeyJjIjogbnVsbCwgImIiOiB0cnVlfV19fQ=="
+    }
+   }
+  },
+  {
+   "input": "e30=",
+   "outputs": {
+    "plan": {
+     "bytes": "e30="
+    },
+    "list": {
+     "bytes": "e30="
+    },
+    "canonical": {
+     "bytes": "e30="
+    },
+    "hashMaterial": {
+     "bytes": "e30="
+    },
+    "journal": {
+     "bytes": "e30K"
+    },
+    "report": {
+     "bytes": "e30="
+    },
+    "answers": {
+     "bytes": "e30="
+    },
+    "stats": {
+     "bytes": "e30K"
+    },
+    "requestBody": {
+     "bytes": "e30="
+    }
+   }
+  },
+  {
+   "input": "W10=",
+   "outputs": {
+    "plan": {
+     "bytes": "W10="
+    },
+    "list": {
+     "bytes": "W10="
+    },
+    "canonical": {
+     "bytes": "W10="
+    },
+    "hashMaterial": {
+     "bytes": "W10="
+    },
+    "journal": {
+     "bytes": "W10K"
+    },
+    "report": {
+     "bytes": "W10="
+    },
+    "answers": {
+     "bytes": "W10="
+    },
+    "stats": {
+     "bytes": "W10K"
+    },
+    "requestBody": {
+     "bytes": "W10="
+    }
+   }
+  },
+  {
+   "input": "W1tdXQ==",
+   "outputs": {
+    "plan": {
+     "bytes": "WwogW10KXQ=="
+    },
+    "list": {
+     "bytes": "WwogW10KXQ=="
+    },
+    "canonical": {
+     "bytes": "W1tdXQ=="
+    },
+    "hashMaterial": {
+     "bytes": "W1tdXQ=="
+    },
+    "journal": {
+     "bytes": "W1tdXQo="
+    },
+    "report": {
+     "bytes": "WwogW10KXQ=="
+    },
+    "answers": {
+     "bytes": "WwogW10KXQ=="
+    },
+    "stats": {
+     "bytes": "WwogW10KXQo="
+    },
+    "requestBody": {
+     "bytes": "W1tdXQ=="
+    }
+   }
+  },
+  {
+   "input": "eyJhIjp7fX0=",
+   "outputs": {
+    "plan": {
+     "bytes": "ewogImEiOiB7fQp9"
+    },
+    "list": {
+     "bytes": "ewogImEiOiB7fQp9"
+    },
+    "canonical": {
+     "bytes": "eyJhIjp7fX0="
+    },
+    "hashMaterial": {
+     "bytes": "eyJhIjoge319"
+    },
+    "journal": {
+     "bytes": "eyJhIjoge319Cg=="
+    },
+    "report": {
+     "bytes": "ewogImEiOiB7fQp9"
+    },
+    "answers": {
+     "bytes": "ewogImEiOiB7fQp9"
+    },
+    "stats": {
+     "bytes": "ewogImEiOiB7fQp9Cg=="
+    },
+    "requestBody": {
+     "bytes": "eyJhIjoge319"
+    }
+   }
+  },
+  {
+   "input": "W3t9LCBbXSwgIiJd",
+   "outputs": {
+    "plan": {
+     "bytes": "Wwoge30sCiBbXSwKICIiCl0="
+    },
+    "list": {
+     "bytes": "Wwoge30sCiBbXSwKICIiCl0="
+    },
+    "canonical": {
+     "bytes": "W3t9LFtdLCIiXQ=="
+    },
+    "hashMaterial": {
+     "bytes": "W3t9LCBbXSwgIiJd"
+    },
+    "journal": {
+     "bytes": "W3t9LCBbXSwgIiJdCg=="
+    },
+    "report": {
+     "bytes": "Wwoge30sCiBbXSwKICIiCl0="
+    },
+    "answers": {
+     "bytes": "Wwoge30sCiBbXSwKICIiCl0="
+    },
+    "stats": {
+     "bytes": "Wwoge30sCiBbXSwKICIiCl0K"
+    },
+    "requestBody": {
+     "bytes": "W3t9LCBbXSwgIiJd"
+    }
+   }
+  },
+  {
+   "input": "ICAKCVsxICwNCiAyIF0gIAo=",
+   "outputs": {
+    "plan": {
+     "bytes": "WwogMSwKIDIKXQ=="
+    },
+    "list": {
+     "bytes": "WwogMSwKIDIKXQ=="
+    },
+    "canonical": {
+     "bytes": "WzEsMl0="
+    },
+    "hashMaterial": {
+     "bytes": "WzEsIDJd"
+    },
+    "journal": {
+     "bytes": "WzEsIDJdCg=="
+    },
+    "report": {
+     "bytes": "WwogMSwKIDIKXQ=="
+    },
+    "answers": {
+     "bytes": "WwogMSwKIDIKXQ=="
+    },
+    "stats": {
+     "bytes": "WwogMSwKIDIKXQo="
+    },
+    "requestBody": {
+     "bytes": "WzEsIDJd"
+    }
+   }
+  },
+  {
+   "input": "eyJhY2NvdW50IjogNDIsICJvcHMiOiBbeyJraW5kIjogImNyZWF0ZV90cmlwIiwgImJ1Y2tldCI6ICJhcHBseSIsICJyZWdpb24iOiBudWxsLCAicmVnaW9ucyI6IFt7ImlkIjogNTcwLCAicXVhbGl0eSI6IDMsICJ5ZWFyX2Zyb20iOiAyMDI0LCAibW9udGhfZnJvbSI6IDEsICJkYXlfZnJvbSI6IDJ9XSwgImNvbmZpZGVuY2UiOiAwLjAsICJsYWJlbCI6ICJUYcWfa2VudCDigJQgdHJpcCJ9XSwgImJhc2lzIjogeyJ2aXNpdGVkIjogWzEsIDIsIDNdLCAidmlzaXRzIjogeyI1NzAiOiBbWzExLCAiMjAyNC0wMS0wMiIsICJOb25lIiwgM11dfX0sICJjcmVhdGVkIjogIjIwMjYtMTItMDdUMTA6MDA6MDArMDA6MDAiLCAic2NoZW1hIjogMX0=",
+   "outputs": {
+    "plan": {
+     "bytes": "ewogImFjY291bnQiOiA0MiwKICJvcHMiOiBbCiAgewogICAia2luZCI6ICJjcmVhdGVfdHJpcCIsCiAgICJidWNrZXQiOiAiYXBwbHkiLAogICAicmVnaW9uIjogbnVsbCwKICAgInJlZ2lvbnMiOiBbCiAgICB7CiAgICAgImlkIjogNTcwLAogICAgICJxdWFsaXR5IjogMywKICAgICAieWVhcl9mcm9tIjogMjAyNCwKICAgICAibW9udGhfZnJvbSI6IDEsCiAgICAgImRheV9mcm9tIjogMgogICAgfQogICBdLAogICAiY29uZmlkZW5jZSI6IDAuMCwKICAgImxhYmVsIjogIlRhxZ9rZW50IOKAlCB0cmlwIgogIH0KIF0sCiAiYmFzaXMiOiB7CiAgInZpc2l0ZWQiOiBbCiAgIDEsCiAgIDIsCiAgIDMKICBdLAogICJ2aXNpdHMiOiB7CiAgICI1NzAiOiBbCiAgICBbCiAgICAgMTEsCiAgICAgIjIwMjQtMDEtMDIiLAogICAgICJOb25lIiwKICAgICAzCiAgICBdCiAgIF0KICB9CiB9LAogImNyZWF0ZWQiOiAiMjAyNi0xMi0wN1QxMDowMDowMCswMDowMCIsCiAic2NoZW1hIjogMQp9"
+    },
+    "list": {
+     "bytes": "ewogImFjY291bnQiOiA0MiwKICJvcHMiOiBbCiAgewogICAia2luZCI6ICJjcmVhdGVfdHJpcCIsCiAgICJidWNrZXQiOiAiYXBwbHkiLAogICAicmVnaW9uIjogbnVsbCwKICAgInJlZ2lvbnMiOiBbCiAgICB7CiAgICAgImlkIjogNTcwLAogICAgICJxdWFsaXR5IjogMywKICAgICAieWVhcl9mcm9tIjogMjAyNCwKICAgICAibW9udGhfZnJvbSI6IDEsCiAgICAgImRheV9mcm9tIjogMgogICAgfQogICBdLAogICAiY29uZmlkZW5jZSI6IDAuMCwKICAgImxhYmVsIjogIlRhxZ9rZW50IOKAlCB0cmlwIgogIH0KIF0sCiAiYmFzaXMiOiB7CiAgInZpc2l0ZWQiOiBbCiAgIDEsCiAgIDIsCiAgIDMKICBdLAogICJ2aXNpdHMiOiB7CiAgICI1NzAiOiBbCiAgICBbCiAgICAgMTEsCiAgICAgIjIwMjQtMDEtMDIiLAogICAgICJOb25lIiwKICAgICAzCiAgICBdCiAgIF0KICB9CiB9LAogImNyZWF0ZWQiOiAiMjAyNi0xMi0wN1QxMDowMDowMCswMDowMCIsCiAic2NoZW1hIjogMQp9"
+    },
+    "canonical": {
+     "bytes": "eyJhY2NvdW50Ijo0MiwiYmFzaXMiOnsidmlzaXRlZCI6WzEsMiwzXSwidmlzaXRzIjp7IjU3MCI6W1sxMSwiMjAyNC0wMS0wMiIsIk5vbmUiLDNdXX19LCJjcmVhdGVkIjoiMjAyNi0xMi0wN1QxMDowMDowMCswMDowMCIsIm9wcyI6W3siYnVja2V0IjoiYXBwbHkiLCJjb25maWRlbmNlIjowLjAsImtpbmQiOiJjcmVhdGVfdHJpcCIsImxhYmVsIjoiVGHFn2tlbnQg4oCUIHRyaXAiLCJyZWdpb24iOm51bGwsInJlZ2lvbnMiOlt7ImRheV9mcm9tIjoyLCJpZCI6NTcwLCJtb250aF9mcm9tIjoxLCJxdWFsaXR5IjozLCJ5ZWFyX2Zyb20iOjIwMjR9XX1dLCJzY2hlbWEiOjF9"
+    },
+    "hashMaterial": {
+     "bytes": "eyJhY2NvdW50IjogNDIsICJiYXNpcyI6IHsidmlzaXRlZCI6IFsxLCAyLCAzXSwgInZpc2l0cyI6IHsiNTcwIjogW1sxMSwgIjIwMjQtMDEtMDIiLCAiTm9uZSIsIDNdXX19LCAiY3JlYXRlZCI6ICIyMDI2LTEyLTA3VDEwOjAwOjAwKzAwOjAwIiwgIm9wcyI6IFt7ImJ1Y2tldCI6ICJhcHBseSIsICJjb25maWRlbmNlIjogMC4wLCAia2luZCI6ICJjcmVhdGVfdHJpcCIsICJsYWJlbCI6ICJUYVx1MDE1ZmtlbnQgXHUyMDE0IHRyaXAiLCAicmVnaW9uIjogbnVsbCwgInJlZ2lvbnMiOiBbeyJkYXlfZnJvbSI6IDIsICJpZCI6IDU3MCwgIm1vbnRoX2Zyb20iOiAxLCAicXVhbGl0eSI6IDMsICJ5ZWFyX2Zyb20iOiAyMDI0fV19XSwgInNjaGVtYSI6IDF9"
+    },
+    "journal": {
+     "bytes": "eyJhY2NvdW50IjogNDIsICJvcHMiOiBbeyJraW5kIjogImNyZWF0ZV90cmlwIiwgImJ1Y2tldCI6ICJhcHBseSIsICJyZWdpb24iOiBudWxsLCAicmVnaW9ucyI6IFt7ImlkIjogNTcwLCAicXVhbGl0eSI6IDMsICJ5ZWFyX2Zyb20iOiAyMDI0LCAibW9udGhfZnJvbSI6IDEsICJkYXlfZnJvbSI6IDJ9XSwgImNvbmZpZGVuY2UiOiAwLjAsICJsYWJlbCI6ICJUYcWfa2VudCDigJQgdHJpcCJ9XSwgImJhc2lzIjogeyJ2aXNpdGVkIjogWzEsIDIsIDNdLCAidmlzaXRzIjogeyI1NzAiOiBbWzExLCAiMjAyNC0wMS0wMiIsICJOb25lIiwgM11dfX0sICJjcmVhdGVkIjogIjIwMjYtMTItMDdUMTA6MDA6MDArMDA6MDAiLCAic2NoZW1hIjogMX0K"
+    },
+    "report": {
+     "bytes": "ewogImFjY291bnQiOiA0MiwKICJvcHMiOiBbCiAgewogICAia2luZCI6ICJjcmVhdGVfdHJpcCIsCiAgICJidWNrZXQiOiAiYXBwbHkiLAogICAicmVnaW9uIjogbnVsbCwKICAgInJlZ2lvbnMiOiBbCiAgICB7CiAgICAgImlkIjogNTcwLAogICAgICJxdWFsaXR5IjogMywKICAgICAieWVhcl9mcm9tIjogMjAyNCwKICAgICAibW9udGhfZnJvbSI6IDEsCiAgICAgImRheV9mcm9tIjogMgogICAgfQogICBdLAogICAiY29uZmlkZW5jZSI6IDAuMCwKICAgImxhYmVsIjogIlRhXHUwMTVma2VudCBcdTIwMTQgdHJpcCIKICB9CiBdLAogImJhc2lzIjogewogICJ2aXNpdGVkIjogWwogICAxLAogICAyLAogICAzCiAgXSwKICAidmlzaXRzIjogewogICAiNTcwIjogWwogICAgWwogICAgIDExLAogICAgICIyMDI0LTAxLTAyIiwKICAgICAiTm9uZSIsCiAgICAgMwogICAgXQogICBdCiAgfQogfSwKICJjcmVhdGVkIjogIjIwMjYtMTItMDdUMTA6MDA6MDArMDA6MDAiLAogInNjaGVtYSI6IDEKfQ=="
+    },
+    "answers": {
+     "bytes": "ewogImFjY291bnQiOiA0MiwKICJvcHMiOiBbCiAgewogICAia2luZCI6ICJjcmVhdGVfdHJpcCIsCiAgICJidWNrZXQiOiAiYXBwbHkiLAogICAicmVnaW9uIjogbnVsbCwKICAgInJlZ2lvbnMiOiBbCiAgICB7CiAgICAgImlkIjogNTcwLAogICAgICJxdWFsaXR5IjogMywKICAgICAieWVhcl9mcm9tIjogMjAyNCwKICAgICAibW9udGhfZnJvbSI6IDEsCiAgICAgImRheV9mcm9tIjogMgogICAgfQogICBdLAogICAiY29uZmlkZW5jZSI6IDAuMCwKICAgImxhYmVsIjogIlRhxZ9rZW50IOKAlCB0cmlwIgogIH0KIF0sCiAiYmFzaXMiOiB7CiAgInZpc2l0ZWQiOiBbCiAgIDEsCiAgIDIsCiAgIDMKICBdLAogICJ2aXNpdHMiOiB7CiAgICI1NzAiOiBbCiAgICBbCiAgICAgMTEsCiAgICAgIjIwMjQtMDEtMDIiLAogICAgICJOb25lIiwKICAgICAzCiAgICBdCiAgIF0KICB9CiB9LAogImNyZWF0ZWQiOiAiMjAyNi0xMi0wN1QxMDowMDowMCswMDowMCIsCiAic2NoZW1hIjogMQp9"
+    },
+    "stats": {
+     "bytes": "ewogImFjY291bnQiOiA0MiwKICJvcHMiOiBbCiAgewogICAia2luZCI6ICJjcmVhdGVfdHJpcCIsCiAgICJidWNrZXQiOiAiYXBwbHkiLAogICAicmVnaW9uIjogbnVsbCwKICAgInJlZ2lvbnMiOiBbCiAgICB7CiAgICAgImlkIjogNTcwLAogICAgICJxdWFsaXR5IjogMywKICAgICAieWVhcl9mcm9tIjogMjAyNCwKICAgICAibW9udGhfZnJvbSI6IDEsCiAgICAgImRheV9mcm9tIjogMgogICAgfQogICBdLAogICAiY29uZmlkZW5jZSI6IDAuMCwKICAgImxhYmVsIjogIlRhxZ9rZW50IOKAlCB0cmlwIgogIH0KIF0sCiAiYmFzaXMiOiB7CiAgInZpc2l0ZWQiOiBbCiAgIDEsCiAgIDIsCiAgIDMKICBdLAogICJ2aXNpdHMiOiB7CiAgICI1NzAiOiBbCiAgICBbCiAgICAgMTEsCiAgICAgIjIwMjQtMDEtMDIiLAogICAgICJOb25lIiwKICAgICAzCiAgICBdCiAgIF0KICB9CiB9LAogImNyZWF0ZWQiOiAiMjAyNi0xMi0wN1QxMDowMDowMCswMDowMCIsCiAic2NoZW1hIjogMQp9Cg=="
+    },
+    "requestBody": {
+     "bytes": "eyJhY2NvdW50IjogNDIsICJvcHMiOiBbeyJraW5kIjogImNyZWF0ZV90cmlwIiwgImJ1Y2tldCI6ICJhcHBseSIsICJyZWdpb24iOiBudWxsLCAicmVnaW9ucyI6IFt7ImlkIjogNTcwLCAicXVhbGl0eSI6IDMsICJ5ZWFyX2Zyb20iOiAyMDI0LCAibW9udGhfZnJvbSI6IDEsICJkYXlfZnJvbSI6IDJ9XSwgImNvbmZpZGVuY2UiOiAwLjAsICJsYWJlbCI6ICJUYVx1MDE1ZmtlbnQgXHUyMDE0IHRyaXAifV0sICJiYXNpcyI6IHsidmlzaXRlZCI6IFsxLCAyLCAzXSwgInZpc2l0cyI6IHsiNTcwIjogW1sxMSwgIjIwMjQtMDEtMDIiLCAiTm9uZSIsIDNdXX19LCAiY3JlYXRlZCI6ICIyMDI2LTEyLTA3VDEwOjAwOjAwKzAwOjAwIiwgInNjaGVtYSI6IDF9"
+    }
+   }
+  },
+  {
+   "input": "",
+   "error": {
+    "kind": "decode",
+    "message": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "input": "IA==",
+   "error": {
+    "kind": "decode",
+    "message": "Expecting value: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "input": "ew==",
+   "error": {
+    "kind": "decode",
+    "message": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "input": "Ww==",
+   "error": {
+    "kind": "decode",
+    "message": "Expecting value: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "input": "WzEsXQ==",
+   "error": {
+    "kind": "decode",
+    "message": "Illegal trailing comma before end of array: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "input": "eyJhIjoxLH0=",
+   "error": {
+    "kind": "decode",
+    "message": "Illegal trailing comma before end of object: line 1 column 7 (char 6)"
+   }
+  },
+  {
+   "input": "eyJhIiAxfQ==",
+   "error": {
+    "kind": "decode",
+    "message": "Expecting ':' delimiter: line 1 column 6 (char 5)"
+   }
+  },
+  {
+   "input": "ezE6Mn0=",
+   "error": {
+    "kind": "decode",
+    "message": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "input": "WzEgMl0=",
+   "error": {
+    "kind": "decode",
+    "message": "Expecting ',' delimiter: line 1 column 4 (char 3)"
+   }
+  },
+  {
+   "input": "ImFiYw==",
+   "error": {
+    "kind": "decode",
+    "message": "Unterminated string starting at: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "input": "ImEBIg==",
+   "error": {
+    "kind": "decode",
+    "message": "Invalid control character at: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "input": "Ilx4Ig==",
+   "error": {
+    "kind": "decode",
+    "message": "Invalid \\escape: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "input": "Ilx1MTIi",
+   "error": {
+    "kind": "decode",
+    "message": "Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "input": "Ilx1MTJ6eiI=",
+   "error": {
+    "kind": "decode",
+    "message": "Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "input": "Ilx1ZDgwMFx1MTIi",
+   "error": {
+    "kind": "decode",
+    "message": "Invalid \\uXXXX escape: line 1 column 9 (char 8)"
+   }
+  },
+  {
+   "input": "MDE=",
+   "error": {
+    "kind": "decode",
+    "message": "Extra data: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "input": "LQ==",
+   "error": {
+    "kind": "decode",
+    "message": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "input": "MS4=",
+   "error": {
+    "kind": "decode",
+    "message": "Extra data: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "input": "LjU=",
+   "error": {
+    "kind": "decode",
+    "message": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "input": "dHJ1",
+   "error": {
+    "kind": "decode",
+    "message": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "input": "bnVs",
+   "error": {
+    "kind": "decode",
+    "message": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "input": "MSAy",
+   "error": {
+    "kind": "decode",
+    "message": "Extra data: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "input": "77u/e30=",
+   "error": {
+    "kind": "decode",
+    "message": "Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "input": "/w==",
+   "error": {
+    "kind": "utf8",
+    "message": "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte"
+   }
+  },
+  {
+   "input": "IsMi",
+   "error": {
+    "kind": "utf8",
+    "message": "'utf-8' codec can't decode byte 0xc3 in position 1: invalid continuation byte"
+   }
+  },
+  {
+   "input": "wK8=",
+   "error": {
+    "kind": "utf8",
+    "message": "'utf-8' codec can't decode byte 0xc0 in position 0: invalid start byte"
+   }
+  },
+  {
+   "input": "7aCA",
+   "error": {
+    "kind": "utf8",
+    "message": "'utf-8' codec can't decode byte 0xed in position 0: invalid continuation byte"
+   }
+  },
+  {
+   "input": "4ICA",
+   "error": {
+    "kind": "utf8",
+    "message": "'utf-8' codec can't decode byte 0xe0 in position 0: invalid continuation byte"
+   }
+  },
+  {
+   "input": "4oJ4",
+   "error": {
+    "kind": "utf8",
+    "message": "'utf-8' codec can't decode bytes in position 0-1: invalid continuation byte"
+   }
+  },
+  {
+   "input": "4ng=",
+   "error": {
+    "kind": "utf8",
+    "message": "'utf-8' codec can't decode byte 0xe2 in position 0: invalid continuation byte"
+   }
+  },
+  {
+   "input": "9JCAgA==",
+   "error": {
+    "kind": "utf8",
+    "message": "'utf-8' codec can't decode byte 0xf4 in position 0: invalid continuation byte"
+   }
+  },
+  {
+   "input": "8J+Y",
+   "error": {
+    "kind": "utf8",
+    "message": "'utf-8' codec can't decode bytes in position 0-2: unexpected end of data"
+   }
+  },
+  {
+   "input": "WzEsMl14",
+   "error": {
+    "kind": "decode",
+    "message": "Extra data: line 1 column 6 (char 5)"
+   }
+  },
+  {
+   "input": "LUluZmluaXR5eA==",
+   "error": {
+    "kind": "decode",
+    "message": "Extra data: line 1 column 10 (char 9)"
+   }
+  },
+  {
+   "input": "Wy1d",
+   "error": {
+    "kind": "decode",
+    "message": "Expecting value: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "input": "eyJhIjp9",
+   "error": {
+    "kind": "decode",
+    "message": "Expecting value: line 1 column 6 (char 5)"
+   }
+  },
+  {
+   "input": "eyJhIjoxICJiIjoyfQ==",
+   "error": {
+    "kind": "decode",
+    "message": "Expecting ',' delimiter: line 1 column 8 (char 7)"
+   }
+  },
+  {
+   "input": "WywxXQ==",
+   "error": {
+    "kind": "decode",
+    "message": "Expecting value: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "input": "eywiYSI6MX0=",
+   "error": {
+    "kind": "decode",
+    "message": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "input": "CgogIFsxLAogMixd",
+   "error": {
+    "kind": "decode",
+    "message": "Illegal trailing comma before end of array: line 4 column 3 (char 10)"
+   }
+  },
+  {
+   "input": "Ilw=",
+   "error": {
+    "kind": "decode",
+    "message": "Unterminated string starting at: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "input": "Ilx1",
+   "error": {
+    "kind": "decode",
+    "message": "Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+   }
+  },
+  {
+   "input": "TmFOeA==",
+   "error": {
+    "kind": "decode",
+    "message": "Extra data: line 1 column 4 (char 3)"
+   }
+  },
+  {
+   "input": "LU5hTg==",
+   "error": {
+    "kind": "decode",
+    "message": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "input": "KzE=",
+   "error": {
+    "kind": "decode",
+    "message": "Expecting value: line 1 column 1 (char 0)"
+   }
+  },
+  {
+   "input": "MWU=",
+   "error": {
+    "kind": "decode",
+    "message": "Extra data: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "input": "MWUr",
+   "error": {
+    "kind": "decode",
+    "message": "Extra data: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "input": "MHgxMA==",
+   "error": {
+    "kind": "decode",
+    "message": "Extra data: line 1 column 2 (char 1)"
+   }
+  },
+  {
+   "input": "WzFdXQ==",
+   "error": {
+    "kind": "decode",
+    "message": "Extra data: line 1 column 4 (char 3)"
+   }
+  },
+  {
+   "input": "MTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTE=",
+   "error": {
+    "kind": "value",
+    "message": "Exceeds the limit (4300 digits) for integer string conversion: value has 4301 digits; use sys.set_int_max_str_digits() to increase the limit"
+   }
+  },
+  {
+   "input": "LTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTEx",
+   "error": {
+    "kind": "value",
+    "message": "Exceeds the limit (4300 digits) for integer string conversion: value has 4301 digits; use sys.set_int_max_str_digits() to increase the limit"
+   }
+  }
+ ]
+}

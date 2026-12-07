@@ -1,6 +1,7 @@
 # Rebuilding wanderfill in Swift
 
-Written 2026-12-07. Status: plan, nothing started. Reviewed the same day by Codex and Grok
+Written 2026-12-07. Status: phase 0 started (see the progress note in section 13). Reviewed
+the same day by Codex and Grok
 (advisory, no writes); section 19 records what each review changed.
 
 This is the plan for rebuilding the Python package as a Swift core with a Swift
@@ -77,11 +78,11 @@ Where the Swift CLI has to differ, AGENTS.md changes in the same commit.
 | Wanderfill for iPhone | map, review cards, plan and apply, evidence, history, share | iOS 17 | yes. **For most owners this is the only device** |
 | `wanderfill` CLI | every command the Python CLI has | macOS 14 | yes |
 | Wanderfill for Mac | the iPhone app's features, with the Photos database as its source | macOS 14 | yes, sharing one work directory, lock and journal with the CLI |
+| `WanderCore` on Linux | builds and passes conformance, no UI | Swift 6, Ubuntu LTS | CI only |
+| Android | not in this plan; section 17 | — | — |
 
 Any of them can write. Several devices on one account need no coordination of their own:
 the live checks before every write make that safe (section 8.6).
-| `WanderCore` on Linux | builds and passes conformance, no UI | Swift 6, Ubuntu LTS | CI only |
-| Android | not in this plan; section 17 | — | — |
 
 Everything uses the Swift 6 language mode with strict concurrency. The minimums are iOS 17
 and macOS 14, for Swift Observation, `ImageRenderer` and current MapLibre Native.
@@ -249,15 +250,18 @@ carry authority: reads, writes, undo.
 
 ```
 WanderModel ◄── WanderGeo ◄── WanderReview
-     ▲              ▲              ▲
-     ├──────── WanderRead ◄────────┤
-     │              ▲              │
-     │         WanderPlan ─────────┘        (reads, never writes)
-     │              
-     ├──────── WanderWrite  (depends on Model and Read; not on Geo, Review or Plan)
-     │              ▲
-     └──────── WanderUndo   (depends on Write's coordinator; only the CLI links it)
+     ▲                             ▲
+     ├──── WanderRead ◄─── WanderPlan       (Plan: Model, Read, Review; reads, never writes)
+     │         ▲
+     ├──── WanderWrite   (Model and Read; not Geo, Review or Plan)
+     │         ▲
+     └──── WanderUndo    (Write's coordinator; only the CLI links it)
 ```
+
+WanderRead depends on WanderModel only, as Python's `api/` imports nothing from `geo/` or
+`plan/`. (The first draft had Read depend on Geo and Review, which let Write reach them
+through Read; `swift/Tools/check-graph.py` caught it on 2026-12-07.) Gzip sniffing lives in
+WanderModel, since both the transport and the tile reader need it.
 
 | Product | Linked by | Contains |
 |---|---|---|
@@ -282,7 +286,10 @@ and export take the uncached type.
 | `GRDB.swift` | WanderApple | reading the copied Photos database, read-only |
 | MapLibre Native (SPM distribution) | apple/Map | the map |
 
-That is all. Polygon operations are written in WanderGeo. Networking uses `URLSession`
+That is all, plus what these pull in themselves: `swift-asn1`, from `swift-crypto`, pinned in
+`Package.resolved` like the rest. Versions are pinned exactly (swift-crypto 5.1.2,
+swift-protobuf 1.41.0, swift-argument-parser 1.8.2), each at least two weeks old when
+chosen. Polygon operations are written in WanderGeo. Networking uses `URLSession`
 configured as in section 8.1.
 
 ---
@@ -600,8 +607,15 @@ Python gets right because of its platform, or that the first draft of this plan 
 - Phase 0 checks whether nomadmania.com redirects any API path today. If it does, every
   write would come back `unknown`, and that has to be known before the first write.
 
-**Tiles** are sniffed for gzip (`1f 8b`) as `_inflate` does. For the API, automatic
-decoding stays on.
+**Gzip is undone by the magic bytes (`1f 8b`), never by the header**, for tiles and the API
+alike, as `_inflate` does. The header lies both ways: the tile server sends gzip without
+saying so, and a hotel proxy can decompress a body and leave `Content-Encoding: gzip` on
+it. URLSession's automatic decoding trusts that header, so on such a proxy it would fail a
+write the server applied and leave an unknown outcome. So the session asks for gzip itself
+(`Accept-Encoding: gzip`, as Python does) in a way URLSession does not decode, or the
+phase 0 spike shows how to turn its decoding off; until then, automatic decoding is not
+trusted. (Found 2026-12-07 while porting `_inflate`; the first draft said "automatic
+decoding stays on".)
 
 **Outcome classification is layered, as in Python.** Each layer is its own table test:
 
@@ -1133,6 +1147,22 @@ Exit:
 - `flock` and Keychain both working;
 - redirect behaviour known;
 - CI green on macOS and Linux.
+
+**Progress (2026-12-07, on dev, Linux, Swift 6.4.3):**
+- done: canonical JSON byte-identical. `swift/Tools/record-json-fixtures.py` records 107
+  inputs (51 of them malformed) in all nine dialects, plus 37,775 floats; Swift matches every
+  byte, every `repr` and every error message (`WanderModelTests`). The trap it caught:
+  Swift's `String ==` calls `"é"` and `"e\u{301}"` equal, so they were one object key;
+  `JSONString` now compares code points;
+- done: `flock` interop with the real `account_lock`, both directions, with Python's own
+  words in the refusal (`WanderWriteTests`). Linux only so far; macOS runs in CI;
+- done: the core builds on Linux with swift-crypto, swift-protobuf and zlib; the module
+  graph is checked by `swift/Tools/check-graph.py`, which found the Read → Geo/Review
+  edge corrected in section 4.2;
+- written, not yet run: `.github/workflows/swift.yml` (Python suite, fixture freshness,
+  Swift on Linux and macOS);
+- left, all on the Mac or with the owner: MapLibre, PhotoKit, Keychain access group,
+  redirects, base map.
 
 ### Phase 1: foundations
 

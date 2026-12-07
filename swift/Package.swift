@@ -1,0 +1,67 @@
+// swift-tools-version: 6.0
+//
+// The Swift core and CLI of wanderfill. Builds on macOS and Linux; nothing here imports an
+// Apple-only framework (docs/swift-rebuild.md, R3). The module graph is the authority graph
+// of section 4.2: the planner cannot reach a write, the executor cannot reach the review
+// code, and only the CLI links the undo coordinators. `Tools/check-graph.py` asserts it.
+//
+// Every dependency is listed in section 4.3 with its reason, pinned exactly (R13).
+
+import PackageDescription
+
+let strict: [SwiftSetting] = [.swiftLanguageMode(.v6)]
+
+let package = Package(
+    name: "Wanderfill",
+    platforms: [.macOS(.v14), .iOS(.v17)],
+    products: [
+        // Read: what every app and the CLI link.
+        .library(name: "WanderReadKit",
+                 targets: ["WanderModel", "WanderGeo", "WanderReview", "WanderRead", "WanderPlan"]),
+        // Write: the iPhone app from phase 4, the Mac app, the CLI.
+        .library(name: "WanderWriteKit", targets: ["WanderWrite"]),
+        // Undo: the CLI only.
+        .library(name: "WanderUndoKit", targets: ["WanderUndo"]),
+        .executable(name: "wanderfill", targets: ["WanderCLI"]),
+    ],
+    dependencies: [
+        .package(url: "https://github.com/apple/swift-crypto.git", exact: "5.1.2"),
+        .package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.41.0"),
+        .package(url: "https://github.com/apple/swift-argument-parser.git", exact: "1.8.2"),
+    ],
+    targets: [
+        .systemLibrary(name: "CZlib", path: "Sources/CZlib"),
+
+        .target(name: "WanderModel",
+                dependencies: ["CZlib", .product(name: "Crypto", package: "swift-crypto")],
+                swiftSettings: strict),
+        .target(name: "WanderGeo",
+                dependencies: ["WanderModel",
+                               .product(name: "SwiftProtobuf", package: "swift-protobuf")],
+                swiftSettings: strict),
+        .target(name: "WanderReview", dependencies: ["WanderModel", "WanderGeo"],
+                swiftSettings: strict),
+        // As `api/` in Python, which imports nothing from `geo/` or `plan/`: so the write
+        // path, which depends on Read, cannot reach Geo or Review through it.
+        .target(name: "WanderRead", dependencies: ["WanderModel"], swiftSettings: strict),
+        .target(name: "WanderPlan", dependencies: ["WanderModel", "WanderRead", "WanderReview"],
+                swiftSettings: strict),
+        // Not Geo, Review or Plan: the executor computes nothing (R2).
+        .target(name: "WanderWrite", dependencies: ["WanderModel", "WanderRead"],
+                swiftSettings: strict),
+        .target(name: "WanderUndo", dependencies: ["WanderModel", "WanderRead", "WanderWrite"],
+                swiftSettings: strict),
+        .executableTarget(name: "WanderCLI",
+                          dependencies: ["WanderModel", "WanderRead", "WanderPlan", "WanderWrite",
+                                         "WanderUndo",
+                                         .product(name: "ArgumentParser",
+                                                  package: "swift-argument-parser")],
+                          swiftSettings: strict),
+
+        .testTarget(name: "WanderModelTests", dependencies: ["WanderModel"],
+                    swiftSettings: strict),
+        .testTarget(name: "WanderGeoTests", dependencies: ["WanderGeo"], swiftSettings: strict),
+        .testTarget(name: "WanderWriteTests", dependencies: ["WanderWrite"],
+                    swiftSettings: strict),
+    ]
+)
