@@ -4823,3 +4823,16 @@ def test_the_map_outranks_a_conflict_of_the_glasses_own():
     stale = specs(15, R, 12, lat=10.027, lon=20.0, kind="conflict")
     out = against_camera_in([camera, stale], 200.0)
     assert out[1].shot.kind == "against_camera"
+
+
+def test_a_camera_photo_set_aside_by_a_span_vouches_for_no_glasses():
+    """The camera photo in Q that day is in a span of use none: it proves nothing, and the
+    glasses beside it in Q do not end the stay in R either."""
+    vouched = [*stay(R, 1, 3), specs(4, Q, 9), ob(4, Q, 18, state="edge", use="none")]
+    assert "open" in kinds(one(vouched))
+
+
+def test_a_glasses_shot_against_the_camera_is_seen_nowhere():
+    """A track row in Q stays a fact against the run even with a rejected glasses fix in Q."""
+    rejected = specs(12, Q, 9, kind="against_camera")
+    assert "track" in flags(one(settled(rejected), track=[(day(12), Q)]))

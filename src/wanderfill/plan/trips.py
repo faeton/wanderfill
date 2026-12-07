@@ -515,7 +515,8 @@ class _Index:
         # A glasses shot is seen elsewhere only where the camera is too that day: a stale fix
         # must not release a hold on a real stay. Its own run is found from it all the same.
         camera = {(o.day, o.place.region) for o in obs
-                  if o.shot.origin == "own-camera" and o.shot.kind == "ground"}
+                  if o.shot.origin == "own-camera" and o.shot.kind == "ground"
+                  and o.shot.use != "none"}  # a photo a span sets aside vouches for nothing
         self.proofs = sorted((o for o in obs if o.proof and (
             o.shot.origin != "glasses" or (o.day, o.place.region) in camera)), key=_utc)
         self.utcs = [o.shot.taken_utc for o in self.proofs]
@@ -526,7 +527,8 @@ class _Index:
         self.conflict = {(o.day, o.place.region) for o in obs if o.shot.kind == "conflict"}
         self.against = {(o.day, o.place.region) for o in obs
                         if o.shot.kind == "against_camera"}
-        self.seen = {(o.day, o.place.region) for o in obs}
+        # Not a shot the camera rejected: it was not seen where it says.
+        self.seen = {(o.day, o.place.region) for o in obs if o.shot.kind != "against_camera"}
 
     @cached_property
     def _change(self) -> list[int]:
