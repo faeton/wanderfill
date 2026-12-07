@@ -2126,13 +2126,13 @@ def test_a_stay_on_the_glasses_alone_says_so_in_ask_and_in_the_plan(site, capsys
     assert five.glasses == five.photos and all(r.glasses == 0 for r in m.runs if r.region != 5)
     q = ask_json(path, capsys=capsys)
     (row,) = [r for t in q["groups"] for r in t["runs"] if r["region"] == 5]
-    assert row["glasses"] == five.photos and "none of your camera" in row["glasses_words"]
+    assert row["glasses"] == five.photos and "none is of your camera" in row["glasses_words"]
     assert run_cli("trips", "ask", path) == 0
-    assert "none of your camera" in capsys.readouterr().out
+    assert "none is of your camera" in capsys.readouterr().out
     assert do_plan(m=(m, path)) == 0
     (op,) = Plan.load("plan-trips.json").ops
     proof = " ".join(p["detail"] for p in op.proof)
-    assert proof.count("none of your camera") == 1
+    assert proof.count("none is of your camera") == 1
 
 
 def test_both_reviews_start_from_one_reading_of_the_library():

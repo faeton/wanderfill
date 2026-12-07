@@ -135,6 +135,7 @@ class Stored:
     unhashed, so that a list rebuilt with nothing changed is the same list.
     """
 
+    account: int
     created: str
 
     def _content(self) -> dict:
@@ -171,20 +172,21 @@ def fill_page(template: str, data: object) -> str:
 
 
 def check_answers_header(
-    raw: object, body: Sequence[str], *, account: int, sha256: str, answers_format: int
+    raw: object, body: Sequence[str], listed: Stored, *, answers_format: int
 ) -> None:
     """The fields every answers file has, of whichever list: or :class:`ValueError`.
 
     ``body`` are the fields of its own kind; ``via`` and ``said`` may be there too. The
-    file is in the format this reads, for this account, and to the list of this hash.
+    file is in the format this reads, for the account of ``listed``, and to ``listed`` by
+    its hash, which is taken last: a whole list is hashed for it.
     """
     fields(raw, ("format", "account", "manifest", *body), "the answers file", ("via", "said"))
     if type(raw["format"]) is not int or raw["format"] != answers_format:
         raise ValueError(f"format {_r(raw['format'])} is not {answers_format}, "
                          "the one this reads")
-    if type(raw["account"]) is not int or raw["account"] != account:
+    if type(raw["account"]) is not int or raw["account"] != listed.account:
         raise ValueError(f"these are answers for account {_r(raw['account'])}, and the list "
-                         f"is for account {account}")
-    if raw["manifest"] != sha256:
+                         f"is for account {listed.account}")
+    if raw["manifest"] != listed.sha256:
         raise ValueError("these are answers to another list than this one; open the page that "
                          "was made with this list, and answer that")

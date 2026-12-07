@@ -4782,8 +4782,11 @@ def test_a_list_made_without_the_glasses_cannot_have_any():
 def test_a_run_on_the_glasses_says_so(tmp_path):
     texts = run(tmp_path, glasses_list(), "return open().runs().map((r) => r.textContent);")
     alone, mixed = texts[0], texts[1]
-    assert "Every photo is of your glasses, with your phone's position" in alone
-    assert "1 of the 5 photos are of your glasses" in mixed
+    # The page says it in the words trips ask and the plan say it in.
+    m = glasses_list()
+    for text, r in zip((alone, mixed), m.runs, strict=False):
+        words = trip_list.glasses_words(r)
+        assert words[0].upper() + words[1:] in text
     plain = run(tmp_path, small(), "return open().runs().map((r) => r.textContent);")
     assert not any("glasses" in t for t in plain)
 
@@ -4850,3 +4853,15 @@ def test_a_glasses_list_from_before_they_were_held_as_now_is_refused(tmp_path):
     with pytest.raises(PlanInvalid, match="for a list made with the glasses"):
         listed(params=PARAMS | {"glasses_held": 2})
     assert "glasses_held" not in small().params  # a list without them keeps its hash
+
+
+
+def test_an_answers_file_for_another_account_is_refused_before_the_list_is_hashed(
+        tmp_path, monkeypatch):
+    m = small()
+    path = tmp_path / "a.json"
+    path.write_text(json.dumps({"format": 1, "account": 99, "manifest": "x", "runs": {},
+                                "cuts": {}}), encoding="utf-8")
+    monkeypatch.setattr(TripList, "sha256", property(lambda self: pytest.fail("hashed")))
+    with pytest.raises(PlanInvalid, match="answers for account 99"):
+        read_answers(path, m)

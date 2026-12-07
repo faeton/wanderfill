@@ -1051,8 +1051,7 @@ def read_answers_said(
     raw = _json_of(data, path, "answers file")
     known = {_key(c): (c.series, c.item) for c in manifest.candidates}
     try:
-        check_answers_header(raw, ("answers",), account=manifest.account,
-                             sha256=manifest.sha256, answers_format=ANSWERS_FORMAT)
+        check_answers_header(raw, ("answers",), manifest, answers_format=ANSWERS_FORMAT)
         answers = raw["answers"]
         if not isinstance(answers, dict):
             raise ValueError(f"answers must be an object, not {_r(answers)}")

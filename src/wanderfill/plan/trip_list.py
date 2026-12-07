@@ -164,9 +164,10 @@ def glasses_words(run: ListedRun) -> str:
     if not run.glasses:
         return ""
     if run.glasses == run.photos:
-        return "every photo is of your glasses, with the phone's position: none of your camera"
+        return ("every photo is of your glasses, with your phone's position: none is of "
+                "your camera")
     return (f"{run.glasses} of the {run.photos} photos are of your glasses, "
-            "with the phone's position")
+            "with your phone's position")
 
 
 @dataclass(frozen=True)
@@ -931,8 +932,7 @@ def read_answers(path: str | Path, trip_list: TripList) -> tuple[Answers, str]:
     data = read_bytes(path, "answers file", limit=MAX_ANSWERS_BYTES)
     raw = json_of(data, path, "answers file")
     try:
-        check_answers_header(raw, ("runs", "cuts"), account=trip_list.account,
-                             sha256=trip_list.sha256, answers_format=ANSWERS_FORMAT)
+        check_answers_header(raw, ("runs", "cuts"), trip_list, answers_format=ANSWERS_FORMAT)
         runs_in, cuts_in = in_view(trip_list)
         runs = _read_each(raw["runs"], "runs", {r.id: r for r in runs_in}, _run_answer,
                           hidden={r.id for r in trip_list.runs})
