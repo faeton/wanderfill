@@ -100,7 +100,7 @@ def _trips_review(args) -> int:
     from ..geo.resolve import RegionResolver
     from ..geo.tiles import TileReader
     from ..plan.review import default_speeds, load_spans
-    from ..plan.trip_list import build_list, home_ranges, left_out, render_page
+    from ..plan.trip_list import GLASSES_HELD, build_list, home_ranges, left_out, render_page
     from ..plan.trip_plan import trips_listed, visits_in
     from ..plan.trips import (
         SWEEP_GAPS,
@@ -175,7 +175,8 @@ def _trips_review(args) -> int:
         visits=visits, trips=trips_listed(c, runs),
         params={"since": args.since, "until": args.until, "gap_days": args.gap_days,
                 "speeds": speeds, "spans": bool(args.spans), **flights, **chosen,
-                **({"origins": origins} if origins != ["own-camera"] else {})},
+                **({"origins": origins, "glasses_held": GLASSES_HELD}
+                   if origins != ["own-camera"] else {})},
         sources=_trip_sources(args, library, mine.values(), tracks, spans),
         no_track=args.no_track,
         coverage={"tiles_read": len(tiles.asked - tiles.unread),

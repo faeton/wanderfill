@@ -21,6 +21,8 @@ history has the rest.
   no longer releases a hold on a stay unless your camera is in that region that day.
   The list, the page, `trips ask` and the plan say how many of a run's photos are of
   the glasses, and when a run rests on them alone.
+- A trips list made with `--origin glasses` before this is refused: it may offer a
+  glasses photo your camera rejects as a day beside a jump. Run `trips review` again.
 - `series review --origin other` used to read Meta glasses too, for they were `other`.
   It no longer does: add `--origin glasses` to get them back.
 - `export --out` makes the directory it writes into.

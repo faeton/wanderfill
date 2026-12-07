@@ -4751,7 +4751,7 @@ def test_a_run_with_a_glasses_shot_against_the_camera_is_flagged():
     assert "against camera" in flags(run) and "conflict" not in flags(run)
 
 
-GLASSES_PARAMS = PARAMS | {"origins": ["glasses", "own-camera"]}
+GLASSES_PARAMS = PARAMS | {"origins": ["glasses", "own-camera"], "glasses_held": 2}
 
 
 def glasses_list():
@@ -4836,3 +4836,17 @@ def test_a_glasses_shot_against_the_camera_is_seen_nowhere():
     """A track row in Q stays a fact against the run even with a rejected glasses fix in Q."""
     rejected = specs(12, Q, 9, kind="against_camera")
     assert "track" in flags(one(settled(rejected), track=[(day(12), Q)]))
+
+
+def test_a_glasses_list_from_before_they_were_held_as_now_is_refused(tmp_path):
+    """Made before the camera outranked a conflict of the glasses' own, it may offer a stale
+    fix as a day beside a jump: such a list is reviewed again, not planned from."""
+    old = json.loads(glasses_list().to_json())
+    del old["params"]["glasses_held"]
+    path = tmp_path / "old.json"
+    path.write_text(json.dumps(old), encoding="utf-8")
+    with pytest.raises(PlanInvalid, match="run trips review again"):
+        TripList.load(path)
+    with pytest.raises(PlanInvalid, match="for a list made with the glasses"):
+        listed(params=PARAMS | {"glasses_held": 2})
+    assert "glasses_held" not in small().params  # a list without them keeps its hash

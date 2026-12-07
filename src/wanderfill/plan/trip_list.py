@@ -86,7 +86,11 @@ _KINDS = _REASONS | _FLAGS | _SUGGESTIONS
 
 _PARAMS = ("since", "until", "gap_days", "speeds", "spans", "flight_days")
 # Only where the owner gave them, so that a list made without them keeps its hash.
-_OPTIONAL_PARAMS = ("focus", "home", "origins")
+_OPTIONAL_PARAMS = ("focus", "home", "origins", "glasses_held")
+# How the glasses are held against the camera, in a list made with them. 2: the camera
+# outranks a conflict of their own, by region too, across a frozen fix (2026-12-07). A list
+# of before that may offer a fix the camera rejects as a day beside a jump, so it is refused.
+GLASSES_HELD = 2
 _SOURCES = ("photos", "track", "spans")
 _COVERAGE = ("tiles_read", "tiles_unread", "unread_photos")
 # Only where there is one, so that a list made without the glasses keeps its hash.
@@ -492,6 +496,12 @@ def _params_of(raw: object) -> dict:
                 or origins == ["own-camera"]):
             raise ValueError("params.origins must be own-camera and the glasses, in order")
         extra["origins"] = origins
+        if raw.get("glasses_held") != GLASSES_HELD:
+            raise ValueError("this list was made with the glasses before they were held against "
+                             "your camera as they are now; run trips review again")
+        extra["glasses_held"] = GLASSES_HELD
+    elif "glasses_held" in raw:
+        raise ValueError("params.glasses_held is for a list made with the glasses")
     return {
         "since": date(raw["since"], "params.since"),
         "until": None if raw["until"] is None else date(raw["until"], "params.until"),
