@@ -34,8 +34,8 @@ Symlink `CLAUDE.md` → `AGENTS.md` so Claude Code picks it up automatically.
    message to another model. Read it from the environment or the `.env` (§1), and
    keep it there.
 5. **Ask before the first write of each kind.** Adding visits, creating trips,
-   ticking series, marking DARE, marking KYE and ticking TCC are six different
-   blast radii.
+   ticking series, marking DARE, marking KYE, ticking TCC and saving the bio are
+   seven different blast radii.
    Approval for one is not approval for the next. Series are not one kind either:
    World Capitals and Art Museums are different questions.
 6. **Open every source that covers the year before you write a date.** Not the
@@ -992,6 +992,30 @@ do not move it out of the gitignored directory.
 
 ---
 
+## 6d. The bio — a private marker, and an optional public line
+
+`wanderfill bio show` reads the marker wanderfill keeps at the end of the owner's bio;
+`wanderfill bio set` changes it. The marker is one HTML comment of JSON, for state that has
+to follow the owner between devices (which one did what, and when): the public profile
+strips it, `user/get-settings` returns it. It is private from the public and readable by
+anything holding the token: never put a credential in it. `--line` adds one public line
+after it; emoji show on the public page, links do not (an `<a>` and a URL print as text).
+
+- The keys, the values and any public line are the owner's call, as in rule 7: say what
+  each key will hold before it goes in, and do not write a line for them.
+- `bio set` previews by default. Show the owner the preview, then send with
+  `--confirm --expect HASH`, the hash the preview printed. A different hash means the bio
+  changed since: preview again.
+- A save re-uploads the avatar (`/ajax/settings/` deletes it otherwise), several MB on
+  every save, and sends no link, name, birth date, home region or privacy field. Never
+  write a request to that endpoint by hand: the first one, on 2026-12-07, deleted the
+  avatar and sent every link back to review, and `OK` was the answer.
+- The server keeps one bio and merges nothing: read, change one key, save, read again.
+- The owner's text around the marker is never changed. Two markers, or one that is not
+  JSON, are refused, not repaired: the owner fixes it in the site's source view.
+
+---
+
 ## 7. The plan-then-apply protocol
 
 Produce a plan file. Show a summary table. Wait for a yes. Then apply.
@@ -1214,6 +1238,7 @@ Left to right, and the invariant is structural rather than a convention:
 | `grade.py` | is-this-coordinate-a-visit, by speed and time spread, a repeated coordinate counted once |
 | `evidence.py` | read-only. `plan/trips.py` and `plan/trip_list.py` import it for the grade of a run; `plan/apply.py` and `api/` do not |
 | `share.py` | a read-only leaf; nothing in the write path imports it |
+| `bio.py` | the wanderfill marker in the bio: parse, render, its escaping. Pure |
 | `api/cache.py` | the slow-link cache for `history`, `evidence` and `share` only |
 | `cli/main.py` | `build_parser`, which has each module add its subcommands in the order of `--help`, `main` and the error printing. Re-exports nothing |
 | `cli/common.py` | the token, `_client` (the one place a client is made, and the cache switch), `DEFAULT_WORKDIR`, the private-file writers, the output helpers, the argument types |
@@ -1222,6 +1247,7 @@ Left to right, and the invariant is structural rather than a convention:
 | `cli/reports.py` | `evidence`, `history`, `sweep`, and `_resolve_coords`, which places their coordinates |
 | `cli/plans.py` | `show`, `check`, `apply` |
 | `cli/undo.py` | `delete`, `sync-header`: the only two ways off the profile |
+| `cli/profile.py` | `bio show`, `bio set`: the one write to the profile's settings |
 | `cli/series.py`, `cli/trips.py` | the `series` and `trips` commands and their parsers; `trips.py` also reads the map tiles, the catalogue and the tracks |
 
 ### Six things that are load-bearing and do not look it

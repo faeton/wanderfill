@@ -470,6 +470,100 @@ class NomadMania:
         """Account settings, including the user's declared home regions."""
         return self.t.webapi("user/get-settings")
 
+    # Fields of ``user/get-settings`` that move without the owner: the ranks follow
+    # everybody else's profiles. A save that changed them is not a save that went wrong.
+    SETTINGS_VOLATILE = frozenset({"score", "rank", "country_rank"})
+
+    def avatar_original(self, user_id: int) -> bytes:
+        """The full-size avatar the site's form re-uploads on every save.
+
+        ``/img/avatars/original/<id>.png``, public and fetched with no token. Raises on
+        anything but a PNG: :meth:`save_bio` without it would delete the avatar.
+        """
+        import urllib.error
+        import urllib.request
+
+        from ..bio import png_size
+
+        url = f"https://nomadmania.com/img/avatars/original/{int(user_id)}.png"
+        req = urllib.request.Request(url, headers={"User-Agent": "wanderfill"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                png = r.read()
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            raise PrecisionLoss(
+                f"could not fetch the avatar original ({exc}); a save without it "
+                "would delete the avatar, so nothing was sent"
+            ) from None
+        png_size(png)
+        return png
+
+    def save_bio(self, bio: str, *, before: dict, avatar_png: bytes | None) -> dict:
+        """Save the profile bio: ``POST /ajax/settings/``, then read the settings back.
+
+        The form on ``/settings/`` sends every field, and the endpoint stores what it is
+        given. Measured on 2026-12-07, it keeps a field the request leaves out, **except
+        ``avatar``**: leaving it out, or sending it empty, sets the avatar to null (the
+        image files stay, the profile shows none). The form never does that, because its
+        cropper loads ``/img/avatars/original/<id>.png`` and re-uploads it as
+        ``avatar[name|type|width|height|image]``. So this sends ``update2``, ``bio`` and
+        those five, and nothing else.
+
+        - No link field, ever. ``links_json`` holds ``{link, active}`` per network and the
+          form sends the bare ``link``; any changed link goes back to review (``active``
+          0) and off the public profile, and an empty one is ignored, so a broken link
+          cannot be cleared. A bio save has no reason to risk that.
+        - No name, date of birth, home region or privacy field: left out, they are kept.
+        - The server re-encodes the avatar from the upload on every save; the original
+          is a PNG, so the picture is the same.
+
+        ``before`` is ``settings()`` as the caller showed it to the owner. Refused before
+        sending if the avatar is set and ``avatar_png`` is None. Sent once, never retried
+        (``ajax_text``). The answer must be ``OK`` or ``NOCHANGES``. After it the settings
+        are read back: the bio must be exactly ``bio``, and nothing else may differ from
+        ``before`` but the ranks; otherwise :class:`VerificationFailed`, with the fields.
+        """
+        if before.get("avatar") and avatar_png is None:
+            raise PrecisionLoss(
+                "the profile has an avatar and no picture to re-send was given; "
+                "a save without it deletes the avatar, so nothing was sent"
+            )
+        fields: dict[str, Any] = {"update2": "update"}
+        if avatar_png is not None:
+            import base64
+
+            from ..bio import png_size
+
+            width, height = png_size(avatar_png)
+            fields.update({
+                "avatar[name]": f"{int(before['user_id'])}.png",
+                "avatar[type]": "image/png",
+                "avatar[width]": width,
+                "avatar[height]": height,
+                "avatar[image]": "data:image/png;base64,"
+                + base64.b64encode(avatar_png).decode("ascii"),
+            })
+        fields["bio"] = bio
+        answer = self.t.ajax_text("settings/", **fields)
+        if answer not in ("OK", "NOCHANGES"):
+            raise ApiError("ajax/settings", f"answered {answer[:200]!r}")
+        after = self._readback("ajax/settings", self.settings)
+        changed = sorted(
+            k for k in set(before) | set(after)
+            if k != "bio" and k not in self.SETTINGS_VOLATILE and before.get(k) != after.get(k)
+        )
+        problems = []
+        if after.get("bio") != bio:
+            problems.append("the bio read back is not the bio sent")
+        if changed:
+            problems.append("other fields changed: " + ", ".join(changed))
+        if problems:
+            raise VerificationFailed(
+                "ajax/settings", f"server answered {answer!r} but " + "; ".join(problems),
+                {"changed": changed},
+            )
+        return after
+
     def profile(self, profile_id: int) -> dict:
         """A profile page's data, as ``nomadmania.com/profile/<id>`` draws it.
 

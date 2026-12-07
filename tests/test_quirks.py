@@ -6780,3 +6780,79 @@ def test_apply_points_at_the_series_near_the_days_it_wrote():
     assert "series review --since 2026-11-30 --until 2026-12-05" in hint
     assert _series_hint([Op(kind="add_visit", region=1, date_from="2019")]) is None
     assert _series_hint([Op(kind="mark_kye", item=570)]) is None
+
+
+# --------------------------------------------------------------------------
+# profile settings: the save that deleted the avatar and garbled the links
+# --------------------------------------------------------------------------
+
+_PNG = (b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + (367).to_bytes(4, "big")
+        + (366).to_bytes(4, "big") + b"\x08\x06\x00\x00\x00" + b"rest")
+_SETTINGS = {
+    "result": "OK", "user_id": 79597, "first_name": "A", "last_name": "B",
+    "avatar": "79597.webp", "date_of_birth": "1985-01-03", "homebase": 292,
+    "homebase2": 1593, "profile_updates": 0, "rank": 10, "score": 900,
+    "links_json": json.dumps({"f": {"link": "https://www.facebook.com/x/", "active": "1"}}),
+    "bio": "<p>mine</p>",
+}
+
+
+def _settings_client(after):
+    t = SequencedTransport({"user/get-settings": [after]})
+    return NomadMania(token="fake", transport=t), t
+
+
+def test_settings_save_resends_the_avatar_or_the_server_deletes_it():
+    """2026-12-07: a save with avatar="" set it to null, and so did one with no avatar at all.
+
+    The site's form re-uploads /img/avatars/original/<id>.png on every save, as five
+    avatar[...] fields; save_bio does the same, through the never-retried text path.
+    """
+    after = {**_SETTINGS, "bio": "<p>new</p>", "rank": 11}
+    c, t = _settings_client(after)
+    c.save_bio("<p>new</p>", before=dict(_SETTINGS), avatar_png=_PNG)
+    path, fields = t.sent[0]
+    assert path == "settings/"
+    assert fields["update2"] == "update" and fields["bio"] == "<p>new</p>"
+    assert fields["avatar[name]"] == "79597.png" and fields["avatar[type]"] == "image/png"
+    assert (fields["avatar[width]"], fields["avatar[height]"]) == (367, 366)
+    assert fields["avatar[image]"].startswith("data:image/png;base64,")
+    assert "avatar" not in fields
+
+
+def test_settings_save_never_sends_a_link_or_any_other_field():
+    """2026-12-07: link dicts sent as text became https://www.facebook.com/{'link': ...}.
+
+    links_json holds {link, active} per network, any changed link goes back to review, and
+    an empty one is ignored, so a garbled one cannot be cleared. Fields left out are kept.
+    """
+    c, t = _settings_client({**_SETTINGS, "bio": "<p>new</p>"})
+    c.save_bio("<p>new</p>", before=dict(_SETTINGS), avatar_png=_PNG)
+    sent = set(t.sent[0][1])
+    assert sent == {"update2", "bio", "avatar[name]", "avatar[type]", "avatar[width]",
+                    "avatar[height]", "avatar[image]"}
+
+
+def test_settings_save_refuses_without_the_picture_when_an_avatar_is_set():
+    c, t = _settings_client(_SETTINGS)
+    with pytest.raises(PrecisionLoss):
+        c.save_bio("<p>new</p>", before=dict(_SETTINGS), avatar_png=None)
+    assert t.sent == []
+
+
+def test_settings_save_reads_back_and_names_every_other_field_that_moved():
+    """The answer was OK both times something broke; only the read-back showed it."""
+    c, _ = _settings_client({**_SETTINGS, "bio": "<p>new</p>", "avatar": None})
+    with pytest.raises(VerificationFailed, match="avatar"):
+        c.save_bio("<p>new</p>", before=dict(_SETTINGS), avatar_png=_PNG)
+    c, _ = _settings_client({**_SETTINGS, "bio": "<p>new </p>"})
+    with pytest.raises(VerificationFailed, match="not the bio sent"):
+        c.save_bio("<p>new</p>", before=dict(_SETTINGS), avatar_png=_PNG)
+
+
+def test_settings_save_takes_only_ok_or_nochanges():
+    t = SequencedTransport({"user/get-settings": [_SETTINGS]}, {"settings/": "ERROR"})
+    c = NomadMania(token="fake", transport=t)
+    with pytest.raises(ApiError, match="ERROR"):
+        c.save_bio("<p>new</p>", before=dict(_SETTINGS), avatar_png=_PNG)
+    assert [a for a, _ in t.sent] == ["settings/"]

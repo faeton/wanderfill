@@ -422,6 +422,40 @@ map; without it the card is numbers only. Fonts come from the machine — the
 faces macOS ships with, then the common Linux ones, then Pillow's built-in
 one — or pass `--font`.
 
+## A marker in your bio that only you can read
+
+```bash
+wanderfill bio show --public          # reads only: the marker, and what the public page shows
+wanderfill bio set --set cli@m5x=2026-12-07T12:00Z   # a key in the marker; a preview
+wanderfill bio set ... --confirm --expect <hash the preview printed>
+```
+
+`bio set` keeps one HTML comment at the end of your bio, the **marker**, and never touches
+the text around it:
+
+```html
+<!-- wanderfill {"cli@m5x":"2026-12-07T12:00Z"} -->
+```
+
+It holds a small map of strings, for state that should follow you between devices: which
+one did what, and when, for the apps and the command line to read from one another. The
+site's editor keeps the comment when you save the form, `user/get-settings` returns it to
+your token, and the public profile strips it. Private from the public, then, not secret:
+anything holding your token can read it, so a credential does not belong in it.
+
+`--line` adds one public line after the comment, plain text. Emoji are stored and shown
+(as the site's emoji images); a link is not: the public page prints an `<a>` as its text
+and a URL as text, and runs the bio's paragraphs together (all measured 2026-12-07).
+
+A save sends the bio and your avatar, and nothing else. The settings endpoint deletes
+the avatar when a save does not re-upload it, so the command fetches
+`/img/avatars/original/<id>.png` and sends it as the site's form does: several MB on
+every save, so write the marker at the end of a session, not on every step. It never
+sends a link: a changed link goes back to NomadMania's review and off your profile. It
+previews first, sends once with `--confirm --expect HASH`, and reads the settings back
+field by field. The server keeps one bio, not a merge: two devices that save at once
+lose one of the two, so read, change your own key, save, and read again.
+
 ## Answering travel-history questions
 
 The same history answers questions other people ask you. A UK visa form wants
@@ -580,6 +614,10 @@ wanderfill share --size all --out share
 
 # read-only: travel history for a visa form, ESTA, a tax year or plain recall
 wanderfill history trips --since 10y --exclude uk-form,uk --first
+
+# a private sync marker at the end of your bio (and an optional public line)
+wanderfill bio show
+wanderfill bio set --set cli@m5x=2026-12-07T12:00Z
 
 # see what each trip-segmentation setting produces for a track. Writes nothing.
 # The second file maps coordinates to regions: the cache that `evidence` and
@@ -867,6 +905,7 @@ cost a wrong write or a wrong number the first time.
 | `trips/new-trip` requires a junk `regions` field before it will read `regions_json` | `create_trip` sends both, reproducing the site's own bug deliberately |
 | `update-visit` replaces the whole record and silently downgrades `quality` | `quality` is keyword-only, required, and raised to `max()` of the live value |
 | `update-visit` moves a trip-owned visit but not the trip's own dates, so the trip reads shorter than its region | `sync_trip_header` re-saves the trip as the site's Save does, rebuilt from the server's rows with their qualities kept, and reads back one visit per region. The server does not edit in place: it deletes the trip and its visits and creates new ones, so the method follows and returns the **new** trip id. It only ever widens: before anything is sent it refuses a header that would get shorter at either end, a row and visit that disagree on quality or dates, and dates it cannot read. Its one caller is `wanderfill sync-header <trip_id>`: the preview makes the same refusals and prints every id that will die, `expect_rows` binds the write to it, the whole trip is journalled first, and a save that is not proved, another trip that is new or changed beside the replacement, or a refusal after which the trip, its visits and the listing of its years do not all read as before, stays open and is never sent again; `test_sync_header_refuses_to_shorten_either_end`, `test_sync_header_refuses_when_a_row_and_its_visit_disagree_on_dates`, `test_sync_header_is_not_a_plan_op`, `test_sync_header_across_new_year`, `test_sync_header_refuses_when_the_trip_changed_since_the_preview`, `test_sync_header_previews_every_refusal`, `test_sync_header_dry_run_prints_that_every_id_will_change`, `test_sync_header_journals_the_whole_trip_before_the_write`, `test_sync_header_that_cannot_prove_the_save_stays_open_and_says_what_is_known`, `test_sync_header_refused_by_the_server_closes_only_if_the_trip_is_still_as_it_was`, `test_sync_header_with_a_good_replacement_still_fails_on_any_other_trip_that_changed`, `test_listing_changes_ignore_order_and_nothing_else`, `test_sync_header_that_sent_nothing_says_so`, `test_sync_header_takes_exactly_one_trip_id`, `test_sync_trip_header_has_no_caller_but_the_sync_header_command` |
+| `/ajax/settings/` keeps a field the save leaves out, except the avatar: left out or empty, it is deleted. Links are stored as `{link, active}` but sent as bare strings, and a changed one goes back to review | `save_bio` sends `update2`, the bio and the avatar re-uploaded from `/img/avatars/original/<id>.png` as the site's form does, never a link; refused before sending without the picture; one attempt; the settings read back, anything but the bio and the ranks that moved is `VerificationFailed`; `test_settings_save_resends_the_avatar_or_the_server_deletes_it`, `test_settings_save_never_sends_a_link_or_any_other_field`, `test_settings_save_reads_back_and_names_every_other_field_that_moved` |
 | A visit can carry a **year with no month or day**, and reading that as undated erases it on write-back | `YearOnly`; `update_visit` refuses to make a date vaguer without `allow_vaguer` |
 | `slow/get-slow-app`'s `yes` is batch-computed and lags, so one reading looks broken | Renamed `yes_stored`; `yes_scores()` recomputes the published rule |
 | A country marked visited with no year scores **8**, so backfilling an old date makes YES *worse* | Documented with the eight-year break-even before any backfill is proposed |
