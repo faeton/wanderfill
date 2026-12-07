@@ -606,6 +606,14 @@ Python gets right because of its platform, or that the first draft of this plan 
   server that counts requests. Linux Foundation is not evidence for this.
 - Phase 0 checks whether nomadmania.com redirects any API path today. If it does, every
   write would come back `unknown`, and that has to be known before the first write.
+  **Measured 2026-12-07, by the owner (`apple/Spikes/Redirects/check_redirects.py`):** no
+  redirect on the forms we use. `https://nomadmania.com/webapi/user/status-quick` with the
+  token, 200; `https://nomadmania.com/ajax/V2/` (series 22) with the token, 200; a regions
+  tile, 200. `http://nomadmania.com/webapi/…` answers 301 to `https://nomadmania.com`, and
+  `https://www.nomadmania.com/webapi/…` answers 200 itself (sent without the token). So the
+  base URLs stay exactly `https://nomadmania.com/webapi/` and `/ajax/`, as in Python: a
+  plain `http://` base would turn every write into `unknown`, and `www.` is a second host
+  that nothing here has measured as the same server.
 
 **Gzip is undone by the magic bytes (`1f 8b`), never by the header**, for tiles and the API
 alike, as `_inflate` does. The header lies both ways: the tile server sends gzip without
@@ -1213,10 +1221,9 @@ Exit:
   find-identity -v -p codesigning` finds 0) and Xcode has no team signed in. Needs the
   owner's paid Apple Developer membership and a Developer ID certificate. Nothing else in
   phase 0 depends on it;
-- written, waiting for the owner, redirects: `apple/Spikes/Redirects/check_redirects.py`,
-  for the owner to run. The token goes only over https to nomadmania.com; the `http://`
-  and `www.` forms are sent without it. Nothing seen so far redirects: the tile GET
-  answered 200 directly;
+- done, redirects: the owner ran `apple/Spikes/Redirects/check_redirects.py` (the token
+  only over https to nomadmania.com; the `http://` and `www.` forms without it). No API
+  path we use redirects; only plain `http://` does, to https. Section 8.1 has the results;
 - open, base map: section 18, decision 1, has the candidates.
 
 #### Phase 0 on the Mac: the brief for the agent on m5x
