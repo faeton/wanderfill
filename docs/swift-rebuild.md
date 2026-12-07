@@ -1130,20 +1130,134 @@ the map beside its sheet or the review card beside its photos, never a stretched
 screen. Nothing branches on a device model. Every screen is checked on all of them before
 its phase ends.
 
-### 11.1 Account and setup
+### 11.0 Navigation, launch, and the signed-out app
 
-1. What this is, in three lines, and the suspension risk, shown before the token is saved
-   (AGENTS.md §0a).
-2. The token (section 12), then the account `whoami` names, and "is this you?"
+Decided by the owner on 2026-12-07. Mockups: the "Wanderfill screens" design canvas
+(claude.ai artifact `ddd1c432-cb35-4046-8197-51e9587c5889`); the canvas follows this section,
+and where they differ this section wins.
+
+**Launch.** The logo is on the system launch screen and stays only while the app loads.
+There is no splash screen that waits, and no animation held for its own sake. The app opens
+on the map.
+
+**Three directions of work**, in the order they ship:
+1. **From photos:** add trips (regions and visits) and series ticks from the owner's photos.
+   This is the review, plan and apply flow of 11.3 and 11.4.
+2. **Explore:** the map around the owner, or anywhere they search. Regions and series objects
+   that are near, what each one is, and whether it is on their profile.
+3. **Routes, later:** sketching a trip, with advice from an agent the owner opts into, and
+   then tickets from wanderfind (11.6). Nothing here writes to the profile.
+
+**Tabs (phone):** Map and From photos. Routes is a third tab and stays hidden until it
+ships. On regular width (iPad, the Duo unfolded) the same items are a sidebar.
+
+**The avatar** sits at the top right of every tab and is not a tab. Signed out, it opens the
+sign-in sheet (11.1). Signed in, it opens the profile: the profile map (11.2), the numbers,
+Proof (evidence), History, Share, sources, journals and past runs, and the account.
+
+**Signed out**, the app is useful at once, because the tiles are public and the photos are
+read on the device:
+- the map of all regions and series objects, search, and "around me";
+- "what is this" on a region or an object (11.2);
+- with photo access, the owner's photo dots, and a line such as "your photos are in N
+  regions". Those regions are not called visited and get no visited fill: having a photo
+  somewhere is not a visit (rule 1). The line is the reason to sign in, not a claim.
+
+Signing in is asked for only when it is needed: the profile, the numbers, and any review
+that ends in a plan. From photos can be explored signed out up to its first question (the
+window, the coverage of the photos); the answers are bound to an account, so the review
+asks for sign-in before the first one, keeps the window chosen, and carries on after reading
+the live profile.
+
+**After sign-in** the avatar shows the account, and the map's bottom sheet offers From
+photos as the next step. The first time, the profile opens once, so the numbers, Proof,
+History and Share are seen where they live.
+
+**First launch explains itself in one card** over the map, dismissed once: what the app
+reads (public map, your photos on this device), what it writes (nothing until you sign in
+and approve a plan), and where the account is (the avatar, labelled "Sign in" until
+signed in).
+
+**Persistent banners.** An open or unreadable journal entry shows a red banner on every tab
+and blocks every write until the owner closes it (section 8). Limited photo access and a
+stale snapshot are grey banners in the views they affect.
+
+**Look.** The apps use the site's "Atlas" brand, not a new one: the tokens of
+`site/assets/site.css` (ink, atlas, sheet, parcel, river, contour, unread, muted, in light
+and dark), its three typefaces (Bricolage Grotesque, Atkinson Hyperlegible Next, IBM Plex
+Mono, all OFL, bundled), the logo and app icon from `site/brand/`, and the map key of
+`site/brand/map.svg`: parcel fill is a visited region, hatching a transit only, a dotted
+outline a held stay; "not read" is a grey wash with the words. Parcel means a filled region
+and nothing else; actions and "you are here" are river. The tokens become one asset catalog
+shared by the iOS and macOS targets.
+
+**Not colour alone.** Visited, transit-only, held and not read differ in pattern or outline
+and carry a word in the legend and the sheet, not only a hue.
+
+**Not in the app, v1:** `delete` and `sync-header`. They stay in the CLI, where rule 2's
+preview and `--confirm` already work.
+
+### 11.1 Account and sign-in
+
+1. **Sign-in sheet**, opened from the avatar or from the first review question:
+   - what this is, in three lines: an unofficial client, it writes to a public ranked
+     profile, NomadMania may suspend accounts, and that risk is the owner's (AGENTS.md §0a);
+   - "Sign in on nomadmania.com" opens the site's own login page in the app (section 12);
+   - "Paste a token", an equal way in that stays in every build: for anyone who prefers
+     not to sign in inside the app, and for sign-ins the web view can't do (owner,
+     2026-12-07).
+2. The account `whoami` names, and "is this you?". Every plan is bound to it.
 3. A snapshot, called a snapshot and not a backup.
 4. Photo access. Full access is asked for. Under limited access every review says so at the
-   top, and the coverage carries holes.
+   top, and the coverage carries holes. Photo access can come before sign-in.
 5. Sources: what each one covers, read and shown. Tracks are imported from Files.
 
-### 11.2 Map
+### 11.2 Map: one engine, several views
 
-The map of section 10.3, with:
+One MapLibre map (section 10.3) with one set of sources. A view is a choice of layers,
+overlays and chrome, not a second map. The view is switched by where the owner is in the
+app, not by a toggle on the map.
 
+| view | where | what it shows | header |
+|---|---|---|---|
+| **Explore** | Map tab, the default | all regions; the owner's visited ones in a light fill (signed in); series objects nearby; "around me" and search | none |
+| **Profile** | the avatar | visited regions, transit-only hatched, held stays dotted (the site's map key), DARE, KYE, the year scrubber over photo dots, held stays, tiles not read | UN, ATLAS, NM, ranks, DARE, KYE |
+| **Review** | From photos | on a card, that stay's region and photo dots only; in the group overview, the stays the list shows and nothing between them (rule 7) | the review's window and progress |
+| **Route** (later) | Routes | the sketch on its own hatched layer, labelled "sketch — not on your profile" | the route's name |
+
+The numbers header lives only in the profile view. The owner knows their numbers; Explore
+and Review use the screen for the map (owner, 2026-12-07).
+
+**Explore view:**
+- Opens on the last place viewed. "Around me" is a button the owner presses, and location
+  permission is asked then (when in use only). The exact position stays on the device: it
+  is never sent to NomadMania, and the region under it is found from the tiles, never by
+  `location/get-region` (AGENTS.md §4: without `share=0` that call publishes the
+  coordinate). Online tiles do reveal the area on screen, and the IP, to the tile hosts;
+  the first "around me" says so once. The bundled z0–z6 map works with no tile request.
+- Search: regions, countries and series objects, from the catalogue and the series lists.
+- **Signed out, names may be missing.** The tiles carry ids, not names, and series titles
+  come from `/ajax/V2/` with the token (AGENTS.md §6). Phase 2 measures which names can be
+  read without a token (the catalogue, a public series page, the tiles themselves). What
+  can't is shown as "sign in to see its name", never guessed.
+- **Empty states.** Location denied: the map opens where it was, and "around me" explains
+  how to allow it. Photos denied: no photo layer and no "your photos are in N regions" line,
+  with one line on how to allow it. Offline: the bundled map and the last snapshot, with its
+  time shown.
+- Each view keeps its own camera and filters, so leaving the profile doesn't move Explore.
+- Visited regions have a light fill and nothing else, so the unvisited ones read first.
+- Series objects are dots by series, ticked and unticked apart; a filter picks the series.
+- **"What is this"** (tap a region or an object): a sheet with the name, the series, whether
+  it is on the profile, the owner's photos near it, and a short description from Wikipedia
+  or Wikidata. Only the object's Wikidata id (or, where none is curated, its name) is sent
+  there, never the owner's location, and only when the sheet is opened. An ambiguous name
+  match shows no description rather than a wrong one. Descriptions are cached by id and
+  language, labelled with their source and licence, and never invented. Photos near it are
+  matched on the device and labelled as nearness, not as a visit.
+- "Nearest not visited" from where the map is: a plain list by distance, no score and no
+  notification.
+
+**Profile view:**
 - **Header:** UN, ATLAS, NM, ranks, DARE and KYE, quoted from `profile/get-profile-data`,
   never recomputed (§6b).
 - **Region sheet** (tap a region):
@@ -1160,12 +1274,7 @@ The map of section 10.3, with:
   doesn't move with it, and a label says so.
 - **Layers** for held stays from the last review, with the reason on tap, and for tiles not
   read: uncoloured and labelled "not read", never drawn as ocean.
-- **Later, after the first Swift apply:**
-  - nearest unvisited from a pin the owner sets: a plain list sorted by distance, with no
-    score and no notification;
-  - a trip sketch on its own hatched layer, labelled "sketch — not on your profile". It
-    has no apply and can't become a plan or a share card;
-  - offline packs beyond z0–z6.
+- **Later, after the first Swift apply:** offline packs beyond z0–z6.
 
 ### 11.3 Review cards
 
@@ -1240,6 +1349,9 @@ window, several sittings, or carrying on. It doesn't choose for the owner.
    - regions that will be marked;
    - visits that will only be stored;
    - the 50-row cap on region visits, which is separate from the cap on writes.
+   - before the approval, the surprises of AGENTS.md §0a step 8 that apply to this plan: a
+     transit is stored and doesn't mark the region; a stay is written only after it has
+     ended; dating an old country's visit can make YES worse.
 2. **`check`** runs and shows its findings. Any refusal stops here.
 3. **The owner approves this plan:** its digest is shown, along with its kind (trips, or the
    one series). They confirm by typing the account name. A plan that changes after that
@@ -1257,7 +1369,28 @@ step 3.
 On the iPhone, the run in step 4 keeps the screen awake. If the app is about to be
 suspended, the expiry handler stops the run before the next op and never mid-request.
 Stopping between ops leaves the journal consistent, and the next run carries on from the
-journal as `apply` does today.
+journal as `apply` does today. The run screen has "Stop after this trip", which stops the
+same way.
+
+**An open journal entry, in the app** (mockups: "Writes blocked" and "An unconfirmed
+write"). A dark bar at the top of every tab says a write wasn't confirmed and leads to one
+screen for the entry:
+- what was sent, when, and what came back, from the journal;
+- "Look at my profile now": a read of the server shown as a hint, not proof, with the line
+  that a visit with those dates may be one the owner added on the website;
+- the owner's judgement, two equal unpressed buttons, "It reached my profile" and "It
+  didn't". This is the owner appending the `done` line by hand, as AGENTS.md §5 and §7
+  ask; "It didn't" appends it with an `error`. The app never closes an entry by itself,
+  never picks a button from the read, and never sends the write again: to try again, the
+  owner builds a new plan.
+- Until then answering, planning and `check` go on; approving and writing are blocked on
+  every device that sees the entry.
+
+**Tracks in a review** (mockup: "Tracks for the dates"). Before a trips review reads
+anything, it lists every source with its first and last day against the chosen dates, and
+says when one can't see them. The owner imports a track from Files, or states "I have no
+track for these dates" (the CLI's `--no-track`); with neither, the review is marked
+incomplete, as rule 6 requires.
 
 ### 11.5 Evidence, history, share
 
@@ -1266,6 +1399,178 @@ journal as `apply` does today.
 - **History:** the queries, with the coverage line and unread days listed separately. The
   output is text to copy.
 - **Share:** a card rendered from the live profile only.
+
+All three live behind the avatar, in the profile.
+
+### 11.6 Routes (later, after phase 6)
+
+The third direction, recorded here so the earlier phases leave room for it. It is not
+scheduled.
+
+- **A route is a sketch.** Places and days on the route view's own hatched layer, labelled
+  "sketch — not on your profile". It has no apply and can never become a plan, an answer or
+  a share card. A visit comes only from the photos afterwards, through From photos (rule 1).
+- **Agents, opt-in.** The owner may connect an agent of their own choosing to suggest where
+  to go and what to do. The prompt can carry the owner's visited and unvisited regions near
+  the route and the series items there, so the advice is concrete. That sends profile data
+  to a third party, and a route's future places and dates are more private than a public
+  score, so:
+  - each provider is switched on by the owner, and profile context is off until they turn it
+    on;
+  - before each send the screen shows the payload and the recipient;
+  - the token, raw photos, review lists and answers are never sent, and an agent gets no tool
+    that writes to the profile (AGENTS.md rule 4);
+  - an agent's "go here" is advice on a sketch. It never appears on a review card or in a
+    plan, where it would read as a proposed place (rule 7).
+- **wanderfind.** Our own multi-leg ticket search, offered from a route: it builds the legs
+  and says how to buy them. The app sends it the places and dates of the route, and the send
+  button says so; nothing from the profile goes unless the owner turns that on.
+
+### 11.7 Writing the UI for every screen at once
+
+The owner's concern (2026-12-07): the Duo is not a standard layout. Folded it is wider than a
+phone, with system UI on a side rather than only at the top; unfolded it wants two views
+side by side. The UI is written so that one code path serves the Pro, the Pro Max, the Duo in
+both postures, the iPad in both orientations, and an iPad window in Split View or Stage
+Manager, from the first screen of phase 2. Mockups of three screens on all of them: the
+"Wanderfill screens" canvas, row "Every device".
+
+**Measure the Duo first** (phase 2, before the first screen; nothing here has measured it).
+On the Mac, from the Duo's device type in Xcode
+(`xcrun simctl list devicetypes`, then the `profile.plist` in its `.simdevicetype`):
+the folded and unfolded sizes in points, the scale, and in Simulator.app, folded and
+unfolded, the safe-area insets on all four edges, the size classes reported, and whether
+UIKit reports where the fold is. The canvas uses placeholder sizes taken from the phase 0
+screenshot's proportions (folded about 420 × 610 pt, unfolded about 840 × 610 pt) until then.
+
+**Layout classes come from the window's width, never from the device.** One value,
+`LayoutClass`, is computed from the width the root view is given:
+
+| class | width | what it gets | typical window |
+|---|---|---|---|
+| `compact` | under 500 pt | one pane; detail in a bottom sheet; tab bar | Pro, Pro Max, Duo folded (to confirm), an iPad window at a third |
+| `medium` | 500–899 pt | two panes: the primary view and a trailing detail column (320–400 pt); tabs as a top bar | Duo unfolded, iPad mini portrait, an iPad window at half |
+| `wide` | 900 pt and over | sidebar, primary view and detail column; the sidebar collapses to an overlay in portrait | iPad portrait and landscape, Mac |
+
+Size classes are read too, but don't decide alone: the Duo may report a compact width while
+it has room for two panes, or the reverse. The thresholds are constants in one file and are
+set from the measurements above.
+
+**Panes, not screens.** Every screen is written as a primary view plus a detail view, and the
+layout decides where the detail goes:
+- the region sheet, "what is this", the stay card's answer area and a profile section are
+  each one view, placed in a bottom sheet in `compact` and in the detail column in `medium`
+  and `wide`. There is no second iPad version of a view;
+- the map is the primary view of Map and of the profile, and it never sits under a sheet in
+  `medium` and `wide`: the detail column takes width from it instead;
+- From photos: in `compact` the group list and the stay card are two screens; in `medium` the
+  list is the primary pane and the card the detail, so the Duo unfolded shows both; in `wide`
+  the card's photos and its answers split again into two columns.
+
+**State lives outside the views.** Selection, answers in progress, the open group, sheet
+detents and scroll positions (by item id, not by offset) are held in observable models keyed
+by ids. A posture change rebuilds the layout and the same selection shows up in the new
+place: the region open in a sheet is open in the column after unfolding, and the card being
+answered stays the card being answered. Nothing is lost, and no answer is sent or changed by
+a layout change.
+
+**Safe areas on every edge.** Floating controls on the map are placed inside the safe area on
+all four edges, never at fixed offsets from the top or the right, so system UI on the Duo's
+side has room. The map alone ignores the safe area. Touch targets stay 44 pt.
+
+**Navigation controls, the same on every screen** (owner, 2026-12-07):
+- a pushed screen has Back, labelled with the screen it returns to ("‹ Group 2"), and the
+  edge swipe back always works;
+- a sheet has its grabber, a Close button (✕), and closes when swiped down. The map's own
+  bottom sheet in Explore is part of the map and has no Close;
+- a modal flow (sign-in, export, approval) has Cancel, and its last step has Done;
+- nothing is reachable only by a gesture: every swipe has a button beside it (as the review
+  cards already require).
+
+**Where those controls sit is a layout decision too.** On the phones they are where iOS puts
+them: Back and Cancel top-leading, Close and Done top-trailing. On the Duo folded, the owner
+reports that navigation usually sits at the bottom right, by the thumb and away from the
+system UI on the side. So `LayoutClass` comes with a `ChromePlacement`: `top` (iOS default)
+or `bottomTrailing`, where Back, Close and Done move into one cluster at the bottom-trailing
+corner, inside the safe area, and the screen's own actions (Previous, Next) stay on the
+bottom bar to their left. The placement is chosen from what the measured safe areas say
+(system UI on a side rather than at the top), never from the device's name.
+- First measure whether iOS on the Duo folded already places the system back button there.
+  If it does, we use the system `NavigationStack` controls as they are and add nothing.
+- If it doesn't, the custom cluster replaces the system back button only in that placement,
+  and the interactive edge-swipe back is kept working (hiding the system back button turns
+  it off in UIKit unless it is re-enabled). A UI test checks both on every pushed screen.
+
+**The fold.** If UIKit reports where the fold is, the two panes of `medium` split at it.
+If it doesn't, the split follows the detail column's width and nothing is placed across the
+middle that would be cut by the crease: no chip row, no text field, no photo's face.
+
+**Checked by tests, not by eye only.**
+- Snapshot tests of every screen at a fixed set of window sizes: Pro, Pro Max, Duo folded,
+  Duo unfolded (the measured sizes), iPad mini portrait, iPad 13" portrait and landscape, and
+  an iPad window at a third and at half. They run in CI with each layout class's thresholds.
+- A test per screen that changes the window size across a threshold with a selection open
+  and checks that the selection, the answers and the scroll position survive.
+- Before each phase ends, the owner checks the Duo folding and unfolding on a device or in
+  Simulator.app (phase 0 found that `simctl` can't fold it).
+
+### 11.8 Starred places, "I was here", and export
+
+Asked for by the owner on 2026-12-07. Three things on any series object or region in
+Explore, each on its own button in the "what is this" sheet: **Star**, **I was here** and
+**Share**. Mockups: the canvas, row "Starred, marked, exported".
+
+**Star: places the owner wants to go.**
+- A star is the owner's own list, kept on the device and in their private iCloud (CloudKit
+  private database), never sent to NomadMania: the site has no such list, as far as we know.
+- Starred objects and regions get their own map style in Explore (a star on the object, a
+  ring on the region) and their own filter, "Starred". A starred object that is ticked on the
+  profile keeps its star until the owner removes it.
+- Lists: one list, "Want to go", in the first version. Named lists (one per future trip)
+  come with Routes (11.6), where a list becomes the start of a route sketch.
+
+**I was here: a mark made on the spot.**
+- The owner opens the object and taps "I was here". That is their own statement, made
+  without being asked, like `series named` (AGENTS.md §6): the app never prompts it, never
+  suggests it from the location, and sends no notification when the owner is near a starred
+  place (rule 7).
+- At the tap the app records, on the device only, the time and the device's location and
+  shows the facts next to the mark: "you are 0.4 km from it", or "you are 31 km from it",
+  as a fact and not a refusal. Location off: "no position recorded".
+- It offers "Take a proof photo now", which opens the camera. The photo goes into the
+  library like any other and can be marked as an exhibit; a selfie with a landmark is
+  Class 1 evidence (AGENTS.md §6a).
+- A mark is not a tick. It goes into **To write**, a list in From photos beside the
+  reviews, as the answer "I was here" to that item, with the mark's facts as its evidence
+  (said: "marked on the spot", the time, the distance, the photo if one was taken). From
+  there it goes through the same series plan, `check`, approval and apply as every other
+  tick, one series per plan (rule 5). A mark can be removed until it is applied.
+- Regions get no "I was here": a region visit comes from the photos once the stay is over
+  (§5, finished stays only). The mark on a region's sheet would read as a visit that is
+  still going on.
+- **Contract first.** The answers file has no kind for a mark made on the spot. It is
+  added in Python first (a new `source` on a series answer, with the time, the position's
+  distance and the photo id), with a test, and then ported, as section 1 requires.
+
+**Share: one place, or several in order.**
+- **One place:** the system share sheet with the object's name and coordinates, an Apple
+  Maps link and a Google Maps link, so Waze, Google Maps, Apple Maps or a message all work
+  from the sheet as usual.
+- **Several places** (from the Starred list, or a selection on the map): the owner puts them
+  in order by dragging. The app can sort them by "nearest next" from where the map is, as a
+  button the owner presses; it never reorders by itself. Then "Open as a route":
+  - Google Maps: one directions link with the places as waypoints. Google's links carry a
+    limited number of waypoints (the documentation gives 9, fewer on some mobile
+    browsers; measure in the app before relying on it). A longer list is split into legs,
+    each one link, said so on the screen;
+  - Apple Maps: the places opened as pins in Maps (`MKMapItem.openMaps(with:)`); whether
+    Maps then routes through several stops from a link or an API is to be measured on the
+    iOS version we target;
+  - Waze: one place at a time (its links take one destination);
+  - a GPX file (waypoints and a route) through the share sheet, for Organic Maps, OsmAnd,
+    Google My Maps and anything else that imports one.
+- Sharing sends the places' names and coordinates to whichever app the owner picks, and
+  nothing from the profile; the sheet says so the first time.
 
 ---
 
@@ -1287,17 +1592,54 @@ through, so a locked Keychain can never switch accounts silently.
 - an unsigned CLI (`swift run`, a plain Homebrew build) can't see the app's item, and uses
   `NM_TOKEN` or `.env`. Phase 0 tests this sharing.
 
-**Entry.** The owner runs `copy(localStorage.getItem('token'))` on nomadmania.com and pastes
-into a secure field. The pasteboard is read only on that paste, and cleared afterwards if it
-still holds the token. There is no web-view login, no reading the site's storage, and no
-password ever.
+**Entry in the apps: sign in on the site, in a web view** (owner, 2026-12-07; this replaces
+the earlier "no web-view login").
+- "Sign in on nomadmania.com" opens a `WKWebView` on the site's own login page, with a
+  non-persistent `WKWebsiteDataStore`, so nothing of the site's session is kept by the view.
+- The owner signs in there as they would in Safari. The app injects no script into the page
+  before login, reads no form field, and never sees or stores the password.
+- Each attempt gets a fresh non-persistent store. The view can't see Safari's cookies, so a
+  session in Safari doesn't carry over; every web sign-in is a full login.
+- The view shows the page's full host at all times, and refuses any main-frame navigation
+  off the nomadmania.com login hosts (a list fixed in the app, measured in phase 2). An
+  external sign-in provider that needs another host is not followed; the sheet offers paste.
+- **When the token is read.** Not on "a navigation finished": a redirect finishes too, and
+  the site may sign in without navigating. After each main-frame navigation, and on a short
+  bounded poll after the login form is submitted, the app checks that the main frame's
+  origin is exactly `https://nomadmania.com` (or a measured `www` variant), then runs one
+  script, `localStorage.getItem('token')`, in the page content world and never in a frame.
+  The shape check is a sanity check only. The script's result and any JavaScript error are
+  never logged, printed or put in a crash report: an exception string can hold the token.
+- **Saved only after the owner confirms.** The token is held in memory, `whoami` runs with
+  it, the sheet shows the account it names and asks "is this you?". Only a yes saves it to
+  the Keychain. Cancel, timeout, no network, a refused token and a different account each
+  have their own message, and none of them saves anything. The view and its store are then
+  discarded.
+- The sheet says in one line that the login page runs inside this app, so the owner is
+  trusting the app with it, and offers paste beside it as an equal button, not a footnote.
+- ASWebAuthenticationSession can't be used: it needs the site to redirect to our URL scheme,
+  and NomadMania doesn't. A supported callback would need NomadMania's cooperation (§18.2).
+- To check in phase 2: which sign-in methods the site offers. Google refuses OAuth in an
+  embedded web view (`disallowed_useragent`), and Facebook, Apple, passkeys, two-factor and
+  pop-up flows are unverified, so owners who sign in that way use the paste path.
+- **App Review.** Internal TestFlight is not reviewed for this. Before anything wider, the web
+  view is judged against guideline 5.2.2 (third-party services need permission) and 4.8, and
+  that is part of the decision in §18.2. Paste may have to become the default there.
+
+**Entry by paste** stays, in the apps and as the CLI's only way: the owner runs
+`copy(localStorage.getItem('token'))` on nomadmania.com and pastes into a secure field. The
+pasteboard is read only on that paste, and cleared afterwards if it still holds the token.
+No password, ever.
 
 **Never:** in logs, crash reports, analytics (there are none), URLs, screenshots of
 settings, the share sheet, or any file other than the owner's own `.env`. Section 8.1's
 echo tests enforce this.
 
-**Forget token** removes the Keychain item and tells the owner to log out and back in on the
-site to revoke it.
+**Sign out** ("Forget token") removes the Keychain item, and that only ends the app's access.
+The token itself stays valid on the server for up to a year, so the screen tells the owner
+to log out and back in on the site to revoke it. Whether a site logout really invalidates a
+token that was copied out is measured in phase 2, and the screen says what was found. The
+app keeps no other copy of the session.
 
 ---
 
@@ -1412,7 +1754,8 @@ or the owner.
   a handful of made-up ids. Commit neither.
 - The token is never asked for, printed, pasted, put in a command line you write or
   committed (AGENTS.md section 1). The Keychain spike uses a made-up secret.
-- No private PhotoKit API, no web view, nothing that uploads a photo or a coordinate.
+- No private PhotoKit API, no web view in a spike (the app's sign-in web view is section 12,
+  built in phase 2), nothing that uploads a photo or a coordinate.
 - Nothing from the owner's library is committed: no image, no coordinate, no EXIF dump.
   The PhotoKit table holds property names, kinds and yes/no answers only.
 
@@ -1545,7 +1888,10 @@ Work:
 - `WanderRead` (transport, read client, reporting cache) and `WanderGeo` (tiles, geometry,
   resolver).
 - CLI: `whoami`, `export`, `state`.
-- Keychain token store and setup screens.
+- Keychain token store, the sign-in sheet (web view and paste, section 12) and setup
+  screens; the signed-out app and the explore and profile map views (11.0, 11.2).
+- First, the Duo measured (11.7), `LayoutClass` and the pane placement, with the snapshot
+  matrix and the posture test in CI before any second screen is built.
 - iPhone, iPad and Mac apps, read-only: the map, the region sheet, the header, the series
   layer, photo dots from PhotoKit, the timeline. Laid out for iPhone Pro, Pro Max, the Duo
   folded and unfolded, and iPad, portrait and landscape (section 11).
@@ -1862,3 +2208,54 @@ These changes have not been reviewed by Codex or Grok yet.
 Neither reviewer could check the current MapLibre resource-loader API, live PhotoKit
 behaviour, Apple's current guideline text or NomadMania's terms. Those are the phase 0
 measurements and open decisions above.
+
+**Second round, on the navigation and sign-in (2026-12-07).** Codex and Grok, advisory, no
+writes, on the diff that added 11.0, 11.2's views, 11.6 and the web-view sign-in. Taken:
+- the web view hardened (section 12): a fresh store per attempt, the host shown and
+  navigation kept on nomadmania.com, the token read on an exact origin and never in a frame,
+  a bounded poll instead of "navigation finished", the script result never logged, `whoami`
+  shown and confirmed before the Keychain save, paste as an equal button, App Review
+  (5.2.2, 4.8) tied to §18.2, and what sign-out does and doesn't revoke;
+- "around me" made a button, with the tile hosts' view of the area disclosed (11.2);
+- signed-out names measured in phase 2 rather than assumed, since series titles need the
+  token (11.2);
+- the review map scoped to what the list shows, nothing between stays (rule 7);
+- empty states, per-view cameras, a first-launch card, From photos offered after sign-in,
+  and no meaning carried by colour alone (11.0, 11.2);
+- Wikipedia by Wikidata id, on opening the sheet, no description on an ambiguous match;
+- §0a step 8's surprises on the plan screen (11.4);
+- agents: profile context off by default, the payload and recipient shown before each send,
+  no write tool, and their advice kept off cards and plans (11.6);
+- the phase 0 "no web view" line limited to spikes.
+
+Not taken: Codex read 11.3's boundary rule ("a new trip before a stay that may be open") and
+the transit release as exceptions to remove. Both are AGENTS.md §5 as written (blank before
+an open stay is a new trip; answer 1 releases `brief` or `layover?` alone), so they stay.
+Codex and Grok both suggested making paste the default over the web view; the owner chose the
+web view, so it stays the default for internal builds, with paste equal beside it and the
+public-release question left to §18.2.
+
+**Third round, on the screen mockups (2026-12-07).** Codex and Grok, advisory, no writes,
+on the canvas's HTML. Taken into the mockups:
+- the answer chips carry the site's full words (`2 minimal visit` … `6 travelguru`, `no`,
+  and `?` labelled "don't remember", a final answer), not shortened ones;
+- hold text states the fact ("only one photo here") and the rule without leading ("Transit
+  needs no words. Any other answer needs your own words."); held stays are drawn with the
+  map key's dotted outline, and parcel is kept for visited regions only (no parcel on
+  steppers, hold borders or source bars);
+- every control at least 44 pt; the Duo's bottom-right cluster is secondary in weight, not
+  louder than Previous and Next;
+- the two ways to sign in are equal buttons; "Discard" / "Use this account" after web
+  sign-in; Cancel everywhere a flow is left;
+- the object sheet shows no distance before a mark (the distance belongs to the mark);
+  Explore's nearest list holds regions only;
+- plain words for the read-back and the check: "not confirmed", "Check again", "Close"
+  while a change is unconfirmed, "Your profile still matches this plan. No duplicates.";
+  "Approve and write 4 trips";
+- a one-time first-run card on the map; "Review photos" as the way into From photos;
+  "Profile card" for the share card, "Forget token" with "log out on the site to revoke";
+  all six profile numbers on every width.
+
+Not taken: Grok read the plan screen as missing the typed account name, the stay card as
+missing the words field, and the folded Duo's chips as eight across; the mockups have all
+three as the spec says.
