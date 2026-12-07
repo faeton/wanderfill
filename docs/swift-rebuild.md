@@ -837,7 +837,74 @@ For each photo it records what public PhotoKit exposes:
 - whether it came back as a degraded image without EXIF (`PHImageResultIsDegradedKey`);
 - the `PHCloudIdentifier` mapping.
 
-The expected design, to be confirmed or corrected by that table, is this.
+**Measured (2026-12-07, macOS 27.2, the Mac half; the iPhone run is next).** The spike
+(`apple/Spikes/PhotoKit`) read an album of 76 photos picked from the owner's library by
+their true kind, which only the Mac's database knows (the importing app's bundle id, the
+capture source, the sharing marks): about four each of the camera (back, front, edited,
+pre-2024, iCloud only), AirDrop (three capture sources), Telegram with and without a
+location, WhatsApp, Messages, other messengers, the Meta glasses, a drone app, screenshots,
+downloads and an AI app's saves, plus 24 photos of shared albums.
+
+What public PhotoKit gives **without downloading anything**:
+- `sourceType` is `cloudShared` for every shared-album photo and `userLibrary` for the
+  rest. It tells shared albums apart and nothing else.
+- **`addedDate` (iOS 26+) minus `creationDate`.** Every camera photo was added within a
+  minute of being taken. Most received photos were added minutes to months later.
+- **`PHAssetResource.originalFilename`.** The camera writes `IMG_` and four digits.
+  WhatsApp saves are a UUID, the glasses `photo-…_singular_display_fullPicture.heic`, the
+  drone app its own name. But AirDrop, Messages and Telegram-as-file keep the sender's
+  `IMG_` name.
+- `mediaSubtypes` (Live Photo) and the resource types (a paired video).
+- `location` is on the asset even where the original's EXIF has none: Photos keeps it
+  apart from the file.
+
+Those values equal the Mac database's columns (`ZADDEDDATE`, `ZORIGINALFILENAME`,
+`ZKINDSUBTYPE`): 100 of 100 matched. So the rule could be scored over the **whole
+library** against the database's truth (`apple/Spikes/PhotoKit/score_library.py`), every
+photo with a location, not just the album:
+
+| rule (shared albums excluded) | own camera kept | other located photos let in |
+|---|---|---|
+| added within 60 s | 100% | about 10%: the glasses (a quarter of them), the drone, a few AirDrops |
+| added within 60 s, and an `IMG_9999` name | 100% | **0.6%**, nearly all AirDrops, several of them from the owner's own current phone |
+| the same, and a Live Photo | 77% | 0.5% |
+| added within 10 s, and an `IMG_9999` name | 99.96% | 0.4% |
+
+From 2018 on the second rule still keeps 99.97% of the camera and lets in about 1% of
+the rest.
+
+What needs the original (EXIF), and so a download when only iCloud has it:
+- `LensModel` "iPhone … back/front … camera", `{MakerApple}` and `OffsetTimeOriginal`
+  were on every camera original read. They were absent from the glasses, the drone,
+  WhatsApp, downloads and screenshots.
+- They were also on AirDrop, Messages and Telegram-as-file originals from other people's
+  iPhones. Only the model told those apart, and that is the declaration the owner turned
+  down.
+- The glasses write `Make` "Meta AI", no lens and no offset. WhatsApp strips EXIF and the
+  location entirely.
+- **Downloading is the cost.** With "Optimize Mac Storage", 41 of the 76 originals were not
+  on the Mac. On a poor link, one original took minutes and the run stalled. The spike
+  now never downloads unless asked (`-network YES`). Without downloads the whole album
+  read in 3 seconds.
+
+What it means (the owner, 2026-12-07: the model declaration "is not it, and inconvenient";
+which photos fit better has to be found by experiment; and a person who put all the photos
+in the library themselves is a working case, and their business, not ours):
+- the declaration of camera models is dropped;
+- the candidate for the phone is the cheap rule: a photo added within a minute of being
+  taken, with the camera's filename, not from a shared album. It needs no download and no
+  question;
+- EXIF stays available as a second look at the few photos a plan rests on, where the
+  original is already on the device.
+
+To be confirmed on the iPhone before section 9.3's policy is rewritten:
+- that `addedDate` there is the same value;
+- how a photo AirDropped to the phone itself looks;
+- the shared library, which this library doesn't have.
+
+The draft below is the one written before these measurements. Its declaration of models
+is superseded by the paragraph above.
+
 
 **The policy (`ownModel`).** The phone is the main device, so its photos have to be able to
 carry a plan. The policy follows what the Mac CLI already does with `ZIMPORTEDBY`: it
@@ -1210,7 +1277,8 @@ Exit:
   it left SpringBoard crashing in a loop (`FBSDisplayMode` in its classic-mode display
   lies) until the simulators were shut down. Do not do that again; unfold it in
   Simulator.app or on a device;
-- built, waiting for the owner, PhotoKit: `apple/Spikes/PhotoKit`, one source for an iOS
+- measured on the Mac, PhotoKit: section 9.3's "Measured". The iPhone run waits for a
+  development certificate. What follows is how the spike was first built: `apple/Spikes/PhotoKit`, one source for an iOS
   and a macOS target, bundle id `…spike.photokit`. It reads the album `wanderfill-spike`
   only (a regular or a shared album of that name), shows the values on screen for the
   owner, and copies or saves (`Documents/photokit-table.md`) only the committable table:
@@ -1620,7 +1688,8 @@ These are the owner's to make. Each blocks only the phase named.
 4. **Boundary answers in the app** (phase 3). Today a blank boundary is the same trip (owner,
    2026-11-26). Should the app require an explicit tap on every boundary instead? The
    reviewers favour a tap. The CLI rule would stay as it is either way.
-5. **The `ownModel` policy** (phase 3, after the phase 0 table). Confirm it as written in
+5. **The `ownModel` policy** (phase 3, after the phase 0 table). The owner dropped the
+   declaration of camera models on 2026-12-07; see section 9.3's "Measured". Confirm it as written in
    section 9.3, or tighten it. Loosening it, for example to let `unknown` photos plus the
    owner's words carry a plan, would be a new decision.
 6. **Mixed versions** (phase 4). While both CLIs exist, which one the owner uses for writes,

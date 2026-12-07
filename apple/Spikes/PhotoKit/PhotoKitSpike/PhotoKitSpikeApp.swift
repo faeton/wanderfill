@@ -8,36 +8,30 @@ struct PhotoKitSpikeApp: App {
     }
 }
 
+/// One button: read the album, write the JSON. `-auto YES` runs it at launch and quits.
 struct ContentView: View {
     @State private var status = "Not run yet."
-    @State private var rows: [Measured] = []
     @State private var running = false
 
-    var table: String { ([Measure.header] + rows.map(\.row)).joined(separator: "\n") }
-
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    Text("Reads the album “\(Measure.albumTitle)” only. Nothing leaves the device.")
-                    Text(status).foregroundStyle(.secondary)
-                    Button(running ? "Reading…" : "Read the album") { Task { await run() } }
-                        .disabled(running)
-                    if !rows.isEmpty {
-                        Button("Copy the table (no values, only present/absent)") {
-                            copy(table)
-                        }
-                    }
-                }
-                ForEach(rows) { r in
-                    Section("#\(r.id)") {
-                        Text(r.detail).font(.caption.monospaced()).textSelection(.enabled)
-                        Text(r.row).font(.caption2.monospaced()).foregroundStyle(.secondary)
-                            .textSelection(.enabled)
-                    }
-                }
+        VStack(alignment: .leading, spacing: 16) {
+            Text("PhotoKit spike").font(.title2.bold())
+            Text("Reads the album “\(Measure.albumTitle)” and a few photos of each shared album. Nothing leaves the device.")
+            Text(status).foregroundStyle(.secondary).textSelection(.enabled)
+            Button(running ? "Reading…" : "Read") { Task { await run() } }
+                .buttonStyle(.borderedProminent)
+                .disabled(running)
+            Spacer()
+        }
+        .padding()
+        .frame(maxWidth: 600, alignment: .leading)
+        .task {
+            if UserDefaults.standard.bool(forKey: "auto") {
+                await run()
+                #if os(macOS)
+                NSApplication.shared.terminate(nil)
+                #endif
             }
-            .navigationTitle("PhotoKit spike")
         }
     }
 
@@ -47,25 +41,17 @@ struct ContentView: View {
         defer { running = false }
         let auth = await Measure.authorize()
         guard auth == .authorized || auth == .limited else {
-            status = "Photo access: \(auth.rawValue) (not granted)."
+            status = "Photo access not granted (\(auth.rawValue))."
+            NSLog("[PhotoKitSpike] %@", status)
             return
         }
-        status = auth == .limited ? "Limited access: only the photos picked are seen." : "Full access."
-        rows = await Measure.run()
-        status += " \(rows.count) photos in the album."
-        if rows.isEmpty { status += " Is the album named exactly \(Measure.albumTitle)?" }
-        // The committable table only: present/absent, no values.
-        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        try? table.write(to: dir.appendingPathComponent("photokit-table.md"), atomically: true,
-                         encoding: .utf8)
-    }
-
-    func copy(_ s: String) {
-        #if os(iOS)
-        UIPasteboard.general.string = s
-        #else
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(s, forType: .string)
-        #endif
+        let rows = await Measure.run { done, total in status = "Reading \(done + 1) of \(total)…" }
+        do {
+            let url = try Measure.write(rows)
+            status = "\(auth == .limited ? "Limited" : "Full") access. \(rows.count) photos. Written to \(url.path)"
+        } catch {
+            status = "Could not write: \(error.localizedDescription)"
+        }
+        NSLog("[PhotoKitSpike] %@", status)
     }
 }
