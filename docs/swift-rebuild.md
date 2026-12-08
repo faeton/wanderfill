@@ -2034,6 +2034,17 @@ Progress (2026-12-08, on m5x with the owner's Duo):
 - Not yet: the Keychain token store and sign-in, reads, region names, photo dots, the
   series layer, snapshot tests, the iPad and Mac runs.
 
+Progress (2026-12-08, on dev, Linux):
+- The read API an app codes against is in `WanderRead` before any networking:
+  `ReadClient` (`whoami`, `regionCatalogue`, `visitedRegionIDs`, `visitedDareIDs`,
+  `visits(in:)`, `trips(year:)`, `seriesIndex`, `series`, `profile`), its result types,
+  each with a public initialiser and the server's answer beside the typed fields (`raw`),
+  and `ReadError`. Every read of the protocol is strict: a list that did not arrive throws
+  and is never an empty one. `Tests/WanderReadTests` holds a client that answers from
+  memory, written against the public API only.
+- `series/get-list` is untyped (`SeriesIndex.raw`): no answer of it is on record, in the
+  Python package or in docs/nomadmania-api.md, and its field names are not guessed.
+
 Exit:
 - zero pending in the read request fixtures and the geo and resolver fixtures;
 - `whoami`, `export` and `state` agree with Python on the owner's account, compared by the

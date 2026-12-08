@@ -45,6 +45,10 @@ public struct SeriesItem: Hashable, Sendable {
 /// A quality as the server stores it, 0 to 6, where 0 is "no visit". Read, never planned.
 public struct StoredQuality: Hashable, Sendable {
     public let raw: Int
+    public init(raw: Int) { self.raw = raw }
+
+    /// A transit (1) is stored and does not mark the region; nor does 0, "no visit".
+    public var marksRegion: Bool { raw >= 2 }
 }
 
 /// What a plan may send: 1 to 6 only.
