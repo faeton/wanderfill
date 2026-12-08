@@ -643,7 +643,15 @@ decoding stays on".)
 - a redirect (301, 302, 303, 307, 308) is refused and the next address is never asked;
   this needs delegate-driven tasks, since on Linux a task with a completion handler
   follows redirects without asking its delegate;
-- a request is sent once: the wire has no retry in it. Reads are retried one layer up.
+- a request is sent once: the wire has no retry in it. Reads are retried one layer up;
+- an answer cut short (fewer bytes than its `Content-Length`, then the connection closed)
+  is a failure, never a short body.
+
+**On macOS the same** (CI, macos-26, 2026-12-08): every test above passes there, the read
+behind such a proxy included, which is asked twice and answered the second time. So
+Darwin's `URLSession` does not hand over a body that is not gzip under a gzip header
+either. Not measured on Darwin: a connection lost in the middle of a request's own bytes,
+which is phase 4's fault test for writes (section 8.5).
 
 **Outcome classification is layered, as in Python.** Each layer is its own table test:
 
