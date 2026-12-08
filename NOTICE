@@ -23,3 +23,12 @@ This project distributes NO NomadMania data. The region catalogue, the DARE and
 series catalogues, and all map polygons remain the property of NomadMania OU and
 are fetched at runtime by the end user, using the end user's own credentials,
 and cached only in the end user's own data directory.
+
+---
+
+swift/Sources/WanderGeo/MVT/vector_tile.proto, and vector_tile.pb.swift generated from
+it, are the schema of the Mapbox Vector Tile Specification
+(https://github.com/mapbox/vector-tile-spec), copyright Mapbox, licensed under the
+Creative Commons Attribution 3.0 United States License
+(https://creativecommons.org/licenses/by/3.0/us/). It describes a file format and holds
+no map data.

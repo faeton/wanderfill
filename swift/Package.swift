@@ -38,6 +38,8 @@ let package = Package(
         .target(name: "WanderGeo",
                 dependencies: ["WanderModel",
                                .product(name: "SwiftProtobuf", package: "swift-protobuf")],
+                // The source of MVT/vector_tile.pb.swift, kept beside it.
+                exclude: ["MVT/vector_tile.proto"],
                 swiftSettings: strict),
         .target(name: "WanderReview", dependencies: ["WanderModel", "WanderGeo"],
                 swiftSettings: strict),

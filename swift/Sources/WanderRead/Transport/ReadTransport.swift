@@ -79,9 +79,7 @@ package final class Traffic: @unchecked Sendable {
 final class ReadTransport: ReadTransporting, @unchecked Sendable {
     static let webapi = "https://nomadmania.com/webapi/"
     static let ajax = "https://nomadmania.com/ajax/"
-    /// Identify ourselves honestly: an operator who can see which traffic is this tool can
-    /// rate-limit it specifically, instead of banning a whole traffic shape.
-    static let userAgent = "wanderfill-swift/0.1 (+https://github.com/faeton/wanderfill)"
+    static let userAgent = Wanderfill.userAgent
 
     private let token: String
     let lang: String

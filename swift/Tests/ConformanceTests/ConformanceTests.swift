@@ -35,6 +35,9 @@ let replayedKinds: Set<String> = [
     "plan_file", "plan_load", "regions_touched", "validate",
     // phase 2: reads
     "read_request", "transport_read", "visit_row", "strict_list", "read_fn",
+    // phase 2: tiles and the resolver
+    "tile_math", "tile_parse", "tile_fetch", "tile_reader", "tile_shapes", "series_points",
+    "resolver", "geocoder_reply", "coord_map",
 ]
 
 /// Recorded, and not replayed yet: `Fixtures/conformance/pending.json`, each kind with

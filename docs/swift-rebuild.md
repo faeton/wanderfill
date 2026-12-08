@@ -2084,6 +2084,34 @@ Progress (2026-12-08, on dev, Linux):
   and the recorder's second run, the first by position.
 - The token is taken out of an error's words where a reply is quoted in them (Python
   quotes up to 200 characters of a reply that lacks its list).
+- `WanderGeo`: the tile arithmetic, the MVT decoder (swift-protobuf on the vendored
+  `vector_tile.proto`, generated with the `protoc` and `protoc-gen-swift` of the pinned
+  swift-protobuf; the geometry commands decoded here as `mapbox_vector_tile` 2.2 decodes
+  them), polygons with holes and islands (`GeoShape`: covers, distance, bounds, ours),
+  `TileReader` (the disk cache, two tries, `failed`, nothing kept that does not decode),
+  the resolver's three steps, `region_extent_km` and the coordinate cache. All nine geo
+  kinds replay: 1,009 tile arithmetic, 82 resolver calls, 57 readers, every load in turn.
+  `pending.json` is empty.
+- Three things found on the way:
+  - `math.radians` and `math.degrees` multiply by a constant; dividing by 180 after
+    multiplying by pi rounds otherwise for about one value in four. And `x ** 2` is the C
+    library's `pow`, which is not always `x * x`. Both are matched, and tile arithmetic is
+    exact on Linux; elsewhere it is compared to a part in a million million, since another
+    C library may round `tan` or `sinh` otherwise;
+  - `neighbourhood` is a set in Python, and the resolver walks it and stops at the first
+    polygon that covers the point, or the first tile that failed. So which tiles are
+    asked for follows a set's order. Swift follows the same order (`PySetOrder`: CPython
+    3.13's tuple hash and set table), pinned by a test with Python's own orders;
+  - the Python tests drew only boxes. `tests/test_geometry.py` adds a lake, a region in
+    it, islands, a notch, a point on a border and a grid of points, each checked against
+    where it was drawn; they are recorded, so Swift's point-in-polygon and distance are
+    held to GEOS's.
+- Real tiles, by hand (2026-12-08): five public tiles (regions at z5, z8 and z10, DARE at
+  z6, series at z9; 33 features in the largest) decode to the same bytes of JSON as
+  `mapbox_vector_tile` gives, and each of 576 points over each tile is covered by the same
+  features and is as far from the nearest as GEOS says. `swift/Tools/real-tiles.py` and
+  `WANDERFILL_REAL_TILES` repeat that on any tiles; nothing of the tiles is committed.
+  One tile fetched through `URLSession` on Linux is kept on disk and read from there.
 
 Exit:
 - zero pending in the read request fixtures and the geo and resolver fixtures;
