@@ -78,6 +78,17 @@ class Handler(BaseHTTPRequestHandler):
                 counts["plain"] = counts.get("plain", 0) + 1
                 return self.answer(200, REPLY)
             return self.answer(200, REPLY, [("Content-Encoding", "gzip")])
+        if kind == "cut":
+            # Says how long the answer is, sends less, and hangs up. Once, with "once".
+            if arg.startswith("once") and n > 1:
+                return self.answer(200, REPLY)
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(REPLY)))
+            self.end_headers()
+            self.wfile.write(REPLY[:5])
+            self.wfile.flush()
+            self.close_connection = True
+            return
         if kind == "refuse":
             # Says no, and echoes everything it was sent: the header and the body.
             said = {"result": "ERROR", "result_description":
@@ -244,6 +255,23 @@ struct WireTests {
         #expect(asked["/proxy/maps/get-visited-regions-ids-simple"] == .int(2), "\(Py.r(.object(asked)))")
         #expect(asked["plain"] == .int(1), "the second one asked for identity")
         #expect(pauses.all == [1.5])
+    }
+
+    /// `test_an_answer_cut_short_is_still_read_again`: half an answer is no answer. It is
+    /// not handed on as a short body, and a read is read again.
+    @Test func anAnswerCutShortIsAFailureAndTheReadGoesAgain() async throws {
+        let server = try WireServer(), wire = URLSessionWire(timeout: 10)
+        let answer = await wire.post(WireRequest(url: server.base + "/cut/always",
+                                                 headers: headers, body: []))
+        if case .response = answer { Issue.record("half an answer was taken for one: \(answer)") }
+        let transport = try ReadTransport(
+            token: "synthetic-token-1", wire: URLSessionWire(timeout: 10),
+            limiter: RateLimiter(minInterval: 0),
+            bases: (server.base + "/cut/once/", server.base + "/cut/once/"), pause: { _ in })
+        let reply = try await transport.send(.visitedRegionIDs)
+        #expect(Py.eq(reply, try JSONParser.parse(#"{"result": "OK", "ids": [1]}"#)))
+        let asked = await server.counts(URLSessionWire(timeout: 10))
+        #expect(asked["/cut/once/maps/get-visited-regions-ids-simple"] == .int(2))
     }
 
     @Test func aFlakyReadIsReadAgain() async throws {
