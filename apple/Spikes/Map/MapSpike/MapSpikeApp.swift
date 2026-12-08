@@ -38,10 +38,9 @@ struct MapScreen: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> MLNMapView {
-        let map = MLNMapView(frame: .zero, styleURL: baseStyle)
+        let map = FittingMapView(frame: .zero, styleURL: baseStyle)
         map.delegate = context.coordinator
-        map.setCenter(CLLocationCoordinate2D(latitude: 52, longitude: 21), zoomLevel: 3.6,
-                      animated: false)
+        NSLog("[MapSpike] map view created")
         return map
     }
 
@@ -96,5 +95,37 @@ struct MapScreen: UIViewRepresentable {
         }
 
         func mapView(_ mapView: MLNMapView, didFailToLoadImage name: String) -> UIImage? { nil }
+
+        func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
+            (mapView as? FittingMapView)?.remember()
+        }
+    }
+}
+
+/// Keeps the same area in view when the view changes size: the Duo unfolding, a rotation,
+/// an iPad split. A camera set while the view had no size, or a resize that keeps the
+/// zoom and the top-left corner, showed another place at another scale on the unfolded
+/// Duo (2026-12-08). So the camera is set only once the view has a size, and on every
+/// later size change the area last seen is fitted again.
+final class FittingMapView: MLNMapView {
+    // The spike's opening view: the Baltic to the Balkans, where the made-up ids are.
+    private var seen = MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: 40, longitude: 8),
+                                           ne: CLLocationCoordinate2D(latitude: 61, longitude: 34))
+    private var fittedSize: CGSize = .zero
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let size = bounds.size
+        guard size.width > 0, size.height > 0, size != fittedSize else { return }
+        NSLog("[MapSpike] size %.0fx%.0f (was %.0fx%.0f), scale %.1f", size.width, size.height,
+              fittedSize.width, fittedSize.height, window?.screen.scale ?? 0)
+        fittedSize = size
+        setVisibleCoordinateBounds(seen, animated: false)
+    }
+
+    /// The area in view, once the view has been fitted at its current size.
+    func remember() {
+        guard bounds.size == fittedSize, fittedSize.width > 0 else { return }
+        seen = visibleCoordinateBounds
     }
 }

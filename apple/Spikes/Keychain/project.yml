@@ -1,0 +1,38 @@
+# Phase 0 Keychain spike (docs/swift-rebuild.md, sections 12 and 13). Throwaway code: what it
+# measured is in that document. `xcodegen generate` in this directory. The team is passed at
+# build time (DEVELOPMENT_TEAM=...), never written here.
+name: KeychainSpike
+options:
+  bundleIdPrefix: com.faeton.wanderfill.spike
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_HARDENED_RUNTIME: YES
+targets:
+  KeychainSpikeApp:
+    type: application
+    platform: macOS
+    sources: [Shared, App]
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        keychain-access-groups: ["$(AppIdentifierPrefix)com.faeton.wanderfill.spike.keychain"]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.faeton.wanderfill.spike.keychain
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSUIElement: YES
+  keychain-spike:
+    type: tool
+    platform: macOS
+    sources: [Shared, Tool]
+    entitlements:
+      path: Tool/Tool.entitlements
+      properties:
+        keychain-access-groups: ["$(AppIdentifierPrefix)com.faeton.wanderfill.spike.keychain"]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.faeton.wanderfill.spike.keychain.cli

@@ -897,9 +897,50 @@ in the library themselves is a working case, and their business, not ours):
 - EXIF stays available as a second look at the few photos a plan rests on, where the
   original is already on the device.
 
-To be confirmed on the iPhone before section 9.3's policy is rewritten:
-- that `addedDate` there is the same value;
-- how a photo AirDropped to the phone itself looks;
+**Measured on the iPhone (2026-12-08, iPhone Duo, iOS 27.2.1).**
+The same 76 photos, synced to the phone by iCloud, joined to the Mac's run by
+`PHCloudIdentifier` (76 of 76 matched):
+- `addedDate` minus `creationDate`, the original filename, `mediaSubtypes`, `sourceType`
+  and whether a location is present are the same on the phone as on the Mac, for every
+  photo of every kind (76 of 76). The cheap rule gives the same answer on both devices;
+- the original was on the phone for 6 of the 100 photos read (the 24 shared-album ones
+  included); the other 94 would need a download, so EXIF is as costly on the phone as on
+  the Mac, and the rule must not need it;
+- no photo came back degraded;
+- shared albums are `cloudShared` there too. The spike takes the first 8 of each, which
+  were other photos on the phone, so they are not joined photo by photo.
+
+A screenshot AirDropped from another phone straight to this one (2026-12-08): `userLibrary`,
+the screenshot subtype, the sender's `Screenshot … .png` name, added 2 s after its creation
+date (it was sent as soon as it was taken), the original on the phone. **The asset has a
+location although the file has no GPS**: something on the way, AirDrop or Photos on the
+receiving phone, gave it one, so `location` on an AirDropped asset need not be the place
+it was taken. Whose position it is was not told apart: both phones were in one room.
+
+A camera photo taken on another iPhone and AirDropped at once (2026-12-08): `userLibrary`,
+an `IMG_9999.heic` name, **added 12 s after it was taken**, so the cheap rule lets it in,
+as the Mac's 0.6% said it would. Its location is the file's own GPS (accuracy 9 m, fixed
+3 s before the shot), the original is on the phone, no paired video (`mediaSubtypes` 528:
+not a Live Photo, so the Live Photo variant of the rule would have kept it out, but only
+because this one was not live). The EXIF names the sending phone's model, lens and clock
+offset; nothing in public PhotoKit outside the original does.
+
+**Decided (the owner, 2026-12-08): that is not an error.** AirDrop starts only within a few
+metres, so a photo received within a minute of being taken was taken next to the owner,
+by a guide or a friend, and proves the place as well as their own would. The rule keeps
+it, and the "added within 60 s" bound is what makes that true: an old photo AirDropped
+later fails it. This concerns the minute only; an AirDrop added later is still not the
+owner's, as the CLI has it.
+
+**The window stays 60 s (the owner, 2026-12-08).** Scored on the Mac library, located
+photos of 2024 on: with an `IMG_9999` name, 60 s keeps all 26,266 camera photos and lets in
+19 others (14 AirDrops); an hour lets in 330 (13 from Telegram); a day 1,477 (200 of the
+279 located Telegram photos). The camera gains nothing from a wider window, and on the
+phone public PhotoKit cannot tell an AirDrop from a Telegram or Messages save: both keep
+the `IMG_` name. A later AirDrop, a guide's photos sent in the evening, would need its own
+path (the Mac knows the importer; the phone could ask the owner), not a wider window.
+
+Still to be confirmed on the iPhone:
 - the shared library, which this library doesn't have.
 
 The draft below is the one written before these measurements. Its declaration of models
@@ -1590,8 +1631,14 @@ through, so a locked Keychain can never switch accounts silently.
 - generic password, `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, not synchronised;
 - shared between the Mac app and the CLI only through one `kSecAttrAccessGroup` under our
   team ID, which means a CLI signed with Developer ID and that entitlement;
+- **the CLI ships as the executable of an app bundle** with its own Developer ID
+  provisioning profile, linked onto `PATH` by a symlink. A bare Mach-O that claims
+  `keychain-access-groups` has no profile to carry, and macOS kills it at launch (measured
+  in phase 0, section 13);
 - an unsigned CLI (`swift run`, a plain Homebrew build) can't see the app's item, and uses
-  `NM_TOKEN` or `.env`. Phase 0 tests this sharing.
+  `NM_TOKEN` or `.env`. Measured in phase 0: it gets "not found", not an error;
+- every query sets `kSecUseDataProtectionKeychain`, the delete included: in phase 0 a
+  `SecItemDelete` without it removed the data-protection item as well.
 
 **Entry in the apps: sign in on the site, in a web view** (owner, 2026-12-07; this replaces
 the earlier "no web-view login").
@@ -1706,21 +1753,56 @@ Exit:
   Powering the Duo's displays on and off with `simctl io … screenConfig` is **not** a fold:
   it left SpringBoard crashing in a loop (`FBSDisplayMode` in its classic-mode display
   lies) until the simulators were shut down. Do not do that again; unfold it in
-  Simulator.app or on a device;
-- measured on the Mac, PhotoKit: section 9.3's "Measured". The iPhone run waits for a
-  development certificate. What follows is how the spike was first built: `apple/Spikes/PhotoKit`, one source for an iOS
+  Simulator.app or on a device. On the device (2026-12-08, iPhone Duo): the spike installs,
+  and draws the base map and the visited fill. Folded, confirmed by the owner, the screen
+  is 1398×2034 and the map fills it (`duo-folded.png`). Unfolded (the inner display,
+  2853×2007 in landscape, captured with `devicectl device capture screenshot
+  --display-unique-id`; the default captures the outer display only, black when unfolded)
+  it first showed Svalbard, zoomed in: a camera set while the view had no size, kept by its
+  top-left corner through the resize. `FittingMapView` now sets the camera only once the
+  view has a size and fits the area last seen on every size change. Seen on the device,
+  folded and unfolded and back, by the owner: the same area stays in view
+  (`duo-unfolded.png`). So the Duo is done on a device;
+- measured, PhotoKit: section 9.3's "Measured", on the Mac and since 2026-12-08 on the
+  iPhone. To install on a phone, build for its id with `DEVELOPMENT_TEAM=BKY9R5336T
+  -allowProvisioningUpdates -allowProvisioningDeviceRegistration`: a build for
+  `generic/platform=iOS` signs with a profile that lacks the device (`0xe8008012`). What follows is how the spike was first built: `apple/Spikes/PhotoKit`, one source for an iOS
   and a macOS target, bundle id `…spike.photokit`. It reads the album `wanderfill-spike`
   only (a regular or a shared album of that name), shows the values on screen for the
   owner, and copies or saves (`Documents/photokit-table.md`) only the committable table:
   present or absent, kinds, a filename's shape (`AAA_9.HEIC`), size buckets. It first asks
   for the original without the network, so "downloaded" is measured, not guessed. Needs the
   album prepared and, for the iPhone, a signing team in Xcode;
-- ready, Keychain access group: since 2026-12-08 m5x has the owner's Developer ID
-  Application certificate and an Apple Development one in the login keychain (`security
-  find-identity -v -p codesigning` finds both). Signing reads `CODESIGN_IDENTITY` and
-  notarisation `NOTARY_PROFILE` from the environment, as the owner's other Mac apps do;
-  neither is written into this repository. Not yet run. Nothing else in phase 0 depends
-  on it;
+- done, Keychain access group (2026-12-08): `apple/Spikes/Keychain`, one probe built as a
+  Mac app (bundle id `…spike.keychain`) and as a bare tool, both with
+  `keychain-access-groups` = `$(AppIdentifierPrefix)com.faeton.wanderfill.spike.keychain`,
+  the team passed at build time. A made-up secret, the data-protection keychain,
+  `WhenUnlockedThisDeviceOnly`, not synchronised. Measured:
+  - the app stores and reads it, Apple Development and Developer ID builds alike (the
+    Developer ID one exported with `method developer-id`, which made a "Mac Team Direct"
+    profile for it), and each reads the other's item: the group is the team's, not the
+    certificate's;
+  - **the bare tool with the entitlement is killed at launch** (`Killed: 9`): a restricted
+    entitlement needs a profile and a bare binary has nowhere to carry one;
+  - **the app's executable run from a shell, through a symlink, reads the item**: that is
+    how the CLI ships (section 12);
+  - a bare tool signed by the team with no entitlement, and an ad-hoc build (as `swift
+    run`), get `-25300` (not found): they can't see it, and nothing errors;
+  - deleting from the app removes it for the CLI (`-25300` after);
+  - a `SecItemDelete` without `kSecUseDataProtectionKeychain` removed the data-protection
+    item too;
+  - the file-based login keychain is no way round: a team-signed tool reading the app's
+    item there got `-128` (a dialog, cancelled), as did the ad-hoc build;
+  - not measured over SSH, and not needed (the owner, 2026-12-08: the Mac is used only at
+    the Mac, and is off otherwise). The rule of section 12 stands without it: a Keychain
+    error is an error, never a fall-through to another token source;
+  - with the screen locked (2026-12-08, read every 5 s through the app's symlinked
+    executable): readable for the first 5–10 s, then `-25308`
+    (`errSecInteractionNotAllowed`) on every read for as long as it stayed locked, and no
+    dialog; after the unlock it read again at once. So an agent working on while the owner is away loses the token about ten
+    seconds after the lock, and the CLI has to stop there with that error (section 12),
+    not fall through to `.env`. A run that started before the lock and reads the token
+    only once at its start goes on; one that reads it per request does not;
 - done, redirects: the owner ran `apple/Spikes/Redirects/check_redirects.py` (the token
   only over https to nomadmania.com; the `http://` and `www.` forms without it). No API
   path we use redirects; only plain `http://` does, to https. Section 8.1 has the results;
