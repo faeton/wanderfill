@@ -1,5 +1,15 @@
 {
  "_about": "Python tests covered by a named Swift test, or needing none, beside those whose inputs reach a Swift fixture. See swift/Tools/parity.py. Each entry is a test id (file::function) and the Swift test or the reason.",
- "covered": {},
+ "covered": {
+  "tests/test_cache.py::test_gzip_without_a_header_is_still_inflated": "WanderReadTests: WireTests.gzipIsInflatedWhateverTheHeaderSays, against the real URLSession; WanderModelTests: GzipTests",
+  "tests/test_cache.py::test_only_reporting_commands_get_a_cache": "WanderCLITests: onlyReportingCommandsGetACache",
+  "tests/test_quirks.py::test_deletions_are_not_plan_ops": "WanderModelTests: deletionsAreNotPlanOps",
+  "tests/test_quirks.py::test_dotenv_never_raises_on_a_file_it_cannot_read": "WanderCLITests: dotenvIsTinyOnPurpose, aDotenvThatIsNotTextHoldsNoToken",
+  "tests/test_quirks.py::test_dotenv_reads_both_shapes_people_write": "WanderCLITests: dotenvIsTinyOnPurpose",
+  "tests/test_quirks.py::test_the_environment_beats_a_file": "WanderCLITests: theEnvironmentWinsOverAFile",
+  "tests/test_quirks.py::test_the_search_stops_at_the_repository_root": "WanderCLITests: dotenvIsFoundUpToTheRepositoryRootAndNotAboveIt",
+  "tests/test_quirks.py::test_transport_repr_hides_token": "WanderReadTests: theClientDoesNotPrintItsToken",
+  "tests/test_quirks.py::test_visit_signature_ignores_quality_and_trip": "WanderReadTests: aVisitsSignatureIgnoresQualityAndTrip"
+ },
  "excluded": {}
 }

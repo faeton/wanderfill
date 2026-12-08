@@ -363,3 +363,14 @@ func tempRoot() -> String {
         #expect(Stamp.parse(bad) == nil, "\(bad): a naive or damaged time is a miss")
     }
 }
+
+/// `test_visit_signature_ignores_quality_and_trip`
+@Test func aVisitsSignatureIgnoresQualityAndTrip() {
+    func visit(_ id: Int, _ quality: Int, _ trip: Int?, from: VisitEnd = .year(2013)) -> Visit {
+        Visit(id: VisitID(raw: id), region: RegionID(raw: 12), from: from, to: .year(2013),
+              quality: StoredQuality(raw: quality), trip: trip.map(TripID.init(raw:)))
+    }
+    #expect(visit(1, 3, nil).signature == visit(2, 5, 78).signature)
+    #expect(visit(1, 3, nil).signature != visit(1, 3, nil, from: .absent).signature)
+    #expect(visit(1, 3, nil).signature != visit(1, 3, nil, from: .day(Day(2013, 1, 1))).signature)
+}

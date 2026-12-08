@@ -91,6 +91,19 @@ public struct Visit: Sendable, Hashable, Identifiable {
     }
 }
 
+extension Visit {
+    /// What makes two visits "the same visit" when a profile is compared with a plan: the
+    /// region and the dates. Deliberately not the quality or the trip: both can change,
+    /// and a change to either is an update of the visit, not another visit.
+    public struct Signature: Sendable, Hashable {
+        public let region: RegionID
+        public let from: VisitEnd
+        public let to: VisitEnd
+    }
+
+    public var signature: Signature { Signature(region: region, from: from, to: to) }
+}
+
 extension VisitEnd {
     /// `isoformat()` of a date or a `YearOnly`, `nil` for no date.
     public var iso: String? {

@@ -2126,6 +2126,21 @@ Progress (2026-12-08, on dev, Linux):
 - Still to do for the phase's exit, and not doable on dev: `whoami`, `export` and `state`
   compared with Python on the owner's account, by the owner on their Mac
   (`cd swift && swift run wanderfill whoami`, with the same `.env`).
+- Conformance: 6,865 fixtures in 25 kinds, none pending (`pending.json` is empty, and a
+  kind recorded with no Swift test to replay it fails the suite). The parity report went
+  from 818 Python tests that nothing in Swift covers to 605 of 1,262: 648 reach a fixture
+  Swift replays, and 9 are named in `swift/parity.json` with the Swift test that covers
+  them directly (the token lookup, the cache rule, the client that does not print its
+  token).
+- The R7 tests that had been waiting for their modules are in: `share=0` on every
+  geocoding request, with no way to send anything else; only the reporting commands may
+  make a cache, asserted on the source of every module; and no read endpoint is a write.
+- `swift/Tools/check-graph.py` checks the whole authority graph now: the package's targets
+  and products as before; every `project.yml` under `apple/`, where a target that depends
+  on this package may name `WanderReadKit` and nothing else (a target that gets a write in
+  phase 4 is named in the tool, in that commit); and no source file of the read kit holds
+  the path of a write. `--binary FILE` looks for those paths in a built binary: that half
+  of the exit criterion is run on the Mac, against the built apps.
 
 Exit:
 - zero pending in the read request fixtures and the geo and resolver fixtures;

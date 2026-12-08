@@ -1,8 +1,6 @@
-# Python tests nothing in Swift covers yet: 614
+# Python tests nothing in Swift covers yet: 605
 # Written by swift/Tools/parity.py --write. The number only goes down.
 tests/test_cache.py::test_a_header_claiming_gzip_over_plain_json_is_not_inflated
-tests/test_cache.py::test_gzip_without_a_header_is_still_inflated
-tests/test_cache.py::test_only_reporting_commands_get_a_cache
 tests/test_cache.py::test_writes_never_use_the_kept_alive_connection
 tests/test_cache.py::test_writes_still_get_exactly_one_attempt
 tests/test_evidence.py::test_a_region_that_could_not_be_measured_is_not_called_large
@@ -134,9 +132,6 @@ tests/test_quirks.py::test_delete_confirm_journals_open_then_done_with_snapshot
 tests/test_quirks.py::test_delete_confirm_needs_a_reason
 tests/test_quirks.py::test_delete_dry_run_sends_nothing_and_writes_no_journal
 tests/test_quirks.py::test_delete_leaves_entry_open_on_failed_verification_and_lost_answer
-tests/test_quirks.py::test_deletions_are_not_plan_ops
-tests/test_quirks.py::test_dotenv_never_raises_on_a_file_it_cannot_read
-tests/test_quirks.py::test_dotenv_reads_both_shapes_people_write
 tests/test_quirks.py::test_empty_home_list_is_rejected_rather_than_guessed
 tests/test_quirks.py::test_empty_home_window_is_rejected
 tests/test_quirks.py::test_execution_reads_one_spelling_per_date
@@ -181,19 +176,15 @@ tests/test_quirks.py::test_sync_header_takes_exactly_one_trip_id
 tests/test_quirks.py::test_sync_trip_header_has_no_caller_but_the_sync_header_command
 tests/test_quirks.py::test_taken_utc_orders_photos_across_a_date_line_flight
 tests/test_quirks.py::test_the_canonical_spellings_still_parse
-tests/test_quirks.py::test_the_environment_beats_a_file
 tests/test_quirks.py::test_the_reviews_name_the_models_they_take_by_capture_source
-tests/test_quirks.py::test_the_search_stops_at_the_repository_root
 tests/test_quirks.py::test_the_undo_methods_are_exactly_these_five
 tests/test_quirks.py::test_track_dedupes_coordinates_before_geocoding
-tests/test_quirks.py::test_transport_repr_hides_token
 tests/test_quirks.py::test_two_photos_of_one_place_in_one_second_are_no_leg
 tests/test_quirks.py::test_unknown_is_never_own_camera
 tests/test_quirks.py::test_unset_bounds_are_open
 tests/test_quirks.py::test_update_trip_is_a_single_attempt_write
 tests/test_quirks.py::test_update_visit_requires_quality
 tests/test_quirks.py::test_verify_called_on_its_own_still_raises_an_interrupt
-tests/test_quirks.py::test_visit_signature_ignores_quality_and_trip
 tests/test_quirks.py::test_what_a_run_leaves_behind_is_never_committed
 tests/test_quirks.py::test_windows_and_bare_ids_cannot_be_mixed
 tests/test_quirks.py::test_writes_are_not_retried

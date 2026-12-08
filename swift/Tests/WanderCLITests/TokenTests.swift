@@ -115,3 +115,47 @@ func write(_ text: String, _ path: String) throws {
     #expect(Account.normalised("./a//b/./c/") == "a/b/c" && Account.normalised("/x/") == "/x")
     #expect(Account.grouped(1234567) == "1,234,567" && Account.grouped(999) == "999")
 }
+
+/// R7, `test_only_reporting_commands_get_a_cache`: plan, apply, check, state, export and
+/// the undo commands must see the server. A drift check or a deletion read-back against a
+/// cached answer would pass for the wrong reason.
+///
+/// In Swift the types say most of it: `Reads` has no cache in it, and what plans or checks
+/// takes `Reads`. What is left is who may make the cached kind, and that is asserted on
+/// the source of every module, as Python's test asserts it on `cli/`: a new use has to be
+/// argued for here. A walk that found nothing has read nothing, and must not pass.
+@Test func onlyReportingCommandsGetACache() throws {
+    /// The files that may make a cache or a cached client: the three reporting commands,
+    /// when they arrive. Today nothing makes one.
+    let allowed: Set<String> = [
+        "WanderCLI/History.swift", "WanderCLI/Evidence.swift", "WanderCLI/Share.swift",
+    ]
+    let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources")
+    var read = 0, uses: [String] = [], plain = 0, defined = 0
+    let walker = FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)
+    while let file = walker?.nextObject() as? URL {
+        guard file.pathExtension == "swift" else { continue }
+        read += 1
+        let text = try String(contentsOf: file, encoding: .utf8)
+        let name = file.path.replacingOccurrences(of: sources.path + "/", with: "")
+        // Code, not prose: a comment may name them.
+        let code = text.split(separator: "\n").filter {
+            !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//")
+        }.joined(separator: "\n")
+        if code.contains("CachedReads(") || code.contains("ReadCache(") { uses.append(name) }
+        if code.contains("final class ReadCache") || code.contains("struct CachedReads") { defined += 1 }
+        if code.contains("client.reads") || code.contains("Reads(transport:") { plain += 1 }
+    }
+    #expect(read > 30, "\(read) source files read")
+    #expect(plain >= 2, "the commands that read live were found: \(plain)")
+    #expect(Set(uses).subtracting(allowed).isEmpty, "a cache is made in \(uses)")
+    #expect(defined == 1, "the cache's own file was among those read")
+}
+
+@Test func aDotenvThatIsNotTextHoldsNoToken() throws {
+    let root = try folder()
+    defer { try? FileManager.default.removeItem(atPath: root) }
+    try Data([0xFF, 0xFE] + Array(" not utf-8 at all".utf8)).write(to: URL(fileURLWithPath: root + "/.env"))
+    #expect(Token.dotenv(at: root + "/.env") == [:])
+}
