@@ -187,14 +187,20 @@ def _arguments(sig: inspect.Signature, self, a, kw) -> dict:
 
 
 def _cache_files(cache, now: dt.datetime) -> dict:
-    """The cache's files, each stamp moved so that ``now`` is NOW, to the hour.
+    """The cache's files, each stamp this run wrote moved so that ``now`` is NOW, to the hour.
 
     Within a test a file is written a moment before it is read, or a month before (the
-    test moves the clock): to the hour that is the same from run to run.
+    test moves the clock): to the hour that is the same from run to run. A stamp that is
+    near neither the real clock nor the test's was typed into the test, and is kept as it
+    is: moved with the others, it would be another one every hour.
     """
+    real = dt.datetime.now(dt.timezone.utc)
+
     def moved(text):
         try:
             stamp = dt.datetime.fromisoformat(text)
+            if not any(abs((stamp - ref).total_seconds()) < 3600 for ref in (now, real)):
+                return text
             hours = round((stamp - now).total_seconds() / 3600)
         except (TypeError, ValueError):
             return text
