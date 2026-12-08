@@ -25,6 +25,18 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $model.signInShown) { SignInSheet() }
+        .sheet(isPresented: $model.accountShown) { AccountSheet() }
+        .task {
+            model.loadAccount()
+            #if DEBUG
+            // `-show signIn|account`: opens a sheet at launch, for screenshots.
+            switch UserDefaults.standard.string(forKey: "show") {
+            case "signIn", "signInWeb", "signInPaste": model.signInShown = true
+            case "account": model.accountShown = true
+            default: break
+            }
+            #endif
+        }
     }
 }
 
@@ -109,7 +121,7 @@ private struct MediumRoot: View {
                 }
                 .pickerStyle(.segmented).frame(maxWidth: 280)
                 Spacer()
-                Button("Sign in") { model.signInShown = true }.font(.headline)
+                AvatarButton()
             }
             .padding(.horizontal, 16).padding(.vertical, 8)
             .background(Brand.sheet)
@@ -169,10 +181,7 @@ private struct WideRoot: View {
             }
             .navigationTitle("Wanderfill")
             .safeAreaInset(edge: .bottom) {
-                Button { model.signInShown = true } label: {
-                    Label("Sign in", systemImage: "person.crop.circle")
-                }
-                .padding()
+                AvatarButton().padding()
             }
         } detail: {
             PrimaryAndDetail()

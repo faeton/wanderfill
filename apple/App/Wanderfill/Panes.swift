@@ -39,24 +39,27 @@ struct FromPhotosPane: View {
     }
 }
 
-struct SignInSheet: View {
-    @Environment(\.dismiss) private var dismiss
+/// "Sign in" until signed in, then the account's initial. Opens the sign-in sheet or the
+/// account (section 11.0). Not a tab.
+struct AvatarButton: View {
+    @Environment(AppModel.self) private var model
 
     var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("An unofficial client for NomadMania. It writes to your public, ranked "
-                     + "profile, and only after you approve a plan. NomadMania may suspend "
-                     + "accounts at its discretion; that risk is yours.")
-                Text("Signing in comes in the next build.").foregroundStyle(Brand.muted)
-                Spacer()
-            }
-            .padding(20)
-            .navigationTitle("Sign in")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+        Button { model.avatarTapped() } label: {
+            if model.keychainProblem != nil {
+                Image(systemName: "exclamationmark.triangle").frame(width: 44, height: 44)
+            } else if let account = model.account {
+                Text(String(account.name.first ?? "?").uppercased())
+                    .font(.headline).frame(width: 44, height: 44)
+            } else {
+                Text("Sign in").font(.headline).padding(.horizontal, 16).frame(height: 44)
             }
         }
+        .foregroundStyle(Brand.ink)
+        .background(Brand.sheet, in: Capsule())
+        .overlay(Capsule().stroke(Brand.contour))
+        .accessibilityLabel(model.account.map { "Account, \($0.name)" }
+                            ?? (model.keychainProblem != nil ? "Account, Keychain error" : "Sign in"))
     }
 }
 
@@ -76,13 +79,7 @@ struct MapChrome: View {
             .padding(.horizontal, 14).frame(height: 44)
             .background(Brand.sheet, in: RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Brand.contour))
-            if showsAvatar {
-                Button("Sign in") { model.signInShown = true }
-                    .font(.headline).foregroundStyle(Brand.ink)
-                    .padding(.horizontal, 16).frame(height: 44)
-                    .background(Brand.sheet, in: Capsule())
-                    .overlay(Capsule().stroke(Brand.contour))
-            }
+            if showsAvatar { AvatarButton() }
         }
         .padding(.horizontal, 12)
     }

@@ -36,3 +36,17 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+    scheme:
+      testTargets: [WanderfillTests]
+  # Unit tests, hosted in the app on a simulator (the Keychain needs a host). No network.
+  WanderfillTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [WanderfillTests]
+    dependencies:
+      - target: Wanderfill
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "6.0"
+        PRODUCT_BUNDLE_IDENTIFIER: com.faeton.wanderfill.tests

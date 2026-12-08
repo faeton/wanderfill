@@ -1723,9 +1723,10 @@ the earlier "no web-view login").
   trusting the app with it, and offers paste beside it as an equal button, not a footnote.
 - ASWebAuthenticationSession can't be used: it needs the site to redirect to our URL scheme,
   and NomadMania doesn't. A supported callback would need NomadMania's cooperation (§18.2).
-- To check in phase 2: which sign-in methods the site offers. Google refuses OAuth in an
-  embedded web view (`disallowed_useragent`), and Facebook, Apple, passkeys, two-factor and
-  pop-up flows are unverified, so owners who sign in that way use the paste path.
+- Checked in phase 2 (2026-12-08): the login page offers a username or email and a password
+  only, no Google, Facebook or Apple button. Google would refuse OAuth in an embedded web view
+  (`disallowed_useragent`) in any case; two-factor and pop-up flows are unverified, and an
+  owner whose sign-in needs them uses the paste path.
 - **App Review.** Internal TestFlight is not reviewed for this. Before anything wider, the web
   view is judged against guideline 5.2.2 (third-party services need permission) and 4.8, and
   that is part of the decision in §18.2. Paste may have to become the default there.
@@ -2059,8 +2060,28 @@ Progress (2026-12-08, on m5x with the owner's Duo):
   the picked region is moved into the part of the map the sheet and the search bar leave
   free; one sheet stays up while the pick changes (`sheet(item:)` re-presented it nearly
   full height); a new pick opens it at a 180 pt peek, then half, then full height.
-- Not yet: the Keychain token store and sign-in, reads, region names, photo dots, the
-  series layer, snapshot tests, the iPad and Mac runs.
+- Sign-in and the Keychain (section 12), in the app, tested in the simulator: the sheet's
+  two equal ways in, the web view on `https://nomadmania.com/login/` (non-persistent store,
+  the full host always shown, any other main-frame host refused with the offer of paste),
+  paste through `PasteButton` with the clipboard cleared if unchanged, "is this you?", and
+  "Forget token" with the revocation note. The token is a type that prints as
+  `Token(redacted)` in every form; the Keychain item is data-protection,
+  `WhenUnlockedThisDeviceOnly`, not synchronised, and carries the account id and name as
+  attributes, so the avatar names the account without reading the secret. A Keychain error
+  other than "absent" is shown as one, never as signed out. Unit tests (`WanderfillTests`,
+  hosted on a simulator) cover the redaction, the shape check, the origin rules, the
+  Keychain round trip and every ending of the flow saving nothing.
+- Measured on 2026-12-08: the site's login page offers a username or email and a password
+  only, with no Google, Facebook or Apple button; `/login` answers 301 to `/login/`. The form
+  is drawn by the page's script, so the token is read after every main-frame load and once a
+  second while the page is open (15 minutes at most), not only after a submitted form.
+- The app reads through one protocol, `AccountReads`. Until it links `WanderReadKit`, a
+  build answers every read with "not in this build", so a sign-in reads the token, cannot
+  name its account, and drops it unsaved; `-fakeReads YES` (debug only) gives a made-up
+  account, labelled as such, to lay out the screens.
+- Not yet: the reads themselves (`WanderRead`, on Linux), region names, photo dots, the
+  series layer, snapshot tests, the iPad and Mac runs; on the device, a real sign-in, and
+  whether a site logout revokes a copied token.
 
 Progress (2026-12-08, on dev, Linux):
 - The read API an app codes against is in `WanderRead` before any networking:

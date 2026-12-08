@@ -1,0 +1,85 @@
+// The account behind the avatar, signed in (section 11.1). For now: who, and "Forget token".
+// The profile view (numbers, Proof, History, Share) comes with the reads.
+import SwiftUI
+
+struct AccountSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var forgetAsked = false
+    @State private var forgot = false
+    @State private var forgetError: KeychainError?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let problem = model.keychainProblem {
+                        Text("The Keychain could not be read, so this app does not know "
+                             + "whether you are signed in: \(problem).")
+                        Text("If the device was locked, unlock it and try again.")
+                            .foregroundStyle(Brand.muted)
+                        Button("Try again") { model.loadAccount() }
+                    } else if let account = model.account {
+                        Text(account.name.isEmpty ? "(no name)" : account.name)
+                            .font(.title2.bold()).foregroundStyle(Brand.ink)
+                        Text("account \(account.id)").font(.callout.monospaced())
+                            .foregroundStyle(Brand.muted)
+                        if account.id == 0 && model.reads.isFake {
+                            Text("FAKE READS: this account is made up (-fakeReads).")
+                                .font(.caption.monospaced()).foregroundStyle(Brand.parcel)
+                        }
+                        Text("Every plan is bound to this account. The profile, the numbers, "
+                             + "Proof, History and Share come in a later build.")
+                            .foregroundStyle(Brand.muted)
+                    } else if forgot {
+                        Text("The token was removed from this device.").bold()
+                    }
+                    if forgot || model.account != nil || model.keychainProblem != nil {
+                        revokeNote
+                    }
+                    if model.account != nil || model.keychainProblem != nil {
+                        Button("Forget token", role: .destructive) { forgetAsked = true }
+                            .padding(.top, 8)
+                    }
+                    if let forgetError {
+                        Text("Not removed: \(forgetError).").foregroundStyle(Brand.parcel)
+                    }
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .background(Brand.sheet)
+            .navigationTitle("Account")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .confirmationDialog("Forget the token on this device?", isPresented: $forgetAsked,
+                                titleVisibility: .visible) {
+                Button("Forget token", role: .destructive) { forget() }
+            } message: {
+                Text("This app loses access. The token stays valid on nomadmania.com.")
+            }
+        }
+        .tint(Brand.river)
+    }
+
+    private var revokeNote: some View {
+        Text("Forgetting the token ends this app's access only. The token itself stays valid "
+             + "on NomadMania for up to a year: to revoke it, log out on nomadmania.com and "
+             + "log in again. Whether that really revokes a token copied out of the site has "
+             + "not been measured yet.")
+            .font(.footnote).foregroundStyle(Brand.muted)
+    }
+
+    private func forget() {
+        do {
+            try model.tokens.forget()
+            forgetError = nil
+            forgot = true
+            model.loadAccount()
+        } catch {
+            forgetError = error
+        }
+    }
+}
