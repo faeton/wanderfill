@@ -1493,6 +1493,26 @@ unfolded, the safe-area insets on all four edges, the size classes reported, and
 UIKit reports where the fold is. The canvas uses placeholder sizes taken from the phase 0
 screenshot's proportions (folded about 420 × 610 pt, unfolded about 840 × 610 pt) until then.
 
+**Measured on the device (2026-12-08, iPhone Duo, iOS 27.2.1, the app's `-measure YES`).**
+
+| posture | screen (pt, @3x) | window given to the root | safe area (t, l, b, r) | size classes (h, v) | layout | chrome |
+|---|---|---|---|---|---|---|
+| unfolded | 951 × 669, landscape | 867 × 635 | 0, 0, 34, 84 | regular, regular | `medium` | `bottomTrailing` |
+| folded | 466 × 678, portrait | 382 × 644 | 0, 0, 34, 84 | compact, regular | `compact` | `bottomTrailing` |
+
+- In both postures the system UI (clock, battery, the call pill) is a column on the
+  **right**, 84 pt wide, with nothing at the top: so `ChromePlacement` is `bottomTrailing`
+  in both, read from the insets alone. The owner's report is confirmed.
+- The thresholds stand as they are: 382 pt is under 500 and 867 pt is under 900.
+- UIKit reports the hinge (`UIHingeInteraction`, iOS 27.1+): its status (closed, partially
+  open, fully open) and its `angle`, **in radians** (about π open, 0 closed). It does not
+  report where the fold is on the screen, so the panes do not split at it.
+- While it folds, the left half of the unfolded screen blurs and the right half stays
+  sharp, being the part that becomes the folded screen (the owner): what has to stay
+  readable through the change, a detail column or a panel, goes on the right.
+- The app moves from the inner display to the outer one: the screen size changes, not
+  only the window. A `devicectl` screenshot needs `--display-unique-id` for the inner one.
+
 **Layout classes come from the window's width, never from the device.** One value,
 `LayoutClass`, is computed from the width the root view is given:
 
@@ -1997,6 +2017,22 @@ Work:
   layer, photo dots from PhotoKit, the timeline. Laid out for iPhone Pro, Pro Max, the Duo
   folded and unfolded, and iPad, portrait and landscape (section 11).
 - Internal TestFlight for the owner.
+
+Progress (2026-12-08, on m5x with the owner's Duo):
+- The Duo is measured (11.7), and `LayoutClass` and `ChromePlacement` are in
+  `apple/App/Wanderfill/Layout.swift`, the thresholds unchanged.
+- The app scaffold `apple/App` (xcodegen, `com.faeton.wanderfill`, iOS 17, iPhone and iPad)
+  runs on the Duo: the map with the regions layer and a tap that picks a region; the region
+  detail in a sheet (`compact`) or a trailing column (`medium`, `wide`); the tabs Map and
+  From photos; the sign-in and From photos placeholders. It reads no token and writes
+  nothing. `-measure YES` shows and logs the window, insets, size classes and hinge.
+- Owner-tested on the Duo, folded and unfolded: the pick survives a fold. Fixed on the way:
+  a fold no longer remembers the half-rotated map's area (only a gesture is remembered);
+  the picked region is moved into the part of the map the sheet and the search bar leave
+  free; one sheet stays up while the pick changes (`sheet(item:)` re-presented it nearly
+  full height); a new pick opens it at a 180 pt peek, then half, then full height.
+- Not yet: the Keychain token store and sign-in, reads, region names, photo dots, the
+  series layer, snapshot tests, the iPad and Mac runs.
 
 Exit:
 - zero pending in the read request fixtures and the geo and resolver fixtures;

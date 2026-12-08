@@ -1,0 +1,38 @@
+# Wanderfill for iPhone and iPad, phase 2: read-only (docs/swift-rebuild.md, section 11).
+# `xcodegen generate` in this directory. The team is passed at build time
+# (DEVELOPMENT_TEAM=...), never written here. No target here links WanderWriteKit.
+name: Wanderfill
+options:
+  bundleIdPrefix: com.faeton
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  MapLibre:
+    url: https://github.com/maplibre/maplibre-gl-native-distribution
+    exactVersion: 7.0.0
+targets:
+  Wanderfill:
+    type: application
+    platform: iOS
+    sources:
+      - Wanderfill
+      # The bundled z0-z6 base map, made locally and gitignored (see apple/Spikes/Map).
+      - path: ../Spikes/Map/Offline/world-z6.pmtiles
+        optional: true
+        buildPhase: resources
+    dependencies:
+      - package: MapLibre
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.faeton.wanderfill
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Wanderfill
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: >-
+          Your photos are read on this device to show where they were taken. Nothing is sent
+          anywhere, and nothing is written to your profile.
+        SWIFT_VERSION: "6.0"
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
