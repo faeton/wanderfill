@@ -932,6 +932,14 @@ it, and the "added within 60 s" bound is what makes that true: an old photo AirD
 later fails it. This concerns the minute only; an AirDrop added later is still not the
 owner's, as the CLI has it.
 
+**Open: the Python CLI does not do this yet** (noted by the owner, 2026-12-08). Today
+`trips review` and `series review` read `own-camera` (and `glasses` when asked) only, so
+every AirDrop is dropped there, a fresh one included: the same photos would carry a stay
+on the phone and not on the Mac. On the Mac the importer is known
+(`com.apple.sharingd`), so the CLI can take exactly an AirDrop added within 60 s of its
+creation date, and no Telegram or Messages save. A change to the Python package, with its
+test and AGENTS.md section 6a; until it lands, phone and CLI answers differ there.
+
 **The window stays 60 s (the owner, 2026-12-08).** Scored on the Mac library, located
 photos of 2024 on: with an `IMG_9999` name, 60 s keeps all 26,266 camera photos and lets in
 19 others (14 AirDrops); an hour lets in 330 (13 from Telegram); a day 1,477 (200 of the
@@ -1807,7 +1815,15 @@ Exit:
   only over https to nomadmania.com; the `http://` and `www.` forms without it). No API
   path we use redirects; only plain `http://` does, to https. Section 8.1 has the results;
 - decided, base map: section 10.4 (owner, 2026-12-07). The spike's OpenFreeMap `positron`
-  is step one of it; the bundled z0–z6 Protomaps extract is still to be shown on a device.
+  is step one of it. The bundled z0–z6 Protomaps extract is shown on a device (2026-12-08,
+  iPhone Duo in airplane mode, Wi-Fi off): `pmtiles extract
+  https://build.protomaps.com/20261207.pmtiles --maxzoom=6`, 45 MB, 5 requests, bundled
+  (gitignored) and read as `pmtiles://file://…` by MapLibre Native 7.0.0 with a style
+  written in the app (earth, water, boundaries; no labels, since glyphs would need the
+  network). Launch argument `-base offline`; `offline.png`. The NomadMania overlay drew
+  too, from MapLibre's cache of the earlier online runs: offline, the overlay is only what
+  was seen before. A development build installed while offline does not launch ("profile
+  has not been explicitly trusted") until the phone has been online once to verify it.
 
 #### Phase 0 on the Mac: the brief for the agent on m5x
 

@@ -2,3 +2,5 @@
 *.xcodeproj/
 xcuserdata/
 DerivedData/
+# The bundled base map extract (about 45 MB): made locally, never committed.
+*.pmtiles

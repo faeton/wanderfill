@@ -38,7 +38,7 @@ struct MapScreen: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> MLNMapView {
-        let map = FittingMapView(frame: .zero, styleURL: baseStyle)
+        let map = FittingMapView(frame: .zero, styleURL: BaseMap.styleURL())
         map.delegate = context.coordinator
         NSLog("[MapSpike] map view created")
         return map
@@ -127,5 +127,47 @@ final class FittingMapView: MLNMapView {
     func remember() {
         guard bounds.size == fittedSize, fittedSize.width > 0 else { return }
         seen = visibleCoordinateBounds
+    }
+}
+
+/// `-base offline`: the bundled Protomaps z0–z6 extract, read as `pmtiles://file://…`, with
+/// a style written here that needs nothing from the network: no labels, so no glyphs and
+/// no sprites. Earth, water and boundaries only; the app's real style is section 10.4's.
+enum BaseMap {
+    static func styleURL() -> URL {
+        guard UserDefaults.standard.string(forKey: "base") == "offline" else { return baseStyle }
+        guard let file = Bundle.main.url(forResource: "world-z6", withExtension: "pmtiles") else {
+            NSLog("[MapSpike] base=offline but world-z6.pmtiles is not in the bundle")
+            return baseStyle
+        }
+        let source: [String: Any] = [
+            "type": "vector", "url": "pmtiles://" + file.absoluteString,
+            "attribution": "Protomaps, OpenStreetMap",
+        ]
+        func fill(_ id: String, _ layer: String, _ color: String) -> [String: Any] {
+            ["id": id, "type": "fill", "source": "protomaps", "source-layer": layer,
+             "paint": ["fill-color": color]]
+        }
+        let style: [String: Any] = [
+            "version": 8,
+            "sources": ["protomaps": source],
+            "layers": [
+                ["id": "background", "type": "background", "paint": ["background-color": "#c4cbd0"]],
+                fill("earth", "earth", "#eceeed"),
+                fill("water", "water", "#c4cbd0"),
+                ["id": "boundaries", "type": "line", "source": "protomaps",
+                 "source-layer": "boundaries",
+                 "paint": ["line-color": "#9aa0a6", "line-width": 0.6]],
+            ],
+        ]
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("offline-style.json")
+        do {
+            try JSONSerialization.data(withJSONObject: style).write(to: url)
+        } catch {
+            NSLog("[MapSpike] could not write the offline style: %@", "\(error)")
+            return baseStyle
+        }
+        NSLog("[MapSpike] base=offline %@", file.path)
+        return url
     }
 }

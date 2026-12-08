@@ -16,7 +16,13 @@ targets:
   MapSpike:
     type: application
     platform: iOS
-    sources: [MapSpike]
+    sources:
+      - MapSpike
+      # `pmtiles extract https://build.protomaps.com/<date>.pmtiles Offline/world-z6.pmtiles
+      # --maxzoom=6`, about 45 MB, gitignored. Launch argument `-base offline` reads it.
+      - path: Offline/world-z6.pmtiles
+        optional: true
+        buildPhase: resources
     dependencies:
       - package: MapLibre
       - package: Wanderfill
