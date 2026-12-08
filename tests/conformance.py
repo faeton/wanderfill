@@ -147,9 +147,12 @@ class Recorder:
     # -- writing ----------------------------------------------------------------------
 
     def finish(self) -> None:
+        import conformance_reads as reads
+
         from wanderfill.plan import manifest
         from wanderfill.plan import model as m
 
+        reads.finish(self)
         self.recording = False
         tmp = Path(tempfile.mkdtemp(prefix="wf-conformance-"))
         self.roots = sorted({str(tmp), *self.roots}, key=len, reverse=True)
@@ -229,10 +232,19 @@ class Recorder:
         self.out.mkdir(parents=True, exist_ok=True)
         inventory = {}
         problems = []
+        dropped: dict[str, int] = {}
         for name in sorted(self.inputs):
             rows = {}
-            for raw in self.inputs[name].values():
-                given, out = run(name, raw)
+            for n, raw in enumerate(self.inputs[name].values()):
+                if name in reads.KINDS:
+                    try:
+                        given, out = reads.run(name, self.scrub(raw), tmp, n)
+                        out = self.scrub(out)
+                    except (reads.Diverged, reads.Unrecordable):
+                        dropped[name] = dropped.get(name, 0) + 1
+                        continue
+                else:
+                    given, out = run(name, raw)
                 if isinstance(out, bytes):
                     row = pack(out)
                     check = out.decode("utf-8", "replace")
@@ -253,6 +265,9 @@ class Recorder:
             json.dumps({"fixtures": inventory}, indent=1, sort_keys=True) + "\n")
         print(f"\nconformance: {sum(inventory.values())} fixtures in {self.out}: "
               + ", ".join(f"{k} {v}" for k, v in inventory.items()), file=sys.stderr)
+        if dropped:
+            print("conformance: inputs whose second run asked for more, not recorded: "
+                  + ", ".join(f"{k} {v}" for k, v in sorted(dropped.items())), file=sys.stderr)
         if self.skipped:
             print("conformance: inputs that are not JSON, not recorded: "
                   + ", ".join(f"{k} {v}" for k, v in sorted(self.skipped.items())),
@@ -351,6 +366,10 @@ def _install(rec: Recorder) -> None:
             pass
         return out
     _replace_everywhere(update, answers_update)
+
+    import conformance_reads
+
+    conformance_reads.install(rec, wrap)
 
 
 _recorder: Recorder | None = None

@@ -2,14 +2,28 @@
  "fixtures": {
   "answers_file": 27,
   "basis": 72,
+  "coord_map": 23,
   "fingerprint": 86,
+  "geocoder_reply": 5,
   "journal_name": 35,
   "json_of": 1149,
   "list_file": 167,
   "op_key": 485,
   "plan_file": 112,
   "plan_load": 117,
+  "read_fn": 11,
+  "read_request": 849,
   "regions_touched": 109,
-  "validate": 1871
+  "resolver": 27,
+  "series_points": 3,
+  "strict_list": 246,
+  "tile_fetch": 23,
+  "tile_math": 1009,
+  "tile_parse": 16,
+  "tile_reader": 42,
+  "tile_shapes": 13,
+  "transport_read": 59,
+  "validate": 1871,
+  "visit_row": 159
  }
 }

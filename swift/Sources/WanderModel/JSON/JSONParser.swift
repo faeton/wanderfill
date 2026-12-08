@@ -37,6 +37,62 @@ public enum JSONParser {
         try parse(codePoints: try decodeUTF8(Array(bytes)), options)
     }
 
+    /// `json.loads(bytes)`: the encoding is found as `json.detect_encoding` finds it (a
+    /// byte order mark, or where the zero bytes of the first characters are), and a UTF-8
+    /// byte order mark is skipped. A body in UTF-16 or UTF-32 is decoded; what is cut
+    /// short in them is refused in our own words, not CPython's.
+    public static func loads(_ bytes: some Collection<UInt8>) throws(JSONReadError) -> JSONValue {
+        let b = Array(bytes)
+        func starts(_ prefix: [UInt8]) -> Bool { b.starts(with: prefix) }
+        if starts([0, 0, 0xFE, 0xFF]) { return try parse(codePoints: try wide(b, 4, big: true, from: 4)) }
+        if starts([0xFF, 0xFE, 0, 0]) { return try parse(codePoints: try wide(b, 4, big: false, from: 4)) }
+        if starts([0xFE, 0xFF]) { return try parse(codePoints: try wide(b, 2, big: true, from: 2)) }
+        if starts([0xFF, 0xFE]) { return try parse(codePoints: try wide(b, 2, big: false, from: 2)) }
+        if starts([0xEF, 0xBB, 0xBF]) { return try parse(Array(b.dropFirst(3))) }
+        if b.count >= 4 {
+            if b[0] == 0 { return try parse(codePoints: try wide(b, b[1] != 0 ? 2 : 4, big: true, from: 0)) }
+            if b[1] == 0 {
+                return try parse(codePoints: try wide(b, b[2] != 0 || b[3] != 0 ? 2 : 4, big: false, from: 0))
+            }
+        } else if b.count == 2 {
+            if b[0] == 0 { return try parse(codePoints: try wide(b, 2, big: true, from: 0)) }
+            if b[1] == 0 { return try parse(codePoints: try wide(b, 2, big: false, from: 0)) }
+        }
+        return try parse(b)
+    }
+
+    /// UTF-16 or UTF-32 as code points, a lone surrogate passed through (`surrogatepass`).
+    static func wide(_ b: [UInt8], _ width: Int, big: Bool, from: Int) throws(JSONReadError) -> [UInt32] {
+        let name = "utf-\(width * 8)-\(big ? "be" : "le")"
+        var out: [UInt32] = []
+        var i = from
+        func unit(_ at: Int) -> UInt32 {
+            var v: UInt32 = 0
+            for k in 0..<width { v = (v << 8) | UInt32(b[big ? at + k : at + width - 1 - k]) }
+            return v
+        }
+        while i < b.count {
+            guard i + width <= b.count else {
+                throw .utf8(UTF8DecodeError(codec: name, bytes: b, start: i, end: b.count,
+                                            reason: "truncated data"))
+            }
+            let u = unit(i)
+            i += width
+            if width == 2, (0xD800...0xDBFF).contains(u), i + 2 <= b.count,
+               (0xDC00...0xDFFF).contains(unit(i))
+            {
+                out.append(0x10000 + ((u - 0xD800) << 10) + (unit(i) - 0xDC00))
+                i += 2
+            } else if width == 4, u > 0x10FFFF {
+                throw .utf8(UTF8DecodeError(codec: name, bytes: b, start: i - 4, end: i,
+                                            reason: "code point not in range(0x110000)"))
+            } else {
+                out.append(u)
+            }
+        }
+        return out
+    }
+
     public static func parse(_ text: String, _ options: Options = .python)
         throws(JSONReadError) -> JSONValue
     {
@@ -108,21 +164,23 @@ public struct UTF8DecodeError: Error, Equatable, CustomStringConvertible {
     public let end: Int
     public let reason: String
     let firstByte: UInt8
+    let codec: String
 
-    init(bytes: [UInt8], start: Int, end: Int, reason: String) {
+    init(codec: String = "utf-8", bytes: [UInt8], start: Int, end: Int, reason: String) {
         self.start = start
         self.end = end
         self.reason = reason
         self.firstByte = bytes[start]
+        self.codec = codec
     }
 
     public var description: String {
         if end - start == 1 {
             let h = String(firstByte, radix: 16)
-            return "'utf-8' codec can't decode byte 0x\(firstByte < 16 ? "0" + h : h) in "
+            return "'\(codec)' codec can't decode byte 0x\(firstByte < 16 ? "0" + h : h) in "
                 + "position \(start): \(reason)"
         }
-        return "'utf-8' codec can't decode bytes in position \(start)-\(end - 1): \(reason)"
+        return "'\(codec)' codec can't decode bytes in position \(start)-\(end - 1): \(reason)"
     }
 }
 

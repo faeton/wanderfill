@@ -163,3 +163,10 @@ func timeOfDayUTC() -> (seconds: Int, micro: Int) {
     clock_gettime(CLOCK_REALTIME, &ts)
     return (Int(ts.tv_sec), Int(ts.tv_nsec) / 1000)
 }
+
+extension Day {
+    /// Days since 1 January 1970, for arithmetic on saved times.
+    package var daysSinceEpoch: Int { Day.ordinal(year, month, day) - Day.ordinal(1970, 1, 1) }
+
+    package static func fromDaysSinceEpoch(_ days: Int) -> Day { fromEpochDays(days) }
+}

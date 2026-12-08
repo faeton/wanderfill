@@ -625,6 +625,26 @@ phase 0 spike shows how to turn its decoding off; until then, automatic decoding
 trusted. (Found 2026-12-07 while porting `_inflate`; the first draft said "automatic
 decoding stays on".)
 
+**Measured 2026-12-08 on Linux (FoundationNetworking, libcurl), against a local server
+(`Tests/WanderReadTests/WireTests.swift`; the same tests run on macOS in CI):**
+- our own `Accept-Encoding: gzip` is what is sent, and no other;
+- gzip under an honest header arrives decoded, and gzip with no header arrives as gzip and
+  is inflated by its magic bytes;
+- **a body that is not gzip under `Content-Encoding: gzip` never arrives.** `URLSession`
+  decodes by the header before any byte reaches us, and fails the task ("Error while
+  processing content unencoding"; Darwin has `cannotDecodeContentData` for it). There is no
+  way to ask it not to. So the wire reports this as its own answer, `garbled`, and:
+  - a **read** answered like that is asked again with `Accept-Encoding: identity`. The
+    server compresses only when asked, so there is then no header for a proxy to leave
+    behind;
+  - a **write** (phase 4) must not find out this way: it is sent with
+    `Accept-Encoding: identity` from the start. Its answers are a few bytes, so nothing is
+    lost, and an applied write is never turned into an unknown outcome by a proxy;
+- a redirect (301, 302, 303, 307, 308) is refused and the next address is never asked;
+  this needs delegate-driven tasks, since on Linux a task with a completion handler
+  follows redirects without asking its delegate;
+- a request is sent once: the wire has no retry in it. Reads are retried one layer up.
+
 **Outcome classification is layered, as in Python.** Each layer is its own table test:
 
 | Layer | Python | Decides |
@@ -2044,6 +2064,26 @@ Progress (2026-12-08, on dev, Linux):
   memory, written against the public API only.
 - `series/get-list` is untyped (`SeriesIndex.raw`): no answer of it is on record, in the
   Python package or in docs/nomadmania-api.md, and its field names are not guessed.
+- `WanderRead` reads: the wire (`URLSessionWire`, one POST, never a redirect, never twice),
+  the read transport over it (the two token conventions, reads retried as Python retries
+  them, the closed list `ReadEndpoint` in place of a raw action name), the reads of
+  `api/client.py` (`Reads`, `package`: the command line and the planner use it, an app
+  cannot), the typed `LiveReadClient` an app is handed, and the cache as its own type
+  (`ReadCache`, `CachedReads`): `Reads` has no cache in it, so what plans or checks cannot
+  be given one.
+- The recorder records phase 2 (`tests/conformance_reads.py`): each read of the client as
+  a test called it, with the answers its transport gave, run again against a transport
+  that replays them with the clock fixed; the real `Transport` over a scripted wire; and
+  the tile and resolver kinds. 849 read requests, 59 transport reads, 159 visit rows, 246
+  strict lists pass in Swift. A kind that is recorded and not replayed yet is listed in
+  `swift/Fixtures/conformance/pending.json`, which the Swift suite and the parity report
+  both read; a recorded kind that is in neither list fails the suite.
+- Two deliberate differences from Python, both stricter. Where Python falls over a reply of
+  another shape (`KeyError`, `TypeError`), Swift throws `ReadError` of kind `malformed`.
+  Of several failures in one batch of reads Python raises whichever finished first; Swift,
+  and the recorder's second run, the first by position.
+- The token is taken out of an error's words where a reply is quoted in them (Python
+  quotes up to 200 characters of a reply that lacks its list).
 
 Exit:
 - zero pending in the read request fixtures and the geo and resolver fixtures;

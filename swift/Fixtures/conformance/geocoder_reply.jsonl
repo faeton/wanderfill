@@ -1,0 +1,5 @@
+{"in": {"catalogue": [181], "raw": {"result": "OK", "region": 181}}, "out": {"value": 181}}
+{"in": {"catalogue": [181], "raw": {"region": -1}}, "out": {"value": null}}
+{"in": {"catalogue": [181], "raw": {"result": "OK"}}, "out": {"value": null}}
+{"in": {"catalogue": [181], "raw": {"result": "OK", "nm": {"id": 181}}}, "out": {"value": 181}}
+{"in": {"catalogue": [181], "raw": {"region": 1387}}, "out": {"value": null}}

@@ -4,7 +4,8 @@ nothing in Swift covers yet.
 A Python test counts as covered when either
 
 - some of its inputs reached a fixture the Swift suite replays (``tests.json``, written by
-  the recorder, ``tests/conformance.py``), or
+  the recorder, ``tests/conformance.py``; a kind in ``pending.json`` is recorded and not
+  replayed, and does not count), or
 - ``swift/parity.json`` names the Swift test that covers it (``covered``), or says why it
   needs none (``excluded``, with a reason).
 
@@ -49,7 +50,9 @@ def main() -> int:
 
     tests = collected()
     by_kind = json.loads((FIXTURES / "tests.json").read_text())
-    replayed = set(json.loads((FIXTURES / "inventory.json").read_text())["fixtures"])
+    # Recorded is not replayed: a kind listed in pending.json has no Swift counterpart yet.
+    pending = set(json.loads((FIXTURES / "pending.json").read_text())["pending"])
+    replayed = set(json.loads((FIXTURES / "inventory.json").read_text())["fixtures"]) - pending
     reached = {t for kind, ts in by_kind.items() if kind in replayed for t in ts}
     mapping = json.loads(MAPPING.read_text())
     named = set(mapping.get("covered", {}))

@@ -64,7 +64,8 @@ let package = Package(
         .testTarget(name: "WanderReadTests", dependencies: ["WanderRead"],
                     swiftSettings: strict),
         // Every fixture the Python suite recorded (tests/conformance.py), run in Swift.
-        .testTarget(name: "ConformanceTests", dependencies: ["WanderModel"],
+        .testTarget(name: "ConformanceTests",
+                    dependencies: ["WanderModel", "WanderRead", "WanderGeo"],
                     swiftSettings: strict),
         .testTarget(name: "WanderWriteTests", dependencies: ["WanderWrite"],
                     swiftSettings: strict),

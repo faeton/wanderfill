@@ -1,0 +1,13 @@
+{
+ "pending": {
+  "coord_map": "WanderGeo: the resolver's coordinate cache",
+  "geocoder_reply": "WanderGeo: the resolver",
+  "resolver": "WanderGeo: the resolver",
+  "series_points": "WanderGeo: tiles",
+  "tile_fetch": "WanderGeo: tiles",
+  "tile_math": "WanderGeo: tiles",
+  "tile_parse": "WanderGeo: tiles",
+  "tile_reader": "WanderGeo: tiles",
+  "tile_shapes": "WanderGeo: polygons"
+ }
+}

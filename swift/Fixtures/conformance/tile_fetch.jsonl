@@ -1,0 +1,23 @@
+{"in": {"answer": {"status": 429}}, "out": {"failed": true}}
+{"in": {"answer": {"status": 200, "body": "GjAKB3JlZ2lvbnMSGBICAAAYAyIQCZA1gEAanwYAAP8/oAYADxoCaWQiAiAJKIAgeAI="}}, "out": {"bytes": "GjAKB3JlZ2lvbnMSGBICAAAYAyIQCZA1gEAanwYAAP8/oAYADxoCaWQiAiAJKIAgeAI="}}
+{"in": {"answer": {"status": 410}}, "out": {"absent": true}}
+{"in": {"answer": {"status": 200, "body": "GiwKB3JlZ2lvbnMSFBICAAAYAyIMCRSAQBoTAAATFAAPGgJpZCICIAEogCB4Ag=="}}, "out": {"bytes": "GiwKB3JlZ2lvbnMSFBICAAAYAyIMCRSAQBoTAAATFAAPGgJpZCICIAEogCB4Ag=="}}
+{"in": {"answer": {"status": 404}}, "out": {"absent": true}}
+{"in": {"answer": {"status": 200, "body": "H4sIIAAAAAByZWFsbHkgZ3ppcA=="}}, "out": {"failed": true}}
+{"in": {"answer": {"status": 200, "body": "GjAKB3JlZ2lvbnMSGBICAAAYAyIQCYBAgEAa/z8AAP8/gEAADxoCaWQiAiAJKIAgeAI="}}, "out": {"bytes": "GjAKB3JlZ2lvbnMSGBICAAAYAyIQCYBAgEAa/z8AAP8/gEAADxoCaWQiAiAJKIAgeAI="}}
+{"in": {"answer": {"status": 200, "body": "c3RpbGwgbm90IGEgdGlsZQ=="}}, "out": {"bytes": "c3RpbGwgbm90IGEgdGlsZQ=="}}
+{"in": {"answer": {"status": 200, "body": ""}}, "out": {"absent": true}}
+{"in": {"answer": {"status": 403}}, "out": {"failed": true}}
+{"in": {"answer": {"status": 200, "body": "GjAKB3JlZ2lvbnMSGBICAAAYAyIQCYBAgEAa/z8AAP8/gEAADxoCaWQiAiBjKIAgeAI="}}, "out": {"bytes": "GjAKB3JlZ2lvbnMSGBICAAAYAyIQCYBAgEAa/z8AAP8/gEAADxoCaWQiAiBjKIAgeAI="}}
+{"in": {"answer": {"error": "OSError"}}, "out": {"failed": true}}
+{"in": {"answer": {"status": 200, "body": "GjAKB3JlZ2lvbnMSGBICAAAYAyIQCYBAgEAa/z8AAP8/gEAADxoCaWQiAiABKIAgeAI="}}, "out": {"bytes": "GjAKB3JlZ2lvbnMSGBICAAAYAyIQCYBAgEAa/z8AAP8/gEAADxoCaWQiAiABKIAgeAI="}}
+{"in": {"answer": {"status": 500}}, "out": {"failed": true}}
+{"in": {"answer": {"status": 200, "body": "GjAKB3JlZ2lvbnMSGBICAAAYAyIQCZA1gEAanwYAAP8/oAYADxoCaWQiAiABKIAgeAI="}}, "out": {"bytes": "GjAKB3JlZ2lvbnMSGBICAAAYAyIQCZA1gEAanwYAAP8/oAYADxoCaWQiAiABKIAgeAI="}}
+{"in": {"answer": {"status": 503}}, "out": {"failed": true}}
+{"in": {"answer": {"status": 200, "body": "ZXJyb3I="}}, "out": {"bytes": "ZXJyb3I="}}
+{"in": {"answer": {"status": 200, "body": "H4sIAAAAAAAC/+3BMQEAAADCoNqLbwwfoAAAAIC3AQ=="}}, "out": {"failed": true}}
+{"in": {"answer": {"error": "TimeoutError"}}, "out": {"failed": true}}
+{"in": {"answer": {"status": 200, "body": "YSB0aWxl"}}, "out": {"bytes": "YSB0aWxl"}}
+{"in": {"answer": {"status": 200, "body": "GjAKB3JlZ2lvbnMSGBICAAAYAyIQCYBAgEAa/z8AAP8/gEAADxoCaWQiAiACKIAgeAI="}}, "out": {"bytes": "GjAKB3JlZ2lvbnMSGBICAAAYAyIQCYBAgEAa/z8AAP8/gEAADxoCaWQiAiACKIAgeAI="}}
+{"in": {"answer": {"status": 200, "body": "GjEKB3JlZ2lvbnMSGRICAAAYAyIRCYBAgEAa/38AAP8/gIABAA8aAmlkIgIgAiiAIHgC"}}, "out": {"bytes": "GjEKB3JlZ2lvbnMSGRICAAAYAyIRCYBAgEAa/38AAP8/gIABAA8aAmlkIgIgAiiAIHgC"}}
+{"in": {"answer": {"status": 200, "body": "PCFkb2N0eXBlIGh0bWw+PGh0bWw+bG9nIGluIHRvIHRoZSB3aWZpPC9odG1sPg=="}}, "out": {"bytes": "PCFkb2N0eXBlIGh0bWw+PGh0bWw+bG9nIGluIHRvIHRoZSB3aWZpPC9odG1sPg=="}}

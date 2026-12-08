@@ -27,6 +27,26 @@ func rows(_ name: String) throws -> [JSONObject] {
 
 enum FixtureError: Error { case shape(String) }
 
+/// Every kind of fixture that a test of this target replays (section 7.2). The inventory
+/// test fails when the recorder writes a kind that is not here: that is "pending".
+let replayedKinds: Set<String> = [
+    // phase 1: WanderModel
+    "answers_file", "basis", "fingerprint", "journal_name", "json_of", "list_file", "op_key",
+    "plan_file", "plan_load", "regions_touched", "validate",
+    // phase 2: reads
+    "read_request", "transport_read", "visit_row", "strict_list", "read_fn",
+]
+
+/// Recorded, and not replayed yet: `Fixtures/conformance/pending.json`, each kind with
+/// what it waits for. The parity report reads the same file. The list only gets shorter,
+/// and phase 2 ends with it empty.
+let pendingKinds: Set<String> = {
+    guard let data = try? Data(contentsOf: conformanceDir.appendingPathComponent("pending.json")),
+          case .object(let o)? = try? JSONParser.parse([UInt8](data)),
+          case .object(let pending)? = o["pending"] else { return [] }
+    return Set(pending.entries.map { Py.text($0.key) })
+}()
+
 /// Bytes from a fixture: `{"bytes": base64}` or `{"gzip": base64}`.
 func payload(_ v: JSONValue?) throws -> [UInt8] {
     guard case .object(let o) = v else { throw FixtureError.shape("payload") }
@@ -305,5 +325,11 @@ struct Mismatches {
         let n = try rows(Py.text(e.key)).count
         #expect(.int(n) == e.value, "\(Py.text(e.key)): \(n) rows")
     }
-    #expect(counts.count == 11)
+    // A kind the recorder writes and no test here replays is pending. There is none.
+    let recorded = Set(counts.entries.map { Py.text($0.key) })
+    let unknown = recorded.subtracting(replayedKinds).subtracting(pendingKinds)
+    #expect(unknown.isEmpty, "recorded, and neither replayed nor listed as pending: \(unknown.sorted())")
+    #expect(replayedKinds.isDisjoint(with: pendingKinds))
+    #expect(replayedKinds.subtracting(recorded).isEmpty,
+            "replayed and not recorded: \(replayedKinds.subtracting(recorded).sorted())")
 }

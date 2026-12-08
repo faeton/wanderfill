@@ -5,7 +5,8 @@
 #   conformance recorder (tests/conformance.py), and every fixture recorded again, the JSON
 #   spike's included, must equal the committed one: a Python change that alters what
 #   Swift is compared with fails until the new fixtures are committed. Python is pinned
-#   to the patch version the fixtures were recorded with, since its messages are in them;
+#   to the patch version the fixtures were recorded with, since its messages are in them,
+#   and the geo libraries too (swift/Fixtures/constraints.txt): their tiles and distances are;
 # - swift-linux: the core builds and passes on Linux with no Apple framework (R3), the
 #   module graph is checked (R2), and the lock interop runs against the real Python lock;
 # - swift-macos: the same on macOS.
@@ -31,7 +32,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13.5"
-      - run: python -m venv .venv && .venv/bin/pip install -q -e ".[dev]"
+      # The geo libraries pinned as the fixtures were recorded with them.
+      - run: python -m venv .venv && .venv/bin/pip install -q -c swift/Fixtures/constraints.txt -e ".[dev]"
       - run: .venv/bin/ruff check .
       - run: .venv/bin/pytest -q --record-conformance=swift/Fixtures/conformance
       - run: .venv/bin/python swift/Tools/record-json-fixtures.py

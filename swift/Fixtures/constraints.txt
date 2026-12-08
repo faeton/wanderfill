@@ -1,0 +1,9 @@
+# The geo libraries the fixtures were recorded with. A tile a test encodes, and a distance
+# GEOS measures, are in the fixtures as these versions make them: CI records with the same
+# ones, so that a new release cannot fail "recorded fixtures are the committed ones".
+# pip install -c swift/Fixtures/constraints.txt -e ".[dev]"
+mapbox-vector-tile==2.2.0
+numpy==2.5.5
+protobuf==6.33.6
+pyclipper==1.4.0
+shapely==2.2.0

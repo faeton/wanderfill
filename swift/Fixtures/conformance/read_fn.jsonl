@@ -1,0 +1,11 @@
+{"in": {"fn": "age_words", "args": ["2026-01-01T00:00:00+00:00", "2026-01-01T00:00:00+00:00"]}, "out": {"value": "0 min old"}}
+{"in": {"fn": "yes_delta", "args": [8, 2026, "2026-08-16"]}, "out": {"value": -8}}
+{"in": {"fn": "summary_of", "args": [null]}, "out": {"value": null}}
+{"in": {"fn": "summary_of", "args": [{"no_of_visits": 2, "first_visited_in_year": 2024, "last_visited_in_year": 2024, "best_visit_quality": 3}]}, "out": {"value": [2, 2024, 2024, 3]}}
+{"in": {"fn": "summary_of", "args": [{"no_of_visits": 1, "first_visited_in_year": 2024, "last_visited_in_year": 2024, "best_visit_quality": 3}]}, "out": {"value": [1, 2024, 2024, 3]}}
+{"in": {"fn": "summary_of", "args": [{"no_of_visits": 1}]}, "out": {"value": null}}
+{"in": {"fn": "yes_delta", "args": [8, 2019, "2026-08-16"]}, "out": {"value": -1}}
+{"in": {"fn": "summary_of", "args": [{"id": 4, "flag1": "es", "no_of_visits": 1, "first_visited_in_year": 2019, "last_visited_in_year": 2019, "best_visit_quality": 3}]}, "out": {"value": [1, 2019, 2019, 3]}}
+{"in": {"fn": "yes_delta", "args": [8, 2025, "2026-08-16"]}, "out": {"value": -8}}
+{"in": {"fn": "yes_delta", "args": [8, 2018, "2026-08-16"]}, "out": {"value": 0}}
+{"in": {"fn": "yes_delta", "args": [8, 2013, "2026-08-16"]}, "out": {"value": 5}}
