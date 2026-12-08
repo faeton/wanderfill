@@ -1715,10 +1715,12 @@ Exit:
   present or absent, kinds, a filename's shape (`AAA_9.HEIC`), size buckets. It first asks
   for the original without the network, so "downloaded" is measured, not guessed. Needs the
   album prepared and, for the iPhone, a signing team in Xcode;
-- blocked, Keychain access group: m5x has no code-signing identity at all (`security
-  find-identity -v -p codesigning` finds 0) and Xcode has no team signed in. Needs the
-  owner's paid Apple Developer membership and a Developer ID certificate. Nothing else in
-  phase 0 depends on it;
+- ready, Keychain access group: since 2026-12-08 m5x has the owner's Developer ID
+  Application certificate and an Apple Development one in the login keychain (`security
+  find-identity -v -p codesigning` finds both). Signing reads `CODESIGN_IDENTITY` and
+  notarisation `NOTARY_PROFILE` from the environment, as the owner's other Mac apps do;
+  neither is written into this repository. Not yet run. Nothing else in phase 0 depends
+  on it;
 - done, redirects: the owner ran `apple/Spikes/Redirects/check_redirects.py` (the token
   only over https to nomadmania.com; the `http://` and `www.` forms without it). No API
   path we use redirects; only plain `http://` does, to https. Section 8.1 has the results;
