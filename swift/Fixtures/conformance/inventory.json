@@ -2,6 +2,7 @@
  "fixtures": {
   "answers_file": 27,
   "basis": 72,
+  "cli": 17,
   "coord_map": 23,
   "fingerprint": 86,
   "geocoder_reply": 5,
@@ -12,11 +13,11 @@
   "plan_file": 112,
   "plan_load": 117,
   "read_fn": 11,
-  "read_request": 849,
+  "read_request": 875,
   "regions_touched": 109,
   "resolver": 82,
   "series_points": 3,
-  "strict_list": 246,
+  "strict_list": 247,
   "tile_fetch": 33,
   "tile_math": 1009,
   "tile_parse": 26,
@@ -24,6 +25,6 @@
   "tile_shapes": 23,
   "transport_read": 59,
   "validate": 1871,
-  "visit_row": 159
+  "visit_row": 165
  }
 }

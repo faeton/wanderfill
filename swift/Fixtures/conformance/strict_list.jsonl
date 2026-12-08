@@ -139,6 +139,7 @@
 {"in": {"fn": "strict_ids", "args": ["trips/get-trips-for-year-app", [701]]}, "out": {"value": [701]}}
 {"in": {"fn": "series_ticks", "args": ["V2/ series 22", {"title": "x", "items2": [{"id": 1, "name": "Tin\u202e Bri\u001bdge"}, {"id": 2, "name": "\u2066"}], "visited": [1]}]}, "out": {"value": [1]}}
 {"in": {"fn": "strict_ids", "args": ["maps/get-visited-regions-ids-simple", [4, 5]]}, "out": {"value": [4, 5]}}
+{"in": {"fn": "strict_ids", "args": ["quickEnter/get-regions", [64, 12, 13]]}, "out": {"value": [12, 13, 64]}}
 {"in": {"fn": "strict_ids", "args": ["maps/get-visited-regions-ids-simple", ["x"]]}, "out": {"error": "VerificationFailed", "message": "maps/get-visited-regions-ids-simple: the list holds 'x', which is not an id"}}
 {"in": {"fn": "strict_ids", "args": ["visited_tcc", ["570"]]}, "out": {"value": [570]}}
 {"in": {"fn": "strict_ids", "args": ["quickEnter/get-regions", []]}, "out": {"value": []}}

@@ -177,6 +177,23 @@
   "tests/test_trips_cli.py::test_verify_holds_the_server_to_every_region_row",
   "tests/test_trips_cli.py::test_what_is_never_planned"
  ],
+ "cli": [
+  "tests/test_account.py::test_an_option_of_another_command_is_refused",
+  "tests/test_account.py::test_export_full_has_every_visit_trip_owned_and_undated_alike",
+  "tests/test_account.py::test_export_full_stops_on_a_region_whose_visits_were_not_read",
+  "tests/test_account.py::test_export_is_the_profile_without_its_visits",
+  "tests/test_account.py::test_export_of_an_empty_profile",
+  "tests/test_account.py::test_export_writes_its_file_and_makes_the_directory",
+  "tests/test_account.py::test_state_names_twelve_disagreements_and_says_there_are_more",
+  "tests/test_account.py::test_state_needs_a_date_of_birth_for_yes",
+  "tests/test_account.py::test_state_says_unavailable_and_not_zero",
+  "tests/test_account.py::test_state_shows_the_lists_nothing_derives",
+  "tests/test_account.py::test_state_with_nothing_to_say_about_yes_says_nothing",
+  "tests/test_account.py::test_whoami_prints_no_more_than_two_thousand_characters",
+  "tests/test_account.py::test_whoami_prints_the_account_as_status_quick_has_it",
+  "tests/test_account.py::test_whoami_takes_controls_out_of_an_error",
+  "tests/test_account.py::test_whoami_with_a_refused_token_is_an_error_and_exit_two"
+ ],
  "coord_map": [
   "tests/test_cache.py::test_a_saved_coordinate_map_says_nothing_of_stale",
   "tests/test_cache.py::test_a_stale_catalogue_is_reread_when_the_tiles_know_more",
@@ -1285,6 +1302,9 @@
   "tests/test_trips_cli.py::test_what_is_never_planned"
  ],
  "read_fn": [
+  "tests/test_account.py::test_export_full_has_every_visit_trip_owned_and_undated_alike",
+  "tests/test_account.py::test_export_full_stops_on_a_region_whose_visits_were_not_read",
+  "tests/test_account.py::test_export_writes_its_file_and_makes_the_directory",
   "tests/test_cache.py::test_a_damaged_visit_cache_is_a_miss_and_is_rewritten",
   "tests/test_cache.py::test_a_date_moved_within_the_year_is_invisible_to_the_summary",
   "tests/test_cache.py::test_a_reply_without_its_list_is_an_error_not_an_empty_region",
@@ -1302,6 +1322,20 @@
   "tests/test_quirks.py::test_yes_delta_is_a_gain_for_recent_years_and_a_loss_for_old_ones"
  ],
  "read_request": [
+  "tests/test_account.py::test_export_full_has_every_visit_trip_owned_and_undated_alike",
+  "tests/test_account.py::test_export_full_stops_on_a_region_whose_visits_were_not_read",
+  "tests/test_account.py::test_export_is_the_profile_without_its_visits",
+  "tests/test_account.py::test_export_of_an_empty_profile",
+  "tests/test_account.py::test_export_writes_its_file_and_makes_the_directory",
+  "tests/test_account.py::test_state_names_twelve_disagreements_and_says_there_are_more",
+  "tests/test_account.py::test_state_needs_a_date_of_birth_for_yes",
+  "tests/test_account.py::test_state_says_unavailable_and_not_zero",
+  "tests/test_account.py::test_state_shows_the_lists_nothing_derives",
+  "tests/test_account.py::test_state_with_nothing_to_say_about_yes_says_nothing",
+  "tests/test_account.py::test_whoami_prints_no_more_than_two_thousand_characters",
+  "tests/test_account.py::test_whoami_prints_the_account_as_status_quick_has_it",
+  "tests/test_account.py::test_whoami_takes_controls_out_of_an_error",
+  "tests/test_account.py::test_whoami_with_a_refused_token_is_an_error_and_exit_two",
   "tests/test_cache.py::test_a_damaged_catalogue_is_a_miss",
   "tests/test_cache.py::test_a_damaged_visit_cache_is_a_miss_and_is_rewritten",
   "tests/test_cache.py::test_a_date_moved_within_the_year_is_invisible_to_the_summary",
@@ -1835,6 +1869,10 @@
   "tests/test_review.py::test_the_radius_is_kept_from_the_tile_to_the_candidate"
  ],
  "strict_list": [
+  "tests/test_account.py::test_state_names_twelve_disagreements_and_says_there_are_more",
+  "tests/test_account.py::test_state_needs_a_date_of_birth_for_yes",
+  "tests/test_account.py::test_state_shows_the_lists_nothing_derives",
+  "tests/test_account.py::test_state_with_nothing_to_say_about_yes_says_nothing",
   "tests/test_quirks.py::test_a_dead_read_back_after_a_delete_stays_open",
   "tests/test_quirks.py::test_a_delete_answered_without_ok_is_settled_by_its_read_back",
   "tests/test_quirks.py::test_a_delete_closes_on_the_refusals_an_apply_closes_on",
@@ -2685,6 +2723,8 @@
   "tests/test_trips_cli.py::test_what_is_never_planned"
  ],
  "visit_row": [
+  "tests/test_account.py::test_export_full_has_every_visit_trip_owned_and_undated_alike",
+  "tests/test_account.py::test_export_writes_its_file_and_makes_the_directory",
   "tests/test_cache.py::test_a_damaged_visit_cache_is_a_miss_and_is_rewritten",
   "tests/test_cache.py::test_a_date_moved_within_the_year_is_invisible_to_the_summary",
   "tests/test_cache.py::test_an_empty_list_the_summary_contradicts_is_not_cached",

@@ -38,6 +38,8 @@ let replayedKinds: Set<String> = [
     // phase 2: tiles and the resolver
     "tile_math", "tile_parse", "tile_fetch", "tile_reader", "tile_shapes", "series_points",
     "resolver", "geocoder_reply", "coord_map",
+    // phase 2: whoami, export, state
+    "cli",
 ]
 
 /// Recorded, and not replayed yet: `Fixtures/conformance/pending.json`, each kind with

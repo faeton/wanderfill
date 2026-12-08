@@ -2112,6 +2112,20 @@ Progress (2026-12-08, on dev, Linux):
   features and is as far from the nearest as GEOS says. `swift/Tools/real-tiles.py` and
   `WANDERFILL_REAL_TILES` repeat that on any tiles; nothing of the tiles is committed.
   One tile fetched through `URLSession` on Linux is kept on disk and read from there.
+- The Swift command line has `whoami`, `export` and `state`. The token is read from
+  `NM_TOKEN` and from `.env` (here, then above, up to the repository's root), and from
+  nowhere else; which file it came from is said, the token never. Exit statuses are
+  Python's: 0, 1 with no token, 2 for an error and for a command line that cannot be
+  read. `tests/test_account.py` is new in the Python suite: those three commands had no
+  test. Each run of `cli.main` there is recorded (`cli`: the arguments, what the client
+  was answered, stdout, stderr, the status, the file written), and Swift prints the same
+  and writes the same bytes of export.
+- Where the Swift command line differs: a usage error is in ArgumentParser's words, not
+  argparse's (the status is 2 in both); and where Python ends in a traceback over a reply
+  of another shape, Swift prints `error:` and ends with 2.
+- Still to do for the phase's exit, and not doable on dev: `whoami`, `export` and `state`
+  compared with Python on the owner's account, by the owner on their Mac
+  (`cd swift && swift run wanderfill whoami`, with the same `.env`).
 
 Exit:
 - zero pending in the read request fixtures and the geo and resolver fixtures;

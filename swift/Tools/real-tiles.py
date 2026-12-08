@@ -32,6 +32,13 @@ from wanderfill.geo.tiles import TileReader, tile_bounds
 GRID = 24
 
 
+class One(TileReader):
+    """A reader of the one tile it was handed."""
+
+    def _load(self, *key):
+        return self.one
+
+
 def main() -> int:
     folder = Path(sys.argv[1])
     out = {}
@@ -45,11 +52,8 @@ def main() -> int:
             print(f"{path.name}: not a tile", file=sys.stderr)
             continue
 
-        class One(TileReader):
-            def _load(self, *key):
-                return data, tile
-
         reader = One(folder / ".cache", memo=0)
+        reader.one = data, tile
         shapes = list(reader.polygons(layer, z, x, y))
         west, south, east, north = tile_bounds(x, y, z)
         points = []

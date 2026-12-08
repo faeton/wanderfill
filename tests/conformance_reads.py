@@ -764,18 +764,23 @@ def run_cli(value: dict, tmp: Path, n: int):
     was = common._client
     common._client = client
     out, err = io.StringIO(), io.StringIO()
+    raised = None
     try:
         with fixed_time(), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             try:
                 status = cli.main(argv)
             except SystemExit as exc:
                 status = exc.code if isinstance(exc.code, int) else 1
+            except Diverged:
+                raise
+            except Exception as exc:  # a traceback: Python fell over a reply
+                status, raised = None, type(exc).__name__
     finally:
         common._client = was
     files = {p.name: b64(p.read_bytes()) for p in sorted(work.iterdir()) if p.is_file()}
     shown = str(work)
     return {"argv": value["argv"]}, {
-        "trace": t.groups, "status": status,
+        "trace": t.groups, "status": status, "raised": raised,
         "stdout": out.getvalue().replace(shown, "{out}"),
         "stderr": err.getvalue().replace(shown, "{out}"), "files": files}
 

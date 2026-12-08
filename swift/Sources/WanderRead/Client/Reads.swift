@@ -57,6 +57,8 @@ package struct Reads: Sendable {
     let clock: ReadClock
     /// The token, kept out of the words of an error.
     let redact: @Sendable (String) -> String
+    /// `progress(label, done, total)` for the bulk reads; the command line throttles it.
+    package var progress: (@Sendable (String, Int, Int) -> Void)?
 
     init(transport: any ReadTransporting, clock: ReadClock = .system,
          redact: @escaping @Sendable (String) -> String = { $0 }) {
@@ -71,9 +73,12 @@ package struct Reads: Sendable {
     /// Every item is asked for, also after one has failed, as a pool would; the error
     /// thrown is then the first by position.
     func many<Item: Sendable, Out: Sendable>(
-        _ items: [Item], _ fn: @escaping @Sendable (Item) async throws(ReadError) -> Out
+        _ label: String, _ items: [Item],
+        _ fn: @escaping @Sendable (Item) async throws(ReadError) -> Out
     ) async throws(ReadError) -> [Out] {
         var results = [Result<Out, ReadError>?](repeating: nil, count: items.count)
+        let progress = self.progress
+        var done = 0
         await withTaskGroup(of: (Int, Result<Out, ReadError>).self) { group in
             var next = 0
             func add() {
@@ -92,6 +97,8 @@ package struct Reads: Sendable {
             for _ in 0..<readWorkers { add() }
             for await (i, result) in group {
                 results[i] = result
+                done += 1
+                progress?(label, done, items.count)
                 add()
             }
         }
@@ -367,7 +374,7 @@ package struct Reads: Sendable {
     package func regionYears() async throws(ReadError) -> [(id: Int, row: JSONValue)] {
         let action = ReadEndpoint.regionsOfMega(0).action
         let t = self.t
-        let perMega = try await many(Array(0..<29)) { (mega: Int) async throws(ReadError) -> [JSONValue] in
+        let perMega = try await many("region summaries", Array(0..<29)) { (mega: Int) async throws(ReadError) -> [JSONValue] in
             guard case .object(let o) = try await t.send(.regionsOfMega(mega)) else {
                 throw .malformed(action, "the answer is not an object")
             }
@@ -420,7 +427,7 @@ package struct Reads: Sendable {
     /// The rows of many regions, each read strictly, four at a time.
     func visitRows(_ regions: [Int]) async throws(ReadError) -> [[JSONValue]] {
         let me = self
-        return try await many(regions) { (region: Int) async throws(ReadError) -> [JSONValue] in
+        return try await many("visit records", regions) { (region: Int) async throws(ReadError) -> [JSONValue] in
             // A reply without its list is an error, never "no visits".
             try await me.strict(.visitsToRegion(region), "data")
         }
@@ -506,7 +513,7 @@ package struct Reads: Sendable {
     package func tcc() async throws(ReadError) -> [(id: Int, row: JSONObject)] {
         let action = ReadEndpoint.regionsOfMega(0).action
         let me = self
-        let perMega = try await many(Array(0..<29)) { (mega: Int) async throws(ReadError) -> [JSONObject] in
+        let perMega = try await many("TCC lists", Array(0..<29)) { (mega: Int) async throws(ReadError) -> [JSONObject] in
             let reply = try await me.proof(action, .regionsOfMega(mega))
             guard case .object(let o) = reply, case .object(let data)? = o["data"],
                   case .array(let rows)? = data["tcc"]
