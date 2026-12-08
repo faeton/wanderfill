@@ -192,42 +192,58 @@ private struct ChooseStep: View {
     let flow: SignInFlow
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if let ending = flow.ending {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(ending.message)
-                        Text("Nothing was saved.").bold()
+        VStack(alignment: .leading, spacing: 16) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("CONNECT YOUR PROFILE").font(.caption.monospaced().weight(.semibold))
+                        .tracking(2).foregroundStyle(Brand.parcel)
+                    Text("Sign in to NomadMania").font(.largeTitle.bold())
+                        .foregroundStyle(Brand.ink)
+                    if let ending = flow.ending {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(ending.message)
+                            Text("Nothing was saved.").bold()
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Brand.atlas, in: RoundedRectangle(cornerRadius: 12))
                     }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Brand.atlas, in: RoundedRectangle(cornerRadius: 12))
+                    VStack(alignment: .leading, spacing: 0) {
+                        point("An unofficial app, not made by NomadMania.")
+                        Divider().padding(.vertical, 10)
+                        point("It can write to your public, ranked profile, and only a plan "
+                              + "you have read and approved.")
+                        Divider().padding(.vertical, 10)
+                        point("NomadMania may suspend accounts at its discretion. That risk "
+                              + "is yours.")
+                    }
+                    .padding(16)
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Brand.contour))
                 }
-                Text("An unofficial client for NomadMania. It writes to your public, ranked "
-                     + "profile, and only after you approve a plan. NomadMania may suspend "
-                     + "accounts at its discretion; that risk is yours.")
-                    .foregroundStyle(Brand.ink)
-                Text("Two ways in. The login page runs inside this app, so with it you are "
-                     + "trusting this app with your password; with paste, you are not.")
-                    .foregroundStyle(Brand.muted)
-                // Equal buttons, one above the other, neither preselected (R9).
-                Button { flow.ending = nil; flow.step = .web } label: {
-                    Label("Sign in on nomadmania.com", systemImage: "globe")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(.bordered)
-                Button { flow.ending = nil; flow.step = .paste } label: {
-                    Label("Paste a token", systemImage: "doc.on.clipboard")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(.bordered)
-                Text("The token is kept in this device's Keychain, only after you confirm "
-                     + "the account it names. No password is ever kept.")
-                    .font(.footnote).foregroundStyle(Brand.muted)
             }
-            .padding(20)
+            // Equal buttons, neither preselected (R9).
+            Button { flow.ending = nil; flow.step = .web } label: {
+                Text("Sign in on nomadmania.com").font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+            }
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Brand.contour, lineWidth: 1.5))
+            Button { flow.ending = nil; flow.step = .paste } label: {
+                Text("Paste a token").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+            }
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Brand.contour, lineWidth: 1.5))
+            Text("The site's login page opens inside this app, so you are trusting the app "
+                 + "with it. Only the session token is read, after you sign in, and kept in "
+                 + "this device's Keychain once you confirm the account. Your password is "
+                 + "never stored. Signed in to the site with Google or Apple? Paste a token.")
+                .font(.footnote).foregroundStyle(Brand.muted)
         }
-        .tint(Brand.river)
+        .padding(20)
+        .foregroundStyle(Brand.ink)
+        .tint(Brand.ink)
+    }
+
+    private func point(_ text: String) -> some View {
+        Text(text).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
