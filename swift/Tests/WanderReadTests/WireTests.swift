@@ -23,7 +23,7 @@ let wirePython: String? = {
 }()
 
 let serverScript = #"""
-import gzip, json, sys
+import gzip, json, socketserver, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 counts = {}
@@ -96,7 +96,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(200, json.dumps(said).encode())
         self.answer(404)
 
-server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def server_bind(self):
+        # Not HTTPServer's: it asks for this host's full name, which on a Mac can wait on
+        # the resolver for a long time, once for every server a test starts.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = "localhost", self.server_address[1]
+
+server = Server(("127.0.0.1", 0), Handler)
 print(server.server_address[1], flush=True)
 server.serve_forever()
 """#
