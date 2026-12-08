@@ -296,7 +296,9 @@ struct WireTests {
         for endpoint in [ReadEndpoint.visitedRegionIDs, .seriesSingle(22, lang: "en")] {
             do {
                 let reply = try await transport.send(endpoint)
-                // The legacy surface has no ERROR convention: its answer is the echo.
+                // The legacy surface has no ERROR convention: its answer is the echo, and
+                // the token is out of that too, so nothing downstream can print or keep it.
+                #expect(!Py.repr(reply).contains(token) && Py.repr(reply).contains("<token>"))
                 let ids = try? Parse.strictIDs(endpoint.action, reply)
                 #expect(ids == nil)
                 let strict = Reads(transport: transport, redact: transport.redacted)

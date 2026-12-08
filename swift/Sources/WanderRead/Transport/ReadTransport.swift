@@ -184,12 +184,18 @@ final class ReadTransport: ReadTransporting, @unchecked Sendable {
     func send(_ endpoint: ReadEndpoint) async throws(ReadError) -> JSONValue {
         let raw = try await post(endpoint)
         let action = endpoint.action
-        let data: JSONValue
+        var data: JSONValue
         do {
             data = try JSONParser.loads(raw)
         } catch {
             throw ReadError(.unreadable,
                             "\(action): the answer (\(raw.count) bytes) is not JSON (\(error))")
+        }
+        // The token never comes back out of here. An answer that echoes it (an error that
+        // quotes the request, a debug field) has it taken out before anything downstream
+        // can print it, save it or put it in an error.
+        if raw.count >= token.utf8.count, String(decoding: raw, as: UTF8.self).contains(token) {
+            data = Self.without(token, in: data)
         }
         // The modern API says no in the body, with HTTP 200.
         if endpoint.surface == .webapi, case .object(let o) = data,
@@ -199,6 +205,22 @@ final class ReadTransport: ReadTransporting, @unchecked Sendable {
             throw .api(action, redacted(description))
         }
         return data
+    }
+
+    static func without(_ token: String, in value: JSONValue) -> JSONValue {
+        func clean(_ s: JSONString) -> JSONString {
+            guard let text = s.string, text.contains(token) else { return s }
+            return JSONString(text.replacingOccurrences(of: token, with: "<token>"))
+        }
+        switch value {
+        case .string(let s): return .string(clean(s))
+        case .array(let a): return .array(a.map { without(token, in: $0) })
+        case .object(let o):
+            var out = JSONObject()
+            for e in o.entries { out[clean(e.key)] = without(token, in: e.value) }
+            return .object(out)
+        default: return value
+        }
     }
 
     /// The token never leaves in an error's words, whatever a reply echoes back.

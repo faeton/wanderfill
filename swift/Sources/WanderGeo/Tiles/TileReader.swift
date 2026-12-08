@@ -50,6 +50,17 @@ public struct URLSessionTileWire: TileWire {
 
     public init(timeout: Double = 30.0) { self.timeout = timeout }
 
+    /// No cookies and nothing kept between runs but the reader's own files: a tile request
+    /// already says which part of the map is being looked at, and that is enough.
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpShouldSetCookies = false
+        config.httpCookieAcceptPolicy = .never
+        config.httpCookieStorage = nil
+        config.urlCache = nil
+        return URLSession(configuration: config)
+    }()
+
     public func get(_ key: TileKey) async -> TileAnswer {
         guard let url = URL(string: "\(Self.base)/\(key.layer)/\(key.z)/\(key.x)/\(key.y).pbf") else {
             return .failed
@@ -57,7 +68,7 @@ public struct URLSessionTileWire: TileWire {
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.setValue(Wanderfill.userAgent, forHTTPHeaderField: "User-Agent")
         return await withCheckedContinuation { done in
-            URLSession.shared.dataTask(with: request) { data, response, error in
+            Self.session.dataTask(with: request) { data, response, error in
                 guard error == nil, let http = response as? HTTPURLResponse else {
                     done.resume(returning: .failed)
                     return
