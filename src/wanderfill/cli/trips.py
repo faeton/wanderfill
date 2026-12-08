@@ -586,6 +586,9 @@ def _trips_parser(sub) -> None:
                    help="a photo with no app recorded is not your camera's even where the "
                         "library says a camera of this iCloud account took it: for an account "
                         "that somebody else's phone or iPad was signed in to")
+    r.add_argument("--no-fresh-airdrop", action="store_true",
+                   help="a photo AirDropped within a minute of being taken is not yours: by "
+                        "default it counts, since AirDrop works only within a few metres")
     r.add_argument("--out", default="review/trips", metavar="DIR",
                    help="directory for the two files. They hold where you were and when")
     r.set_defaults(func=cmd_trips_review)

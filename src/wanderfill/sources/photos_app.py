@@ -66,6 +66,13 @@ macOS DETAILS
   Apple copied into the personal library when a shared library ended, if the
   copy kept the 1 or 2 and lost every mark, would read as the owner's. It was
   1 or 2 on another person's account, under the same iCloud library.
+- ``ZASSET.ZADDEDDATE`` is when the photo entered the library, on the device that took it
+  in: a camera photo is added within a minute of being taken, and so is one AirDropped
+  as soon as it is taken. AirDrop starts only within a few metres, so such a photo was
+  taken next to the owner, by a guide or a friend, and the owner decided on 2026-12-08
+  that it counts as theirs: an AirDrop added within ``FRESH_SECONDS`` of its creation date
+  is ``own-camera``, the iPhone app's rule exactly. One added later stays ``airdrop``. The
+  reviews print how many they take this way, and ``--no-fresh-airdrop`` turns it off.
 - ``ZADDITIONALASSETATTRIBUTES.ZCAMERACAPTUREDEVICE = 1`` means the front
   camera. That is as close as a database can get to "selfie", and NomadMania
   counts a selfie as stronger proof than an ordinary photo.
@@ -112,17 +119,25 @@ are an origin of their own, read only when asked for, and
 
 CAMERAS: frozenset[str] = frozenset({"own-camera", "glasses"})
 """The origins that are a device of the owner's taking the picture, and never a photo sent
-or saved from somebody else. Only these can show a day of a stay; a review reads the
+or saved from somebody else, but for one sent from a few metres as it was taken (a fresh
+AirDrop, read as ``own-camera``). Only these can show a day of a stay; a review reads the
 second only when the owner asks for it."""
 
+FRESH_SECONDS = 60
+"""An AirDrop added to the library within this many seconds of its creation date is
+``own-camera``: taken next to the owner (the owner, 2026-12-08). Not wider: an hour let in
+Telegram and Messages saves on the phone, which cannot tell them from an AirDrop; here the
+importer can, but the rule is the phone's, so that both answer alike."""
 
-def origin_of(importer: str | None, captured: object = False) -> Origin:
+
+def origin_of(importer: str | None, captured: object = False, fresh: object = False) -> Origin:
     """Where a photo came from, by the bundle id that put it in the library.
 
     ``captured`` is whether, with no bundle id recorded, the library says a camera
     of this library's own devices took it and nothing marks it as shared (see the
     module docstring). It is read only when the bundle id is missing: a bundle id
-    always wins.
+    always wins. ``fresh`` is whether it entered the library within ``FRESH_SECONDS``
+    of its creation date, and is read only for an AirDrop, which it makes ``own-camera``.
 
     ``assets()``, ``points()`` and ``PhotoAsset.origin`` all ask this one function,
     the queries included, so the two readings cannot come to differ about a photo.
@@ -132,7 +147,7 @@ def origin_of(importer: str | None, captured: object = False) -> Origin:
     if importer == "com.apple.camera":
         return "own-camera"
     if importer == "com.apple.sharingd":
-        return "airdrop"
+        return "own-camera" if fresh is True or fresh == 1 else "airdrop"
     if importer.startswith(GLASSES_PREFIX):
         return "glasses"
     return "other"
@@ -234,6 +249,7 @@ SELECT a.ZUUID                                    AS uuid,
        m.ZTITLE                                   AS place,
        {{importer}}                               AS importer,
        {{captured}}                               AS captured,
+       {{fresh}}                                  AS fresh,
        a.ZDATECREATED + :epoch                    AS utc,
        aa.ZTIMEZONEOFFSET                         AS zone,
        {{camera}}                                 AS camera
@@ -246,7 +262,7 @@ LEFT JOIN ZMOMENT m ON m.Z_PK = a.ZMOMENT
 
 
 DATED_QUERY = f"""
-SELECT a.ZUUID, date({LOCAL}, 'unixepoch'), {{importer}}, {{captured}}
+SELECT a.ZUUID, date({LOCAL}, 'unixepoch'), {{importer}}, {{captured}}, {{fresh}}
 FROM ZASSET a
 LEFT JOIN ZADDITIONALASSETATTRIBUTES aa ON aa.ZASSET = a.Z_PK
 WHERE COALESCE(({PLACED}), 0) = 0
@@ -268,6 +284,8 @@ class DatedPhoto:
     origin: Origin
     by_capture: bool = False
     """``own-camera`` only because of the capture source, with no app recorded."""
+    by_airdrop: bool = False
+    """``own-camera`` because it is an AirDrop added within ``FRESH_SECONDS``."""
 
 
 @dataclass(frozen=True)
@@ -303,6 +321,9 @@ class PhotoAsset:
     zone: int | None = None
     captured: bool = False
     camera: str | None = None
+    fresh: bool = False
+    """Added to the library within ``FRESH_SECONDS`` of its creation date. It counts only
+    for an AirDrop: ``importer`` stays ``com.apple.sharingd``, so one can be told apart."""
 
     @property
     def origin(self) -> Origin:
@@ -312,7 +333,7 @@ class PhotoAsset:
         own camera, and nothing says shared. ``importer`` stays ``None`` for it, so the
         two can still be told apart.
         """
-        return origin_of(self.importer, self.captured)
+        return origin_of(self.importer, self.captured, self.fresh)
 
     @property
     def date(self) -> dt.date:
@@ -431,19 +452,20 @@ class PhotosAppSource:
                 importer = "aa.ZIMPORTEDBYBUNDLEIDENTIFIER" if self.importer_column else "NULL"
                 captured = _captured(con)
                 self.capture_column = captured != "0"
+                fresh = _fresh(con)
                 origin = ""
                 if names is not None:
-                    con.create_function("origin_of", 2, origin_of)
+                    con.create_function("origin_of", 3, origin_of)
                     keep = ", ".join(f"'{n}'" for n in names)  # known names, checked above
-                    origin = f"  AND origin_of({importer}, {captured}) IN ({keep})\n"
+                    origin = f"  AND origin_of({importer}, {captured}, {fresh}) IN ({keep})\n"
                 tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master")}
                 has_model = "ZEXTENDEDATTRIBUTES" in tables and any(
                     c[1] == "ZCAMERAMODEL"
                     for c in con.execute("PRAGMA table_info(ZEXTENDEDATTRIBUTES)"))
                 join = "LEFT JOIN ZEXTENDEDATTRIBUTES e ON e.ZASSET = a.Z_PK\n"
                 camera, camera_join = ("e.ZCAMERAMODEL", join) if has_model else ("NULL", "")
-                sql = sql.format(importer=importer, captured=captured, origin=origin,
-                                 camera=camera, camera_join=camera_join)
+                sql = sql.format(importer=importer, captured=captured, fresh=fresh,
+                                 origin=origin, camera=camera, camera_join=camera_join)
                 return con.execute(sql, params).fetchall()
             finally:
                 con.close()
@@ -469,8 +491,8 @@ class PhotosAppSource:
         rows = self._read(ASSET_QUERY, self._bounds())
         for (
             uuid, ts, lat, lon, directory, filename,
-            original_name, capture_device, favorite, kind, place, importer, captured, utc, zone,
-            camera,
+            original_name, capture_device, favorite, kind, place, importer, captured, fresh,
+            utc, zone, camera,
         ) in rows:
             yield PhotoAsset(
                 uuid=str(uuid),
@@ -493,6 +515,7 @@ class PhotosAppSource:
                 video=int(kind or 0) == 1,
                 importer=None if importer in (None, "") else str(importer),
                 captured=captured == 1,
+                fresh=fresh == 1,
                 taken_utc=dt.datetime.fromtimestamp(float(utc), dt.timezone.utc),
                 zone=int(zone) if isinstance(zone, (int, float)) else None,
                 camera=str(camera) if camera not in (None, "") else None,
@@ -500,10 +523,12 @@ class PhotosAppSource:
 
     def without_location(self) -> Iterator[DatedPhoto]:
         """The dated photos that have no coordinate, which the other two readings leave out."""
-        for uuid, day, importer, captured in self._read(DATED_QUERY, self._bounds()):
-            origin = origin_of(importer, captured)
+        for uuid, day, importer, captured, fresh in self._read(DATED_QUERY, self._bounds()):
+            origin = origin_of(importer, captured, fresh)
+            mine = origin == "own-camera"
             yield DatedPhoto(str(uuid), dt.date.fromisoformat(day), origin,
-                             by_capture=origin == "own-camera" and importer in (None, ""))
+                             by_capture=mine and importer in (None, ""),
+                             by_airdrop=mine and importer == "com.apple.sharingd")
 
     def points(self) -> Iterator[DayPoint]:
         rows = self._read(QUERY, {**self._bounds(), "precision": self.precision})
@@ -532,6 +557,34 @@ def by_capture_source(assets) -> dict[int, dict[str, int]]:
             name = a.camera or "(no model recorded)"
             models[name] = models.get(name, 0) + 1
     return out
+
+
+def by_fresh_airdrop(assets) -> dict[int, dict[str, int]]:
+    """The AirDrops counted as ``own-camera`` for being fresh: year -> camera model -> count.
+
+    The model is the sender's camera, never the owner's. The reviews print it, so that the
+    owner sees whose photos count as theirs this way, and ``--no-fresh-airdrop`` takes them
+    out.
+    """
+    out: dict[int, dict[str, int]] = {}
+    for a in assets:
+        if a.fresh and a.importer == "com.apple.sharingd":
+            models = out.setdefault(a.date.year, {})
+            name = a.camera or "(no model recorded)"
+            models[name] = models.get(name, 0) + 1
+    return out
+
+
+def _fresh(con: sqlite3.Connection) -> str:
+    """SQL that is 1 where the photo entered the library within ``FRESH_SECONDS`` of its creation.
+
+    A library with no ``ZADDEDDATE`` cannot say, and gets ``0``: its AirDrops stay
+    ``airdrop``. A photo added before its creation date is not fresh either.
+    """
+    if not any(c[1] == "ZADDEDDATE" for c in con.execute("PRAGMA table_info(ZASSET)")):
+        return "0"
+    return (f"(CASE WHEN a.ZADDEDDATE - a.ZDATECREATED BETWEEN 0 AND {FRESH_SECONDS}"
+            " THEN 1 ELSE 0 END)")
 
 
 CAMERA_SOURCES = (1, 2)

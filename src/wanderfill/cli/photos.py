@@ -2,8 +2,8 @@
 
 Reads the library and prints to stderr; writes nothing anywhere. Which photos are the
 owner's is decided in ``sources.photos_app``; what is printed here is what the owner has
-to see about it: the glasses by model, and the camera models that count as theirs only
-because the library says so.
+to see about it: the glasses by model, the camera models that count as theirs only
+because the library says so, and the AirDrops that count for having come at once.
 """
 
 from __future__ import annotations
@@ -43,6 +43,12 @@ def _photo_library(args, *, unplaced: bool = False) -> tuple[Path, list, list]:
         assets = [dataclasses.replace(a, captured=False) for a in assets]
         others = [dataclasses.replace(p, origin="unknown", by_capture=False)
                   if p.by_capture else p for p in others]
+    stale = getattr(args, "no_fresh_airdrop", False)
+    _print_fresh_airdrop(assets, off=stale)
+    if stale:
+        assets = [dataclasses.replace(a, fresh=False) for a in assets]
+        others = [dataclasses.replace(p, origin="airdrop", by_airdrop=False)
+                  if p.by_airdrop else p for p in others]
     if not src.records_origin:
         raise WanderfillError(
             f"{_shown(library)} records neither which app imported a photo nor which camera "
@@ -90,6 +96,32 @@ def _print_capture_source(assets, *, off: bool) -> None:
     print(f"your camera by capture source only (no app recorded): {total} photo(s). "
           "Check that every model was yours that year; if one was not, run again with "
           "--no-capture-source", file=sys.stderr)
+    for year in sorted(table):
+        models = ", ".join(f"{name} {n}" for name, n in
+                           sorted(table[year].items(), key=lambda kv: -kv[1]))
+        print(f"  {year}: {models}", file=sys.stderr)
+
+
+def _print_fresh_airdrop(assets, *, off: bool) -> None:
+    """The AirDrops that count as yours for having entered the library within a minute.
+
+    AirDrop starts only within a few metres, so such a photo was taken beside you (the
+    owner's rule, 2026-12-08). The models are the senders' cameras: read them, and
+    ``--no-fresh-airdrop`` takes all of them out.
+    """
+    from ..sources.photos_app import FRESH_SECONDS, by_fresh_airdrop
+
+    table = by_fresh_airdrop(assets)
+    if not table:
+        return
+    total = sum(sum(m.values()) for m in table.values())
+    if off:
+        print(f"fresh AirDrop off: {total} photo(s) AirDropped within {FRESH_SECONDS} s of "
+              "being taken are not counted as yours", file=sys.stderr)
+        return
+    print(f"AirDropped within {FRESH_SECONDS} s of being taken, counted as yours: "
+          f"{total} photo(s) with a place, by the sender's camera. If one was not taken "
+          "beside you, run again with --no-fresh-airdrop", file=sys.stderr)
     for year in sorted(table):
         models = ", ".join(f"{name} {n}" for name, n in
                            sorted(table[year].items(), key=lambda kv: -kv[1]))

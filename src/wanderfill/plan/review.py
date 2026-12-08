@@ -187,7 +187,9 @@ class Shot:
     is not taken for a photo at the airport either. ``late`` says that ``use`` is
     ``none`` because the photo is after ``until``. ``uuid`` and ``zone`` are the photo's:
     which one it is, and the seconds from UTC of the clock that dates it, or ``None``
-    when that is not recorded.
+    when that is not recorded. ``relayed`` is an ``own-camera`` shot that is a fresh
+    AirDrop: it shows the owner's day as their camera does, but it is no witness against
+    the glasses, for its fix is the sender's phone's, not the owner's.
     """
 
     taken: dt.datetime
@@ -200,6 +202,7 @@ class Shot:
     late: bool = False
     uuid: str = ""
     zone: int | None = None
+    relayed: bool = False
 
 
 def grade_shots(
@@ -309,7 +312,7 @@ def _shot(a: PhotoAsset, kind: Kind, spans: Sequence[Span], until: dt.date | Non
     uses = {s.use for s in spans if s.covers(a.date, a.lat, a.lon)}
     use: Use = "none" if late or "none" in uses else "airports" if uses else "all"
     return Shot(a.taken, a.taken_utc, a.lat, a.lon, a.origin, kind, use, late,
-                a.uuid, a.zone)
+                a.uuid, a.zone, relayed=a.importer == "com.apple.sharingd")
 
 
 def default_speeds() -> dict[str, float]:
@@ -329,20 +332,27 @@ def grade_by_origin(
     """The shots of ``origins`` from ``since`` on, and how many photos were of another one.
 
     Each origin is graded on its own: the photos of two devices, one between the other's,
-    are legs nobody travelled. Give it the whole library, earlier photos too: ``since``
-    is taken off after the grading, for a landing on the first day is seen to be one only
-    by the photo from before it.
+    are legs nobody travelled. So are the fresh AirDrops that count as ``own-camera``: they
+    are graded apart from the owner's camera, for a sender's stale fix between two of the
+    owner's photos would make them look like a flight. Give it the whole library, earlier
+    photos too: ``since`` is taken off after the grading, for a landing on the first day is
+    seen to be one only by the photo from before it.
     """
     mine: dict[str, list[PhotoAsset]] = {o: [] for o in sorted(origins)}
+    relayed: list[PhotoAsset] = []
     camera: list[PhotoAsset] = []
     other = 0
     for a in assets:
-        if a.origin == "own-camera" and a.taken_utc is not None:
+        sent = a.importer == "com.apple.sharingd"
+        # The owner's phone only: a fresh AirDrop is `own-camera` but carries the sender's fix.
+        if a.origin == "own-camera" and a.taken_utc is not None and not sent:
             camera.append(a)
         if a.origin in mine:
-            mine[a.origin].append(a)
+            (relayed if sent else mine[a.origin]).append(a)
         else:
             other += a.date >= since
+    if relayed:
+        mine["own-camera, AirDropped"] = relayed
     camera.sort(key=lambda a: a.taken_utc)
     times = [a.taken_utc for a in camera]
     fast = speeds.get("fast_kmh", grade_shots.__kwdefaults__["fast_kmh"])
@@ -381,7 +391,8 @@ def _held_against(
     :func:`wanderfill.plan.trips.against_camera_in`.
 
     Only glasses. A photo somebody AirDropped was taken by another person, who may well
-    have been elsewhere; it stays graded on its own, as before.
+    have been elsewhere; it stays graded on its own, as before. Nor is one a witness here,
+    a fresh AirDrop counted as ``own-camera`` included: its fix is the sender's phone's.
     """
     if shot.origin != "glasses" or shot.taken_utc is None or shot.kind == "against_camera":
         return shot

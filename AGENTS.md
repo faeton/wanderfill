@@ -844,7 +844,14 @@ The technical parts that are easy to get wrong:
   into `unknown`. Do not decide it for them. An AirDrop is not the owner's either,
   even when the owner says they mostly AirDrop between their own phones: on that
   library about two thirds of the AirDropped photos came from camera models
-  the owner never used.
+  the owner never used. One exception, the owner's rule of 2026-12-08: an AirDrop
+  that entered the library within a minute of being taken (`ZADDEDDATE`,
+  `FRESH_SECONDS`) is `own-camera`, for AirDrop starts only within a few metres, so a
+  guide or a friend took it beside them. The iPhone app has the same rule. The
+  reviews print those by the sender's model; `--no-fresh-airdrop` turns them back
+  into `airdrop`. Such a photo is graded apart from the owner's camera and is never
+  the camera the glasses are held against: its fix is the sender's phone's. Not wider
+  than the minute: that is the owner's, not yours.
 - Attribute exhibits against the **live tiles**, and carry the
   nearest-polygon flag through to the output. Offering a photo taken across a
   border as proof of the region on this side of it is precisely the accusation

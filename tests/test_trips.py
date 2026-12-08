@@ -4730,6 +4730,17 @@ def test_a_glasses_shot_in_another_region_beside_the_camera_is_against_it():
     assert [o.shot.kind for o in against_camera_in([edge, near], 200.0)] == ["ground"] * 2
 
 
+def test_a_fresh_airdrop_is_no_witness_on_the_map():
+    """In another region at the same minute, the owner's camera rejects a glasses shot; a
+    guide's fresh AirDrop there does not, and opens no region for the glasses either."""
+    camera = ob(5, R, 12, lat=10.0, lon=20.0)
+    relayed = dataclasses.replace(camera, shot=dataclasses.replace(camera.shot, relayed=True))
+    near = specs(5, Q, 12, lat=10.027, lon=20.0)
+    assert [o.shot.kind for o in against_camera_in([camera, near], 200.0)] == [
+        "ground", "against_camera"]
+    assert [o.shot.kind for o in against_camera_in([relayed, near], 200.0)] == ["ground"] * 2
+
+
 def test_the_map_carries_a_rejection_across_a_frozen_fix():
     camera = ob(5, R, 12, lat=10.0, lon=20.0)
     frozen = [specs(5, Q, h, lat=10.027, lon=20.0) for h in (12, 17, 23)]

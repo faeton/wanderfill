@@ -244,6 +244,7 @@ def against_camera_in(obs: Sequence[Obs], fast_kmh: float) -> list[Obs]:
     of the glasses' own. The order is kept.
     """
     camera = sorted((o for o in obs if o.shot.origin == "own-camera" and o.shot.taken_utc
+                     and not o.shot.relayed  # a fresh AirDrop carries the sender's fix
                      and o.place.state == "inside"), key=_utc)
     times = [o.shot.taken_utc for o in camera]
     shots = []
@@ -515,6 +516,7 @@ class _Index:
         # must not release a hold on a real stay. Its own run is found from it all the same.
         camera = {(o.day, o.place.region) for o in obs
                   if o.shot.origin == "own-camera" and o.shot.kind == "ground"
+                  and not o.shot.relayed  # the owner's phone, not a fresh AirDrop
                   and o.shot.use != "none"}  # a photo a span sets aside vouches for nothing
         self.proofs = sorted((o for o in obs if o.proof and (
             o.shot.origin != "glasses" or (o.day, o.place.region) in camera)), key=_utc)

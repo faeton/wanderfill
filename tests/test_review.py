@@ -1087,7 +1087,7 @@ def test_the_file_binding_is_one_module_for_both_lists():
 
 
 def test_a_shot_says_which_photo_it_is_and_by_what_clock():
-    assert [f.name for f in dataclasses.fields(Shot)][-2:] == ["uuid", "zone"]
+    assert [f.name for f in dataclasses.fields(Shot)][-3:] == ["uuid", "zone", "relayed"]
     assert shot(1.0, 1.0).uuid == "" and shot(1.0, 1.0).zone is None
     one = dataclasses.replace(photo(10.0, 20.0, uuid="a"), zone=0)
     two = dataclasses.replace(photo(10.0, 20.0, 60, uuid="b", zone=1), zone=3600)
@@ -4161,6 +4161,24 @@ def test_glasses_far_from_the_camera_within_the_hour_are_against_it():
                                       {"own-camera", "glasses"}, since=dt.date(2026, 1, 1))
     assert {s.uuid: s.kind for s in shots} == {
         "c": "ground", "far": "against_camera", "near": "ground", "later": "ground"}
+
+
+def test_a_fresh_airdrop_counts_but_is_no_witness_against_the_glasses():
+    """A guide's photo AirDropped at once is `own-camera` (the owner, 2026-12-08), but its
+    fix is the guide's phone's, which may be stale: it shows a day and rejects no glasses
+    shot. Only the owner's own camera does."""
+    import dataclasses
+
+    mine = photo(10.0, 20.0, 0, uuid="c")
+    guide = dataclasses.replace(photo(12.0, 20.0, 30, importer="com.apple.sharingd",
+                                      uuid="guide"), fresh=True)       # 220 km off, stale
+    specs = photo(10.01, 20.0, 31, importer=GLASSES, uuid="g")       # nearest is the guide's
+    shots, _ = review.grade_by_origin([mine, guide, specs], (), {"own-camera", "glasses"},
+                                      since=dt.date(2026, 1, 1))
+    got = {s.uuid: (s.origin, s.kind, s.relayed) for s in shots}
+    assert got["g"] == ("glasses", "ground", False)
+    assert got["guide"][0] == "own-camera" and got["guide"][2] is True
+    assert got["c"] == ("own-camera", "ground", False)
 
 
 def test_a_frozen_fix_is_rejected_past_the_hour():

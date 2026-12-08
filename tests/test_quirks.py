@@ -2529,7 +2529,7 @@ def test_a_photo_carries_the_zone_its_clock_was_in(tmp_path):
     con.close()
     got = {a.uuid: a.zone for a in PhotosAppSource(library=lib).assets()}
     assert got == {"u1": 0, "u2": 19800, "u3": -36000, "u4": None, "u5": None, "u6": None}
-    assert list(PhotoAsset.__dataclass_fields__)[-3:] == ["zone", "captured", "camera"]
+    assert list(PhotoAsset.__dataclass_fields__)[-4:] == ["zone", "captured", "camera", "fresh"]
     assert PhotoAsset("u", noon, 1.0, 1.0, "", "").zone is None
 
 
@@ -2759,6 +2759,68 @@ def test_the_reviews_name_the_models_they_take_by_capture_source(tmp_path, capsy
     assert assets == {"u1": ("unknown", "iPad Pro"), "u2": ("own-camera", "iPhone 18 Pro")}
     assert others == {"u3": "unknown"}
     assert "capture source off" in err
+
+
+def test_an_airdrop_added_within_a_minute_is_own_camera(tmp_path, capsys):
+    """The owner's rule of 2026-12-08: AirDrop starts only within a few metres, so a photo
+    AirDropped as soon as it is taken (a guide's, a friend's) was taken beside them.
+
+    Added within ``FRESH_SECONDS`` of its creation date it is ``own-camera``, as the
+    iPhone app has it; added later, or before it was taken, it stays ``airdrop``, and so
+    does every AirDrop of a library without ``ZADDEDDATE``. Another app's photo added at
+    once is not touched. The reviews print the senders' models, and
+    ``--no-fresh-airdrop`` takes them out, those with no location included.
+    """
+    import sqlite3
+
+    from wanderfill.cli.photos import _photo_library
+    from wanderfill.sources import PhotosAppSource
+
+    noon = dt.datetime(2026, 12, 8, 12)
+    here, none = (1.0, 1.0), (-180.0, -180.0)
+    lib = _photos_library(tmp_path, [(noon, 0, *here)] * 5 + [(noon, 0, *none)],
+                          ["com.apple.sharingd"] * 4 + ["ph.telegra.Telegraph",
+                                                        "com.apple.sharingd"])
+    src = PhotosAppSource(library=lib)
+    assert [a.origin for a in src.assets()] == ["airdrop"] * 4 + ["other"]  # no ZADDEDDATE
+
+    con = sqlite3.connect(lib / "database" / "Photos.sqlite")
+    con.executescript("""
+        ALTER TABLE ZASSET ADD COLUMN ZADDEDDATE;
+        UPDATE ZASSET SET ZADDEDDATE = ZDATECREATED + 12;
+        UPDATE ZASSET SET ZADDEDDATE = ZDATECREATED + 60 WHERE Z_PK = 2;
+        UPDATE ZASSET SET ZADDEDDATE = ZDATECREATED + 61 WHERE Z_PK = 3;
+        UPDATE ZASSET SET ZADDEDDATE = ZDATECREATED - 5 WHERE Z_PK = 4;
+        CREATE TABLE ZEXTENDEDATTRIBUTES (ZASSET, ZCAMERAMODEL);
+        INSERT INTO ZEXTENDEDATTRIBUTES VALUES (1, 'iPhone 18 Pro'), (2, 'iPhone 18 Pro');
+    """)
+    con.commit()
+    con.close()
+    got = {a.uuid: (a.importer, a.origin) for a in src.assets()}
+    assert got == {
+        "u1": ("com.apple.sharingd", "own-camera"), "u2": ("com.apple.sharingd", "own-camera"),
+        "u3": ("com.apple.sharingd", "airdrop"), "u4": ("com.apple.sharingd", "airdrop"),
+        "u5": ("ph.telegra.Telegraph", "other")}
+    own = PhotosAppSource(library=lib, origins=frozenset({"own-camera"}))
+    assert [a.uuid for a in own.assets()] == ["u1", "u2"]
+    assert sum(p.weight for p in own.points()) == 2
+    assert [(p.uuid, p.by_airdrop) for p in own.without_location()] == [("u6", True)]
+
+    def read(off):
+        args = type("A", (), {"library": str(lib), "no_fresh_airdrop": off})()
+        _lib, assets, others = _photo_library(args, unplaced=True)
+        return ({a.uuid: a.origin for a in assets}, {p.uuid: p.origin for p in others},
+                capsys.readouterr().err)
+
+    assets, others, err = read(False)
+    assert [assets[u] for u in ("u1", "u2", "u3")] == ["own-camera", "own-camera", "airdrop"]
+    assert others == {"u6": "own-camera"}
+    assert "counted as yours: 2 photo(s)" in err and "2026: iPhone 18 Pro 2" in err
+
+    assets, others, err = read(True)
+    assert [assets[u] for u in ("u1", "u2")] == ["airdrop", "airdrop"]
+    assert others == {"u6": "airdrop"}
+    assert "fresh AirDrop off: 2 photo(s)" in err
 
 
 def test_points_and_assets_apply_the_same_origin_filter(tmp_path):

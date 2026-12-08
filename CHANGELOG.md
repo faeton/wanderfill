@@ -3,6 +3,17 @@
 What changed for somebody driving a profile with this package. The commit
 history has the rest.
 
+## 2026-12-08
+
+- **A photo AirDropped as it was taken counts as yours.** AirDrop starts only within a
+  few metres, so a photo that a guide or a friend took beside you and AirDropped at once
+  proves the place as well as your own. In `trips review` and `series review`, an
+  AirDrop that entered the library within 60 seconds of being taken is now `own-camera`;
+  one that came later is still `airdrop` and still not counted. (`evidence` and `history`
+  read every photo, AirDrops included, as before.) It is never held against your glasses:
+  its position is the sender's phone's. The iPhone app will have the same rule. `trips review` and `series review` print how many they count
+  this way, by the sender's camera model, and `--no-fresh-airdrop` turns it off.
+
 ## 2026-12-06
 
 - **Meta glasses can count.** Photos and videos that the Meta AI app imports from
