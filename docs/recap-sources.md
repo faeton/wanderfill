@@ -17,8 +17,8 @@ Marks: **code**: read in this repository or in [immich-my](https://github.com/fa
    per-aspect framing and the renderer.
 2. **Sources are read-only adapters.** Photos: a copy of `Photos.sqlite` (with its WAL) plus
    exports through Photos/PhotoKit for picked shots. Immich: bulk metadata from an export
-   file made beside the server (section 6), and the HTTP API for deltas, media and installs
-   without that tool. The engine never writes to either library, never opens Immich's
+   file made beside the server (section 6), per year or range, as the default; the HTTP API
+   for asset-row deltas, media, and installs without that tool. The engine never writes to either library, never opens Immich's
    Postgres, and never imports `immy`.
 3. **Five places, kept apart:** where the catalogue lives, where each rendition's bytes are,
    where analysis runs, where rendering runs, and what is reachable now. A local Immich does
@@ -154,26 +154,26 @@ class Framing:        rendition_geometry: str; mode: Literal["fill", "whole", "p
 
 | Capability | Photos | Immich | When missing |
 |---|---|---|---|
-| Capture instant | C `ZDATECREATED` | C `dateTimeOriginal` (nullable); `fileCreatedAt` is file time. L1 | keep the instant |
-| Wall clock / zone | C `ZTIMEZONEOFFSET`, null = unknown | C `localDateTime`, `timeZone`. L1 | E `zone_fits`; camera offset |
+| Capture instant | C `ZDATECREATED` | C `dateTimeOriginal`, equal to `fileCreatedAt` on a measured year. L1 | keep the instant |
+| Wall clock / zone | C `ZTIMEZONEOFFSET`, null = unknown | C `localDateTime` (a wall clock written with `Z`: parse naive); offset = it minus the instant; `timeZone` name for ~92–96%. L1 | E `zone_fits`; camera offset |
 | GPS | C; -180 sentinel | C nullable | never snap or interpolate |
 | Country / city | C reverse-geocode plist; holes | C strings from Immich geodata; renamed between versions | E from the point |
 | Favourite / rating | C favourite; rating ? | C `isFavorite`, nullable `rating` | null ≠ 0 |
-| Owner edited | C editor bundle id | C `isEdited`; U editing. L4 | signal only |
-| Edited rendition | U PhotoKit `.current`; AppleScript export | U edited download, V. L4 | never substituted |
+| Owner edited | C editor bundle id | C `isEdited`; editor in beta. L4 | signal only |
+| Edited rendition | U PhotoKit `.current`; AppleScript export | U `edited=true` on original and thumbnail; default is the original; not yet seen on an edited asset. L4 | never substituted; always pass `edited` explicitly |
 | Shared / viewed | C private counts | ? | left out of the rank |
 | Aesthetic / curation | C private scores, lag after sync | ? | E optional, coverage shown |
-| Highlights, bursts | C highlights, avalanche | C stacks; U memories. L9 | E scenes |
-| People, "me" | C `ZPERSON`, me-confidence | C `person`, `asset_face`; no "me". L3 | `is_me` from Photos or the owner |
-| Face boxes | C normalised centre/size | C pixel corners + image size. L3 | normalised to rendition geometry |
+| Highlights, bursts | C highlights, avalanche | C stacks (asset detail or export, not search); C memories, on-this-day only. L2, L9 | E scenes |
+| People, "me" | C `ZPERSON`, me-confidence | C people on search (`withPeople`), no boxes; no "me". L3 | `is_me` from Photos or the owner |
+| Face boxes | C normalised centre/size | C pixel corners, top-left, in the oriented preview, with its size; per asset only over an API key, in bulk from the export. L3 | normalised, bound to the preview geometry |
 | Landmarks / quality | C quality; E Vision | ? | E |
 | Albums / tags | C trips; albums ? | C albums, tags | editorial input |
 | Captions | ? | C `description` | E optional |
-| Semantic search | ? | U smart search, V. L9 | cached result sets |
-| Live motion | C playback style; key time in the .mov | C `livePhotoVideoId`. L5 | stills variant, not a silent swap |
-| Video proxy | U PhotoKit | U playback endpoint, V. L6 | probe the bytes |
+| Semantic search | ? | C smart search, page-based, ~230 ms a query. L9 | cached result sets |
+| Live motion | C playback style; key time in the .mov | C `livePhotoVideoId`; the motion file keeps still-image-time. Hidden ≠ motion. L5 | stills variant, not a silent swap |
+| Video proxy | U PhotoKit | C `/video/playback`: 720p h264 when transcoded, else the full original (~21%); Range works. L6 | check `encoded_video` before fetching |
 | Local availability | C original on disk | C `isOffline` (server view) | per rendition, timed |
-| Incremental / deletions | U persistent change token | C `updatedAt`, `deletedAt`; U/V filters, sync stream. L8, L10 | full reconcile of the scope; a failed page is never a deletion |
+| Incremental / deletions | U persistent change token | partial: `filter.updatedAt` moves on asset rows only (not EXIF, faces, albums); hard deletions invisible to an API key; sync stream refuses API keys. L8, L10 | fresh export or full reconcile of the scope; a failed page is never a deletion |
 
 `recap probe <library>` records one `Capability` per row: support (`supported`,
 `unsupported`, `unknown`, `denied`), via (`public_api`, `private_schema`, `export`,
@@ -187,7 +187,7 @@ that media with no Photos-private score (drone, camera) are not buried.
 | Evidence | Link |
 |---|---|
 | lineage: an export record says Photos asset X became Immich asset Y | automatic |
-| same digest, with the algorithm recorded on both sides | automatic |
+| same content digest, with the algorithm recorded on both sides (Immich `sha1-path` is a path hash, not a digest, and the API does not say which it is: L12) | automatic |
 | original filename + byte size + instant within 2 s, unique on both sides | automatic; ambiguity goes to the owner |
 | filename + size only | proposed |
 | time only, perceptual hash, CLIP similarity | never; at most "related" |
@@ -197,27 +197,33 @@ downloaded just to compare it.
 
 ## 6. Slow links: requests, not HTTP, are the cost
 
-Estimates for ~30k assets in a year (to be replaced by section 11):
+Measured beside the server for one year of ~27k assets (section 11), and estimated for media:
 
 | What | Calls | Bytes |
 |---|---|---|
-| metadata with EXIF, paged | ~30 | ~60–120 MB |
-| faces fetched per asset | ~30,000 | small: the trap |
-| thumbs for ~3k candidates | ~3k | ~45 MB |
-| previews for ~500 under review | ~500 | ~150 MB |
+| export file: assets, EXIF, faces, people, albums, stacks | 1 | 5 MB gzipped (~2 s to make) |
+| metadata with EXIF over the API, paged by 1000 | 28 | 3.7 MB gzipped, no faces or stacks |
+| faces over the API, per asset with faces | ~6,000 | small: the trap |
+| thumbs for ~3k candidates (WebP, ~15 kB) | ~3k | ~45 MB |
+| previews for ~500 under review (JPEG 1440, ~340 kB) | ~500 | ~170 MB |
 | originals for ~100 picks | ~100 | MBs a photo, GBs a drone clip |
 
 1. **Bulk metadata from one file.** An export made beside the server holds assets, EXIF,
    faces with boxes, people, albums, stacks, Live links and the checksum algorithm. It is one
-   SQLite file, compressed, copied once, and it works offline. `immy snapshot` is the
-   starting point. Database coupling stays in the tool that already pins the schema.
-2. **The API for deltas and general installs:** paged search, or the sync stream if it carries
-   what is needed. Never a per-asset loop: under `--network metered` a field that needs one is
-   `unsupported`.
+   SQLite file per scope (a year or a range), compressed, copied once, and it works offline.
+   It is the default, not a fallback. `immy snapshot` is the starting point for the code, not
+   the format: it lacks most of these fields. Database coupling stays in the tool that already pins the schema.
+2. **The API for asset-row deltas and general installs:** paged search with `filter`,
+   `orderBy` and a cursor, `Accept-Encoding: gzip`. It cannot see EXIF, face or album changes,
+   nor hard deletions, and the sync stream refuses API keys, so anything beyond asset rows is a
+   fresh export. Never a per-asset loop: under `--network metered` a field that needs one
+   (faces, stacks) is `unsupported`; on a fast link per-asset faces are allowed for
+   `filter.hasPeople` assets only.
 3. **One persistent connection** (keep-alive, or one tunnel), not a process per request;
    concurrency 4–8, measured.
-4. **Thumbs in bulk** by `rsync` of a known derivative layout, version-checked by the probe.
-   The API is the fallback.
+4. **Thumbs in bulk** by `rsync`, from the `asset_file` paths the export carries (container
+   paths mapped to the host), not from a computed layout. The API is the fallback.
+   Previews are Display P3 with a profile: normalise to sRGB.
 5. Previews only for review, originals only for picks.
 
 ## 7. Fetching, cache, sync, offline
@@ -265,8 +271,8 @@ arcs are schematic, never a recorded route.
 ## 9. Order
 
 0. Migrate the prototype's picks, framings and verdicts, with their status. 1. The model and
-catalogue on Photos. 2. Cache and jobs. 3. The Immich live checks (section 10). 4. The Immich
-export and API adapters. 5. Identity. 6. An offline rehearsal. 7. Products and music.
+catalogue on Photos. 2. Cache and jobs. 3. The Immich live checks (section 10; answered in
+section 11). 4. The Immich export (per scope, with faces) and API adapters. 5. Identity. 6. An offline rehearsal. 7. Products and music.
 8. Effects.
 
 The Immich adapter has an allowlist of read endpoints (GET, plus the POST searches), and a
@@ -322,7 +328,8 @@ names, keys or images: this repository is public.
 | L13 | One year (2025) into SQLite by `SELECT`s, read-only: assets + EXIF + time zone + checksum + algorithm + Live links + stack ids (27,253), faces with boxes (10,937), people (553), album links (22,220), albums (61), stacks (134): **1.9–2.2 s** (median 2.0, n=4), **17.7 MB, 5.0 MB gzip -6** (0.2 s). 2026 so far: 3.0 s, 20.9 MB / 7.0 MB. `immy snapshot` (whole library, 238,546 assets, no year scope): median **5.4 s** (n=3), 90.2 MB / 39.7 MB gzip; it has filename, size, checksum (no algorithm), taken_at, type, lat/lon, city, country and immy-cluster albums only. It lacks: local time and zone, visibility, Live links, stacks, faces, people, other albums, ratings, favourites, edits, dimensions/orientation, derivative paths. | scripted dump (server-side cursors, 5,000-row batches) into a temp file, deleted after; `immy snapshot` with `PGOPTIONS=-c default_transaction_read_only=on` into the temp dir | 2026-12-09 |
 | L14 | 2025 / 2026 to date (by `localDateTime`, not deleted): assets **27,253 / 33,919**; images 12,795 / 16,481; videos excluding Live motion 9,737 / 7,460; Live pairs 4,735 / 9,981; with GPS 22,740 / 30,687; with faces 5,897 / 6,907 (with a named-or-clustered person 4,787 / 5,393); edited 0 / 0; rated 0 / 41; favourite 42 / 111; stacked 377 / 305; offline 0 / 0; in trash 0 / 0; in an album 17,583 / 15,671; hidden 7,855 / 12,977 (of which not a Live motion part referenced by a still: 3,134 in 2025). | one aggregate `SELECT` per year | 2026-12-09 |
 
-Changes this design needs because of the answers:
+Changes this design needs because of the answers (folded into sections 1, 4, 5 and 6 on
+2026-12-09):
 
 - **Faces come from the export only** on an API-key install. The API has boxes only per asset
   (`/api/faces`), and the sync stream that has them in bulk refuses API keys. Under
