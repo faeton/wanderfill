@@ -377,9 +377,12 @@ final class ScriptedWire: Wire, @unchecked Sendable {
         self.answers = answers.map { a in
             let answer = obj(a)
             if let words = text(answer["message"]), answer["error"] != nil { return .failed(words) }
+            // A scripted body is handed over as it "came": nothing has inflated it.
+            let body = b64(answer["body"])
             return .response(status: int(answer["status"]) ?? 0,
                              reason: text(answer["reason"]) ?? "OK",
-                             location: text(answer["location"]), body: b64(answer["body"]))
+                             location: text(answer["location"]), body: body,
+                             received: body.count)
         }
     }
 

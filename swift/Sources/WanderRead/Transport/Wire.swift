@@ -27,7 +27,14 @@ package enum WireAnswer: Sendable, Equatable {
     /// The server, or something between us and it, answered. A redirect arrives here with
     /// its status and `location`: it is never followed, because the next request would
     /// carry the token to wherever it points, another host and plain HTTP included.
-    case response(status: Int, reason: String, location: String?, body: [UInt8])
+    ///
+    /// `received` is how many bytes of body came over the wire, before any decoding: what
+    /// Python counts as `len(raw)`. `nil` when it is not known: `URLSession` inflates a
+    /// body under `Content-Encoding: gzip` before we see it, and where it then reports
+    /// neither the bytes it received nor a `Content-Length`, `body.count` is the size
+    /// after inflating and not this.
+    case response(status: Int, reason: String, location: String?, body: [UInt8],
+                  received: Int?)
     /// No answer: a timeout, a reset, no route, no name. The words are for a person, and
     /// hold nothing of the request.
     case failed(String)
@@ -94,6 +101,8 @@ package final class URLSessionWire: Wire, @unchecked Sendable {
             var body = Data()
             /// A redirect that was refused: its status and where it pointed.
             var redirect: (status: Int, location: String?)?
+            /// The body bytes the task metrics say were received, where there are metrics.
+            var received: Int?
         }
 
         private let lock = NSLock()
@@ -116,6 +125,19 @@ package final class URLSessionWire: Wire, @unchecked Sendable {
             completionHandler(nil)  // not followed
         }
 
+        /// Darwin calls this before the task completes. swift-corelibs-foundation never
+        /// does (measured 2026-12-09, 6.4.3, where `countOfBytesReceived` stays 0 too),
+        /// so Linux falls back to the headers: `wireBytes(_:_:)`.
+        func urlSession(_ session: URLSession, task: URLSessionTask,
+                        didFinishCollecting metrics: URLSessionTaskMetrics) {
+            let received = metrics.transactionMetrics.reduce(Int64(0)) {
+                $0 + $1.countOfResponseBodyBytesReceived
+            }
+            lock.lock()
+            pending[task.taskIdentifier]?.received = Int(received)
+            lock.unlock()
+        }
+
         func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
             lock.lock()
             pending[dataTask.taskIdentifier]?.body.append(data)
@@ -132,7 +154,7 @@ package final class URLSessionWire: Wire, @unchecked Sendable {
                 // Its body is not looked at: a redirect is one by its status alone.
                 state.done.resume(returning: .response(
                     status: redirect.status, reason: Self.reason(redirect.status),
-                    location: redirect.location, body: []))
+                    location: redirect.location, body: [], received: 0))
             } else if let error {
                 state.done.resume(returning: Self.isGarbled(error) ? .garbled
                     : .failed(Self.words(error)))
@@ -140,10 +162,28 @@ package final class URLSessionWire: Wire, @unchecked Sendable {
                 state.done.resume(returning: .response(
                     status: http.statusCode, reason: Self.reason(http.statusCode),
                     location: http.value(forHTTPHeaderField: "Location"),
-                    body: [UInt8](state.body)))
+                    body: [UInt8](state.body),
+                    received: Self.wireBytes(measured: state.received, http, state.body.count)))
             } else {
                 state.done.resume(returning: .failed("no HTTP response"))
             }
+        }
+
+        /// How many bytes of body came over the wire, or `nil` when nothing says.
+        ///
+        /// The metrics, where there are any and they are not an empty count beside a body.
+        /// Without them: a body under no `Content-Encoding` arrived as it is, so its own
+        /// length is the answer; an encoded one was inflated before we saw it, and only
+        /// its `Content-Length` (the length as sent) still says. A chunked, encoded body
+        /// with no metrics is not known, and is not guessed from the inflated size.
+        static func wireBytes(measured: Int?, _ http: HTTPURLResponse, _ delivered: Int) -> Int? {
+            if let measured, measured > 0 || delivered == 0 { return measured }
+            let encoding = (http.value(forHTTPHeaderField: "Content-Encoding") ?? "")
+                .trimmingCharacters(in: .whitespaces).lowercased()
+            if encoding.isEmpty || encoding == "identity" { return delivered }
+            if let length = http.value(forHTTPHeaderField: "Content-Length"),
+               let n = Int(length.trimmingCharacters(in: .whitespaces)), n >= 0 { return n }
+            return nil
         }
 
         /// Darwin has codes for it. Linux's libcurl reports it as an unknown error whose

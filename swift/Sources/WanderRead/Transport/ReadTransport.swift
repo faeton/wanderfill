@@ -34,29 +34,44 @@ package final class RateLimiter: @unchecked Sendable {
 /// What the network has cost so far (`Traffic`): a read-only command says what it spent.
 package final class Traffic: @unchecked Sendable {
     private let lock = NSLock()
-    private var counted = (requests: 0, wireBytes: 0, seconds: 0.0)
+    private var counted = (requests: 0, wireBytes: 0, unmeasured: 0, seconds: 0.0)
     /// Called for every request as it completes, for `--verbose`.
     package var onRequest: (@Sendable (_ action: String, _ wire: Int, _ took: Double) -> Void)?
 
     package init() {}
 
     package var requests: Int { lock.withLock { counted.requests } }
+    /// The bytes of body as they came over the wire, gzip not undone: Python's
+    /// `wire_bytes`. For an answer in `unmeasured` it holds the size after inflating,
+    /// which is more than came.
     package var wireBytes: Int { lock.withLock { counted.wireBytes } }
+    /// How many answers the wire could not size (`WireAnswer.response`'s `received`).
+    package var unmeasured: Int { lock.withLock { counted.unmeasured } }
 
-    func add(_ action: String, _ wire: Int, _ took: Double) {
+    /// `wire` is the bytes received; `nil` when the wire does not know, and `delivered`,
+    /// the size after `URLSession` inflated the body, is counted in its place.
+    func add(_ action: String, wire: Int?, delivered: Int, _ took: Double) {
         lock.withLock {
             counted.requests += 1
-            counted.wireBytes += wire
+            counted.wireBytes += wire ?? delivered
+            if wire == nil { counted.unmeasured += 1 }
             counted.seconds += took
         }
-        onRequest?(action, wire, took)
+        onRequest?(action, wire ?? delivered, took)
     }
 
-    /// `network: 3 requests, 1,204 KB on the wire`
+    /// `network: 3 requests, 1,204 KB on the wire`. Where some answers could not be sized
+    /// as they came, the figure is too high and the line says so instead of passing an
+    /// inflated size off as bytes on the wire.
     package func summary() -> String {
-        let (n, bytes) = lock.withLock { (counted.requests, counted.wireBytes) }
+        let (n, bytes, unmeasured) = lock.withLock {
+            (counted.requests, counted.wireBytes, counted.unmeasured)
+        }
         let kb = Int((Double(bytes) / 1024).rounded(.toNearestOrEven))
-        return "network: \(n) request\(n != 1 ? "s" : ""), \(Traffic.grouped(kb)) KB on the wire"
+        let head = "network: \(n) request\(n != 1 ? "s" : ""), "
+        if unmeasured == 0 { return head + "\(Traffic.grouped(kb)) KB on the wire" }
+        return head + "under \(Traffic.grouped(kb)) KB on the wire (\(unmeasured) "
+            + "answer\(unmeasured != 1 ? "s" : "") counted after decompression)"
     }
 
     /// `f"{n:,}"`
@@ -150,10 +165,10 @@ final class ReadTransport: ReadTransporting, @unchecked Sendable {
             await limiter.wait()
             let started = ContinuousClock.now
             switch await wire.post(request(for: endpoint, plain: plain)) {
-            case let .response(status, reason, location, body):
+            case let .response(status, reason, location, body, received):
                 if (200..<300).contains(status) {
                     let took = ContinuousClock.now - started
-                    traffic.add(endpoint.action, body.count,
+                    traffic.add(endpoint.action, wire: received, delivered: body.count,
                                 Double(took.components.seconds)
                                     + Double(took.components.attoseconds) / 1e18)
                     do {

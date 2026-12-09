@@ -28,6 +28,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 counts = {}
 REPLY = json.dumps({"result": "OK", "ids": [1]}).encode()
+BIG = json.dumps({"result": "OK", "ids": list(range(5000))}).encode()
+BIG_GZ = gzip.compress(BIG, mtime=0)
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -69,6 +71,21 @@ class Handler(BaseHTTPRequestHandler):
             if arg == "silent":
                 return self.answer(200, gzip.compress(REPLY))
             return self.answer(200, REPLY, [("Content-Encoding", "gzip")])
+        if kind == "big":
+            # 28,915 bytes of JSON that travel as about 11 KB of gzip.
+            if arg.startswith("plain"):
+                return self.answer(200, BIG)
+            if arg.startswith("chunked"):
+                self.send_response(200)
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Transfer-Encoding", "chunked")
+                self.end_headers()
+                for i in range(0, len(BIG_GZ), 1000):
+                    piece = BIG_GZ[i:i + 1000]
+                    self.wfile.write(b"%x\r\n" % len(piece) + piece + b"\r\n")
+                self.wfile.write(b"0\r\n\r\n")
+                return
+            return self.answer(200, BIG_GZ, [("Content-Encoding", "gzip")])
         if kind == "flaky":
             return self.answer(500 if n == 1 else 200, REPLY)
         if kind == "proxy":
@@ -130,7 +147,7 @@ final class WireServer {
     deinit { process.terminate() }
 
     func counts(_ wire: URLSessionWire) async -> JSONObject {
-        guard case let .response(_, _, _, body) = await wire.post(
+        guard case let .response(_, _, _, body, _) = await wire.post(
             WireRequest(url: base + "/count", headers: [:], body: [])),
               case .object(let o)? = try? JSONParser.parse(body) else { return JSONObject() }
         return o
@@ -147,7 +164,7 @@ struct WireTests {
         let server = try WireServer(), wire = URLSessionWire(timeout: 10)
         let answer = await wire.post(WireRequest(url: server.base + "/echo", headers: headers,
                                                  body: Array("region=5&share=0".utf8)))
-        guard case let .response(status, _, _, body) = answer,
+        guard case let .response(status, _, _, body, _) = answer,
               case .object(let said) = try JSONParser.parse(try Gzip.inflateIfGzip(body))
         else { Issue.record("no answer: \(answer)"); return }
         #expect(status == 200)
@@ -171,7 +188,7 @@ struct WireTests {
         let server = try WireServer(), wire = URLSessionWire(timeout: 10)
         let answer = await wire.post(WireRequest(url: server.base + "/redirect/\(code)",
                                                  headers: headers, body: Array("a=1".utf8)))
-        guard case let .response(status, _, location, _) = answer else {
+        guard case let .response(status, _, location, _, _) = answer else {
             Issue.record("no answer: \(answer)")
             return
         }
@@ -202,7 +219,7 @@ struct WireTests {
         let server = try WireServer(), wire = URLSessionWire(timeout: 10)
         let answer = await wire.post(WireRequest(url: server.base + "/status/\(code)",
                                                  headers: headers, body: []))
-        guard case let .response(status, _, _, _) = answer else {
+        guard case let .response(status, _, _, _, _) = answer else {
             Issue.record("no answer: \(answer)")
             return
         }
@@ -225,7 +242,7 @@ struct WireTests {
         let server = try WireServer(), wire = URLSessionWire(timeout: 10)
         let answer = await wire.post(WireRequest(url: server.base + "/gzip/\(kind)",
                                                  headers: headers, body: []))
-        guard case let .response(_, _, _, body) = answer else {
+        guard case let .response(_, _, _, body, _) = answer else {
             Issue.record("no answer: \(answer)")
             return
         }
@@ -242,7 +259,7 @@ struct WireTests {
                                                  headers: headers, body: []))
         switch answer {
         case .garbled: break
-        case let .response(_, _, _, body):
+        case let .response(_, _, _, body, _):
             // A URLSession that handed the body over as it came would be fine too.
             #expect(String(decoding: body, as: UTF8.self).contains("\"ids\""))
         case .failed(let words):
@@ -281,6 +298,56 @@ struct WireTests {
         #expect(Py.eq(reply, try JSONParser.parse(#"{"result": "OK", "ids": [1]}"#)))
         let asked = await server.counts(URLSessionWire(timeout: 10))
         #expect(asked["/cut/once/maps/get-visited-regions-ids-simple"] == .int(2))
+    }
+
+    /// Found on the owner's Mac on 2026-12-09: Swift printed 406 KB "on the wire" for an
+    /// export that Python measured at 127 KB, because `URLSession` had inflated the gzip
+    /// before the bytes were counted. What is counted is what came, as Python's `len(raw)`.
+    @Test func theBytesOnTheWireAreCountedBeforeGzipIsUndone() async throws {
+        let server = try WireServer()
+        let plain = 28_915  // json.dumps of the server's BIG
+        for (path, compressed) in [("gzip", true), ("plain", false)] {
+            let answer = await URLSessionWire(timeout: 10).post(
+                WireRequest(url: server.base + "/big/\(path)", headers: headers, body: []))
+            guard case let .response(_, _, _, body, received) = answer else {
+                Issue.record("no answer: \(answer)")
+                continue
+            }
+            #expect(try Gzip.inflateIfGzip(body).count == plain)
+            let got = try #require(received, "a body with its length in the header is sized")
+            if compressed {
+                #expect(got > 5_000 && got < plain / 2, "\(got) is not the size as sent")
+            } else {
+                #expect(got == plain)
+            }
+        }
+        let transport = try ReadTransport(
+            token: "synthetic-token-1", wire: URLSessionWire(timeout: 10),
+            limiter: RateLimiter(minInterval: 0),
+            bases: (server.base + "/big/gzip/", server.base + "/big/gzip/"), pause: { _ in })
+        _ = try await transport.send(.visitedRegionIDs)
+        #expect(transport.traffic.wireBytes < plain / 2 && transport.traffic.unmeasured == 0)
+        let line = transport.traffic.summary()
+        #expect(line.hasPrefix("network: 1 request, 1") && line.hasSuffix(" KB on the wire"), "\(line)")
+    }
+
+    /// A chunked gzip body has no length in its header. With task metrics (Darwin) it is
+    /// sized all the same; without them (swift-corelibs-foundation) it is not known, and
+    /// the line says the figure is too high instead of calling it bytes on the wire.
+    @Test func anAnswerThatCannotBeSizedIsSaidToBeCountedAfterDecompression() async throws {
+        let server = try WireServer()
+        let transport = try ReadTransport(
+            token: "synthetic-token-1", wire: URLSessionWire(timeout: 10),
+            limiter: RateLimiter(minInterval: 0),
+            bases: (server.base + "/big/chunked/", server.base + "/big/chunked/"), pause: { _ in })
+        _ = try await transport.send(.visitedRegionIDs)
+        if transport.traffic.unmeasured == 0 {
+            #expect(transport.traffic.wireBytes < 28_915 / 2)
+        } else {
+            #expect(transport.traffic.wireBytes == 28_915)
+            #expect(transport.traffic.summary() == "network: 1 request, under 28 KB on the wire "
+                + "(1 answer counted after decompression)")
+        }
     }
 
     @Test func aFlakyReadIsReadAgain() async throws {
