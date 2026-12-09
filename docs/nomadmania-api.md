@@ -216,6 +216,13 @@ Cities, `7` Cities of Asia and Oceania, `20` Castles Palaces Forts, `21`
 Religious Temples, `25` Architectural Delights, `58` Urban Legends, `73` Art
 Museums. `series/get-list` on the modern surface enumerates all 69.
 
+`series/get-list` (modern surface, `NMTOKEN`, no parameters) answers
+`{result, data}`, `data` a list of 69 rows. Recorded 2026-12-09, key names and
+types only: every row has exactly `id` (int), `name` (str), `count` (int, never 0),
+`icon` (str), `new_icon` (str), `label` (bool: 61 true, 8 false) and `new` (int:
+65 rows 0, 4 rows 1). What `label` and `new` mean was not established; `count` is
+presumably the series' object count.
+
 ---
 
 ## Tiles
