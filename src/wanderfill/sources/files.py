@@ -171,7 +171,7 @@ def load_every(path: str | Path) -> Track:
     A GPX waypoint or route point with no time is a bookmark or a plan, and is neither.
     """
     p = Path(path)
-    suffix = p.suffix.lower()
+    suffix = _suffix(p.name)
     if suffix == ".csv":
         return load(p)
     if suffix in (".gpx", ".xml"):
@@ -252,10 +252,18 @@ def _positions(value: object, out: list[tuple[float, float]]) -> bool:
     return True
 
 
+def _suffix(name: str) -> str:
+    """The end of a file's name from its last dot, lowered: ``Path.suffix`` as Python 3.13
+    and earlier give it. Python 3.15 gives none for a name of leading dots ("..csv"), so the
+    rule is written out, the same on every version and in Swift (TrackFiles.swift)."""
+    dot = name.rfind(".")
+    return name[dot:].lower() if 0 < dot < len(name) - 1 else ""
+
+
 def load(path: str | Path) -> Track:
     """Pick a parser by extension and read the file."""
     p = Path(path)
-    suffix = p.suffix.lower()
+    suffix = _suffix(p.name)
     if suffix == ".csv":
         src = CsvSource(p)
     elif suffix in (".gpx", ".xml"):
