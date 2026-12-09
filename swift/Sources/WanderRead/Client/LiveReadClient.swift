@@ -72,7 +72,7 @@ public struct LiveReadClient: ReadClient, CustomStringConvertible {
     }
 
     public func seriesIndex() async throws(ReadError) -> SeriesIndex {
-        SeriesIndex(raw: try await reads.seriesList())
+        try Typed.seriesIndex(try await reads.proof(ReadEndpoint.seriesList.action, .seriesList))
     }
 
     public func series(_ id: SeriesID) async throws(ReadError) -> Series {
@@ -145,6 +145,48 @@ enum Typed {
                                regions: regions, raw: t))
         }
         return TripsOfYear(year: year, trips: trips, raw: raw)
+    }
+
+    /// `series/get-list`. Strict as every read of the protocol is: an answer without its
+    /// list, with no series in it, or with a row that has no id or no name, throws. Read
+    /// as "there are no series", it would show a profile with nothing ticked. The error
+    /// quotes nothing of the answer.
+    static func seriesIndex(_ data: JSONValue) throws(ReadError) -> SeriesIndex {
+        let action = ReadEndpoint.seriesList.action
+        guard case .object(let o) = data, case .array(let rows)? = o["data"] else {
+            throw .unproven(action, "the answer has no 'data' list of series")
+        }
+        guard !rows.isEmpty else { throw .unproven(action, "the answer lists no series") }
+        var out: [SeriesIndex.Row] = []
+        var names: [Int: String] = [:]
+        for (n, row) in rows.enumerated() {
+            guard case .object(let r) = row, let id = Parse.whole(r["id"]),
+                  case .string(let name)? = r["name"]
+            else {
+                throw .unproven(action, "data[\(n)] is not a series with an 'id' that is a "
+                                + "number and a 'name' in text")
+            }
+            let text = replaced(name)
+            if let had = names[id] {
+                if had != text { throw .unproven(action, "data has series \(id) twice, with two names") }
+                continue
+            }
+            names[id] = text
+            func words(_ key: String) -> String? {
+                if case .string(let s)? = r[key] { return replaced(s) }
+                return nil
+            }
+            var label: Bool?
+            if case .bool(let b)? = r["label"] { label = b }
+            // `Parse.whole` takes `true` for 1, as Python's `int` does; `new` is a number.
+            var new: Int?
+            if case .int(let i)? = r["new"] { new = i }
+            var count: Int?
+            if case .int(let c)? = r["count"] { count = c }
+            out.append(.init(id: SeriesID(raw: id), name: text, count: count, icon: words("icon"),
+                             newIcon: words("new_icon"), label: label, new: new, raw: r))
+        }
+        return SeriesIndex(rows: out, raw: data)
     }
 
     /// `read_series` of `plan/review.py`: strict, and its errors quote nothing of the

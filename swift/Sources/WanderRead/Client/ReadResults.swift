@@ -173,14 +173,52 @@ public struct TripsOfYear: Sendable, Equatable {
 
 /// `series/get-list`: every series there is (69 on 2026-11-24).
 ///
-/// **Its rows are not typed yet.** No answer of this endpoint is on record: the Python
-/// package has the call and nothing reads its result. Naming its fields from memory would
-/// be a guess, so until one answer's keys are written into docs/nomadmania-api.md this
-/// holds the answer as it came.
+/// The keys of a row were recorded on 2026-12-09 (docs/nomadmania-api.md): every one of
+/// the 69 rows had exactly `id`, `name`, `count`, `icon`, `new_icon`, `label` and `new`.
+/// `id` and `name` are required here: a row without them is not a series, and the read
+/// throws. The others are `nil` when a row leaves one out or sends another type; none is
+/// filled in. What `label` and `new` mean was not established, so they keep the server's
+/// names and are not read as anything.
 public struct SeriesIndex: Sendable, Equatable {
+    public struct Row: Sendable, Equatable, Identifiable {
+        public let id: SeriesID
+        public let name: String
+        /// How many objects the series has (1,273 for World Heritage Sites). Not how many
+        /// are ticked.
+        public let count: Int?
+        public let icon: String?
+        public let newIcon: String?
+        public let label: Bool?
+        public let new: Int?
+        public let raw: JSONObject
+
+        public init(id: SeriesID, name: String, count: Int? = nil, icon: String? = nil,
+                    newIcon: String? = nil, label: Bool? = nil, new: Int? = nil,
+                    raw: JSONObject = JSONObject()) {
+            self.id = id
+            self.name = name
+            self.count = count
+            self.icon = icon
+            self.newIcon = newIcon
+            self.label = label
+            self.new = new
+            self.raw = raw
+        }
+    }
+
+    /// In the server's order, each id once.
+    public let rows: [Row]
+    /// The whole answer.
     public let raw: JSONValue
 
-    public init(raw: JSONValue) { self.raw = raw }
+    public init(rows: [Row], raw: JSONValue = .null) {
+        self.rows = rows
+        self.raw = raw
+    }
+
+    public var count: Int { rows.count }
+    public var ids: [SeriesID] { rows.map(\.id) }
+    public subscript(id: SeriesID) -> Row? { rows.first { $0.id == id } }
 }
 
 /// One series, from `/ajax/V2/` (`seriesSingle`): what is in it, and what is ticked.

@@ -38,6 +38,11 @@ public struct AccountID: WireID { public let raw: Int; public init(raw: Int) { s
 public struct SeriesItem: Hashable, Sendable {
     public let series: SeriesID
     public let item: Int
+
+    public init(series: SeriesID, item: Int) {
+        self.series = series
+        self.item = item
+    }
 }
 
 // -- quality ------------------------------------------------------------------------------

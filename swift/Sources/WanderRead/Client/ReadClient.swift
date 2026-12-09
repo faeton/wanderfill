@@ -38,7 +38,7 @@ public protocol ReadClient: Sendable {
     /// `trips/get-trips-for-year-app`: the trips listed under one year.
     func trips(year: Int) async throws(ReadError) -> TripsOfYear
 
-    /// `series/get-list`: every series there is. Untyped for now: see `SeriesIndex`.
+    /// `series/get-list`: every series there is, with its name and how many objects it has.
     func seriesIndex() async throws(ReadError) -> SeriesIndex
 
     /// `/ajax/V2/` `seriesSingle`: one series, its items and what is ticked in it.

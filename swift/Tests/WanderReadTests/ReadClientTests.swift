@@ -34,9 +34,17 @@ struct MemoryClient: ReadClient {
                   regions: [RegionID(raw: 181)]),
         ])
     }
-    func seriesIndex() async throws(ReadError) -> SeriesIndex { SeriesIndex(raw: .array([])) }
+    var index: [SeriesIndex.Row]? = [.init(id: SeriesID(raw: 1), name: "World Capitals", count: 211)]
+    /// Series that do not arrive, and why.
+    var unread: [SeriesID: ReadError.Kind] = [:]
+
+    func seriesIndex() async throws(ReadError) -> SeriesIndex {
+        guard let index else { throw .unproven("series/get-list", "the answer has no 'data' list of series") }
+        return SeriesIndex(rows: index)
+    }
     func series(_ id: SeriesID) async throws(ReadError) -> Series {
-        Series(id: id, title: "World Capitals", items: [.init(id: 7, name: "Reykjavik")],
+        if let kind = unread[id] { throw ReadError(kind, "V2/ series \(id.raw): no answer") }
+        return Series(id: id, title: "World Capitals", items: [.init(id: 7, name: "Reykjavik")],
                ticked: [7], score: 1, max: 211)
     }
     func profile(_ account: AccountID) async throws(ReadError) -> ProfileNumbers {
