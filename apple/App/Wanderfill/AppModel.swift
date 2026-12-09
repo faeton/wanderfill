@@ -247,10 +247,18 @@ final class AppModel {
                 marksReading = .ticks
                 // One small read of every series' ticked count, where this build can ask it,
                 // then only the lists whose count changed (TickRefresh).
-                let counts = try? await reads.seriesTickCounts(token)
+                // The map draws the objects of the series in the bundled file only, so only
+                // those are read. The others are not places (Milestones), or are made of
+                // other series' objects (Top of the tops, -1 and -2: 660 KB for -1), and the
+                // V2 answers of all three carry their items in `items1`, which the strict
+                // reader does not take (docs/nomadmania-api.md).
+                let onMap = await ObjectGroups.seriesOnMap()
+                let counts = (try? await reads.seriesTickCounts(token))
+                    .flatMap { $0 }
+                    .map { all in onMap.isEmpty ? all : all.filter { onMap.contains($0.key) } }
                 // A forgotten account or a newer read: send nothing more with this token.
                 try Task.checkCancellation()
-                let decision = TickRefresh.decide(counts: counts ?? nil,
+                let decision = TickRefresh.decide(counts: counts,
                                                   previousCounts: m.countsAtRead,
                                                   previous: m.tickedBySeries,
                                                   previousAt: m.ticksFullAt)
@@ -258,17 +266,16 @@ final class AppModel {
                 if decision.read?.isEmpty != true {
                     // With no counts, every series of `series/get-list` and every series
                     // with objects on the map, which the list does not all name.
-                    let only = decision.read == nil
-                        ? await ObjectGroups.seriesOnMap().union(reads.listedSeries(token))
-                            .union((counts ?? nil).map { Set($0.keys) } ?? [])
-                        : decision.read
+                    let only: Set<Int>? = if let read = decision.read { read }
+                        else if !onMap.isEmpty { onMap }
+                        else { await reads.listedSeries(token).union(counts.map { Set($0.keys) } ?? []) }
                     try Task.checkCancellation()
                     let ticks = try await reads.seriesTicks(token, only: only)
                     read = ticks.bySeries
                     notRead = ticks.notRead
                 }
                 guard !Task.isCancelled, var done = marks else { return }
-                let settled = TickRefresh.settle(decision, read: read, counts: counts ?? nil,
+                let settled = TickRefresh.settle(decision, read: read, counts: counts,
                                                  previousReadAt: m.seriesReadAt,
                                                  previousFullAt: m.ticksFullAt)
                 let bySeries = settled.bySeries

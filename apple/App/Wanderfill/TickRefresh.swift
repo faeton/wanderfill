@@ -14,8 +14,8 @@
 //   series is read.
 //
 // The count is compared with the count, never with the number of ids kept: the list of
-// ticked ids can hold more than the count (World Heritage Sites: 211 ids, 205 counted, on
-// 2026-12-09), and comparing those would read it on every launch.
+// ticked ids can hold more than the count (World Heritage Sites did on 2026-12-09), and
+// comparing those would read it on every launch.
 //
 // Pure, so that the rule is tested apart from the network (R8: a series that was not
 // read is never shown as one with nothing ticked).

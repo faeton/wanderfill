@@ -241,7 +241,7 @@ requests on the modern surface:
   `count` (int, the series' objects), `count2` (int, equal to `count` on every row seen),
   `new` (int) and `score` (int): **how many the signed-in account has ticked**. `score`
   equalled the length of `/ajax/V2/` `visited` for World Capitals and Airlines, and not
-  for World Heritage Sites, where `visited` held 6 ids more than `score`: compare a count
+  for World Heritage Sites, where `visited` held more ids than `score`: compare a count
   with a count, never with a list's length.
 - The 76 rows are a superset of `series/get-list`'s 69: also -1 (Top of the tops),
   71 (Milestones), 85 (Intangible Cultural Heritage), 15 (SISO), 16 (CHAD),
@@ -258,6 +258,34 @@ certainly** (an untick and a tick in one series keep the count, and World Herita
 time it was read, a full read follows within a day, and the owner can ask for one. A 0 is
 no exception: its list is read once and kept beside the 0, like any other. It is never a basis for a
 plan: a plan reads the lists themselves (§7 of AGENTS.md).
+
+### Three series that are not like the others: -1, -2 and 71
+
+Read 2026-12-09 from the public `/nm_pages/series_single.html` and once on the owner's
+account, key names and counts only. All three load with the same `/ajax/V2/` `seriesSingle`
+as any series, and all three carry their items in **`items1`**, with `items2` absent or
+empty, so a reader that insists on `items2` (Python's `series_items`, Swift's
+`Typed.series`) refuses them:
+
+- **-1 "Top of the tops - by series" and -2 "by country"** are made of other series'
+  objects. Each `items1` row has `id`, `name`, `series_id`, `series_name`, `iso` (codes
+  separated by spaces), `checked`, `new`, `link`, `experience`, `new_date`; 3,073 rows from
+  63 series, and `visited` decides the tick. The ids are the objects' own: the
+  page ticks one by sending `/ajax/my_series/` with the row's own `series_id`, not -1. The
+  answer has no `score` or `max`, and -1's is 660 KB. Nothing here is a tick of its own:
+  read the underlying series instead.
+- **71 Milestones** has 121 rows in `items1` (`id`, `name`, `link`, `description`, `iso`,
+  `experience`, `new_date`, `checked`, `new`, `double_point`, `checked2`, `iord`), `visited`
+  equal to `score`. The page then asks `series/get-auto-milestones` (no fields; `data` a
+  list of item ids "calculated automatically", their boxes disabled) and
+  `series/get-milestones-for-user` (no fields; `data` rows `{m: item id, c: "0" or not}`),
+  the second every five seconds. Milestones have no places on the map. Whether a tick of a
+  milestone that is not automatic is accepted was not tried.
+- **`items1` in ordinary series too.** Experiences (17) has 126 rows in `items1` beside 590
+  in `items2`, no id in both. Python's `series_items`, which `apply` uses to refuse a tick of
+  an item that is not in its series, reads `items2` only, so such an item would be refused:
+  the safe direction, and a gap to close only with the owner, since it is a precondition of
+  a write.
 
 The page also links `ajax/excel/` beside each series, a spreadsheet of one series: no
 lighter than `seriesSingle`.

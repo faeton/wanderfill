@@ -179,16 +179,16 @@ func client(_ replies: [String: String]) -> (LiveReadClient, FakeTransport) {
 @Test func everySeriesTickedCountInOneRead() async throws {
     let (c, t) = client(["series/get-series-with-group": """
     {"result":"OK","data":[
-     {"id":22,"name":"World Heritage Sites","count":1273,"count2":1273,"score":205,"new":0},
-     {"id":67,"name":"Culinary Delights","count":1234,"count2":1234,"score":60,"new":0},
+     {"id":22,"name":"World Heritage Sites","count":1273,"count2":1273,"score":12,"new":0},
+     {"id":67,"name":"Culinary Delights","count":1234,"count2":1234,"score":3,"new":0},
      {"id":-1,"name":"Top of the tops - by series","count":3073,"count2":3073,"score":0},
-     {"id":67,"name":"Culinary Delights","count":1234,"count2":1234,"score":60}]}
+     {"id":67,"name":"Culinary Delights","count":1234,"count2":1234,"score":3}]}
     """])
     let counts = try await c.seriesTickCounts()
     #expect(t.sent == [.seriesTickCounts])
     #expect(ReadEndpoint.seriesTickCounts.body == "group=all")
     #expect(counts.rows.map(\.id.raw) == [22, 67, -1])
-    #expect(counts.ticked[SeriesID(raw: 22)] == 205 && counts.ticked[SeriesID(raw: -1)] == 0)
+    #expect(counts.ticked[SeriesID(raw: 22)] == 12 && counts.ticked[SeriesID(raw: -1)] == 0)
     #expect(counts.rows.first?.count == 1273)
 }
 

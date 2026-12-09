@@ -183,7 +183,7 @@ public struct SeriesTickCounts: Sendable, Equatable {
         public let name: String
         /// Objects in the series, as the page's "Total objects" says.
         public let count: Int?
-        /// How many of them the account has ticked: the page's "205 / 1273".
+        /// How many of them the account has ticked: the page's "12 / 1273".
         public let ticked: Int
 
         public init(id: SeriesID, name: String, count: Int? = nil, ticked: Int) {
