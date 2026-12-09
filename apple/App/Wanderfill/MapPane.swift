@@ -200,22 +200,24 @@ struct MapPane: UIViewRepresentable {
             circle.predicate = NSPredicate(format: "cluster == YES")
             circle.circleRadius = NSExpression(
                 format: "mgl_step:from:stops:(point_count, 13, %@)",
-                [20: 16, 100: 20, 500: 25, 2000: 31])
+                [20: 17, 100: 21, 500: 26, 2000: 32])
             circle.circleColor = NSExpression(forConstantValue: sheet.withAlphaComponent(0.92))
             circle.circleStrokeColor = NSExpression(forConstantValue: ink)
-            circle.circleStrokeWidth = NSExpression(forConstantValue: 1.5)
+            circle.circleStrokeWidth = NSExpression(
+                format: "TERNARY(known == 1 AND ticked > 0, 2.5, 1.5)")
             style.addLayer(circle)
 
             let label = MLNSymbolStyleLayer(identifier: "nm-groups-count", source: source)
             label.maximumZoomLevel = 9
             label.predicate = NSPredicate(format: "cluster == YES")
-            // "214", and under it "12 ticked" once the ticks are read and some are.
+            // "87", or "2/87" once the ticks are read and some are: ticked of all. A word
+            // under the number did not fit the circle (the owner's Duo, 2026-12-09).
             label.text = NSExpression(
                 format: "TERNARY(known == 1 AND ticked > 0, "
-                    + "mgl_join({CAST(point_count_abbreviated, 'NSString'), %@, "
-                    + "CAST(ticked, 'NSString'), %@}), "
+                    + "mgl_join({CAST(ticked, 'NSString'), %@, "
+                    + "CAST(point_count_abbreviated, 'NSString')}), "
                     + "CAST(point_count_abbreviated, 'NSString'))",
-                "\n", " ticked")
+                "/")
             label.textFontNames = NSExpression(forConstantValue: ["Noto Sans Bold"])
             label.textFontSize = NSExpression(forConstantValue: 11)
             label.textColor = NSExpression(forConstantValue: ink)

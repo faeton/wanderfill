@@ -204,7 +204,7 @@ private struct PrimaryAndDetail: View {
                     ExploreMap()
                         .ignoresSafeArea(edges: model.pick == nil ? [.bottom, .trailing]
                                                                     : [.bottom])
-                        .overlay { CornerControl { LocateButton() } }
+                        .overlay { CornerControl(aboveTabs: true) { LocateButton() } }
                     MapChrome().frame(maxWidth: 520).padding(.top, 8)
                 }
                 if let pick = model.pick {
