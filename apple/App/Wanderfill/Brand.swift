@@ -13,6 +13,17 @@ enum Brand {
     static let unread = dynamic(0x8A958F, 0x6E7A74)
     static let muted = dynamic(0x56625C, 0xA3AFA8)
 
+    /// A colour for the map's style. MapLibre takes no dynamic colour and the base map is
+    /// light in both modes, so the light value is used: in dark mode `sheet` drew every
+    /// unticked object nearly black (the owner's Duo, 2026-12-09).
+    static func onMap(_ color: Color) -> UIColor {
+        UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
+    }
+
+    /// The visited regions on the map: a pale yellow, the owner's choice (2026-12-09) over
+    /// the parcel orange, which read as "not yet submitted".
+    static let visitedFill = UIColor(red: 0xF4 / 255, green: 0xD3 / 255, blue: 0x5E / 255, alpha: 1)
+
     /// Hex for a map style expression, which takes no dynamic colour.
     static func hex(_ color: Color, dark: Bool) -> String {
         let ui = UIColor(color).resolvedColor(with: UITraitCollection(

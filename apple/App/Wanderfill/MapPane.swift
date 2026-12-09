@@ -109,25 +109,25 @@ struct MapPane: UIViewRepresentable {
             style.addSource(source)
             let fill = MLNFillStyleLayer(identifier: "nm-regions-fill", source: source)
             fill.sourceLayerIdentifier = "regions"
-            fill.fillColor = NSExpression(forConstantValue: UIColor(Brand.contour))
+            fill.fillColor = NSExpression(forConstantValue: Brand.onMap(Brand.contour))
             fill.fillOpacity = NSExpression(forConstantValue: 0.08)
             style.addLayer(fill)
             let line = MLNLineStyleLayer(identifier: "nm-regions-line", source: source)
             line.sourceLayerIdentifier = "regions"
-            line.lineColor = NSExpression(forConstantValue: UIColor(Brand.muted).withAlphaComponent(0.6))
+            line.lineColor = NSExpression(forConstantValue: Brand.onMap(Brand.muted).withAlphaComponent(0.6))
             line.lineWidth = NSExpression(forConstantValue: 0.5)
             style.addLayer(line)
             let picked = MLNLineStyleLayer(identifier: "nm-regions-picked", source: source)
             picked.sourceLayerIdentifier = "regions"
-            picked.lineColor = NSExpression(forConstantValue: UIColor(Brand.river))
+            picked.lineColor = NSExpression(forConstantValue: Brand.onMap(Brand.river))
             picked.lineWidth = NSExpression(forConstantValue: 3)
             picked.predicate = Self.picking(nil)
             style.addLayer(picked)
-            // The owner's visited regions: a light parcel fill and nothing else (11.2).
+            // The owner's visited regions: a pale yellow fill and nothing else (11.2).
             let visited = MLNFillStyleLayer(identifier: "nm-regions-visited", source: source)
             visited.sourceLayerIdentifier = "regions"
-            visited.fillColor = NSExpression(forConstantValue: UIColor(Brand.parcel))
-            visited.fillOpacity = NSExpression(forConstantValue: 0.22)
+            visited.fillColor = NSExpression(forConstantValue: Brand.visitedFill)
+            visited.fillOpacity = NSExpression(forConstantValue: 0.3)
             visited.predicate = Self.none
             style.insertLayer(visited, below: line)
             addSeries(style)
@@ -156,13 +156,13 @@ struct MapPane: UIViewRepresentable {
                 return l
             }
             // Not ticked: hollow. Ticked: filled. A series whose list was not read: grey.
-            let open = dots("nm-series-open", fill: UIColor(Brand.sheet), stroke: UIColor(Brand.ink))
-            let ticked = dots("nm-series-ticked", fill: UIColor(Brand.ink), stroke: UIColor(Brand.sheet))
+            let open = dots("nm-series-open", fill: Brand.onMap(Brand.sheet), stroke: Brand.onMap(Brand.ink))
+            let ticked = dots("nm-series-ticked", fill: Brand.onMap(Brand.ink), stroke: Brand.onMap(Brand.sheet))
             ticked.predicate = Self.none
-            let unread = dots("nm-series-unread", fill: UIColor(Brand.atlas),
-                              stroke: UIColor(Brand.unread))
+            let unread = dots("nm-series-unread", fill: Brand.onMap(Brand.atlas),
+                              stroke: Brand.onMap(Brand.unread))
             unread.predicate = Self.none
-            let picked = dots("nm-series-picked", fill: .clear, stroke: UIColor(Brand.river))
+            let picked = dots("nm-series-picked", fill: .clear, stroke: Brand.onMap(Brand.river))
             picked.circleRadius = NSExpression(forConstantValue: 11)
             picked.circleStrokeWidth = NSExpression(forConstantValue: 3)
             picked.predicate = Self.none
