@@ -20,9 +20,22 @@ repeats work, or tells third parties what each user looks at:
 ## The one rule
 
 **The service holds public catalogue data only.** Never a token, a profile, a tick, a
-visit, a location or anything that says who uses the app. It is built from public
+visit or anything that says who uses the app. Its access log is another matter: every
+request carries an IP, a time and, for a shard, a z6 cell (about 5.6° across), so whoever
+runs it processes coarse locations and is named as such in the app's privacy note. The
+builder refuses to run with a NomadMania token in its environment. It is built from public
 sources (NomadMania's public tiles, Wikimedia) on a machine with no token, and served as
 files. An app that cannot reach it works as today, without pictures.
+
+## Before anything is published: NomadMania's catalogue is theirs
+
+The tiles are public to read, not licensed to redistribute. A file of every object's id,
+series, name and place, served to every install, is a copy of NomadMania's catalogue.
+**Ask NomadMania before the objects file is published**, and until then build it on the
+device or keep it to the owner's own builds. The same question covers the bundled
+`series-objects.bin` in any build given to others (TestFlight beyond the owner, the App
+Store). Wikimedia's material is different: its licences allow reuse, with the conditions
+below.
 
 ## Pictures and text from Wikimedia: measured
 
@@ -57,6 +70,28 @@ Wikipedia's, CC BY-SA 4.0: "From Wikipedia", linked. Wikidata descriptions are C
 is about 170,000-230,000 requests: a day at two a second, gently, then only refreshes.
 About 640 bytes per match and 60 per "none": some 30 MB of records.
 
+**What else the rule needs (review, 2026-12-09):**
+- *Similarity* is defined: the object's name after the place prefix NomadMania puts
+  before a colon ("Rome: Trevi Fountain" is "Trevi Fountain"), against the article's
+  label, title or a matched alias, by token Dice and character ratio, the best of them.
+- The 10 km arm is for exact names only, and not for generic ones ("Old Town", "Central
+  Park", "St Mary's"): those need the 1 km arm.
+- A type guard: no city or administrative unit, island or region wins unless the series is
+  of those.
+- An override file, object id to a Wikidata id or to *none*, applied after the rule, so a
+  wrong pair is fixed without a recrawl.
+- The fresh sample is judged per class (museums, landmarks, nature, events, transport,
+  airports by IATA), not pooled: at 73,000 objects 1 % is hundreds of wrong pictures.
+- A picture whose file changes under the same Wikidata id is held for a look before it is
+  published (vandalism).
+
+**Attribution is a record, not a caption.** Each picture carries its author (HTML
+stripped), licence name and version, licence URL, Commons file page, and Commons'
+`Restrictions` (personality rights, freedom of panorama), which `NonFree` does not show;
+a restricted picture is not used. An extract carries the article's URL, its licence and
+"excerpt". A re-encoded picture says it was modified. So a record is about 1-2 KB with an
+extract, not 640 bytes: some 60-100 MB in all.
+
 ## Shape
 
 ```
@@ -68,10 +103,22 @@ device: asks the z6 tile of the area it shows, keeps it in Caches; images either
   hotlinked from upload.wikimedia.org thumbnails, or proxied and cached by the service
 ```
 
+- **A manifest and immutable files.** `/v1/manifest.json` (small, no place in it) names the
+  build, its date and each shard's hash; shards are served at hashed, immutable URLs, so
+  no cache serves an old one by mistake. The manifest's date is what "pictures as of"
+  shows; the manifest can also turn pictures off without an app release. An unreachable
+  manifest leaves the app on what it has, and on the bundle.
+- **The app trusts nothing it is given.** Picture URLs are accepted only on
+  `upload.wikimedia.org` thumbnails; text is shown as plain text, never as HTML. The
+  upload credential is the service's one secret: a bad publish reaches every install.
+- **Its own session.** Requests to the service and to Wikimedia go through a URLSession
+  that never carries the NomadMania token, its cookies, a user id or a Referer.
 - **Sharded by area, not by object.** A device asks for a z6 tile's records (a few
   hundred objects, tens of KB) when the map shows it, so the service learns only a coarse
   area, the same an ordinary map tile request tells a tile server, and never which object
   was opened. Per-object requests would tell it every tap.
+- **Shard size.** z6 cells over Europe hold thousands of objects: a cell over a size cap is
+  split to z7 or z8 (a finer area, so only where needed). An empty cell is an empty file.
 - **Images.** Hotlinking Wikimedia's 640 px thumbnails needs no storage, and tells
   Wikimedia which picture is opened. Proxying them through the service keeps that with us
   and lets them be re-encoded (median 200 KB as served; 50-80 KB re-encoded, some 3 GB for
@@ -87,7 +134,7 @@ device: asks the z6 tile of the area it shows, keeps it in Caches; images either
 | static files and CDN | built in, global, free tier ample | nginx, one location |
 | image proxy and re-encode | a Worker with Images, or pre-encoded in R2 | a small service + disk |
 | the builder | not here: it runs on dev or de1 and uploads | can run beside it |
-| privacy | Cloudflare sees the coarse area requests | only the owner's server does |
+| privacy | Cloudflare logs IP, time and a z6 cell: a processor, named in the app's privacy note | the owner's server logs the same |
 | cost and care | near zero, no machine to keep | the machine is there already |
 
 Recommendation: **Cloudflare R2 behind a custom domain for the files, the builder on
