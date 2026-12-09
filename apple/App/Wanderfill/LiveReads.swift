@@ -40,8 +40,14 @@ struct LiveReads: AccountReads {
         }
     }
 
-    /// Each series is read on its own, four at a time, as the CLI reads; one that fails is in `notRead`.
-    func seriesTicks(_ token: Token) async throws(ReadFailure) -> SeriesTicks {
+    /// Not yet: `series/get-series-with-group` answers an empty body with an error, and what
+    /// it needs is not recorded. Dev types it in `WanderRead` (docs/swift-rebuild.md); until
+    /// then every launch reads every series, as before.
+    func seriesTickCounts(_ token: Token) async throws(ReadFailure) -> [Int: Int]? { nil }
+
+    /// Each series is read on its own, four at a time, as the CLI reads; one that fails is in
+    /// `notRead`. `only` narrows it to some series; nil reads every one in `series/get-list`.
+    func seriesTicks(_ token: Token, only: Set<Int>?) async throws(ReadFailure) -> SeriesTicks {
         let client: LiveReadClient
         let index: SeriesIndex
         do {
@@ -50,9 +56,10 @@ struct LiveReads: AccountReads {
         } catch {
             throw Self.failure(error)
         }
-        let ids = Self.seriesIDs(index.raw)
-        guard !ids.isEmpty else { throw .failed }
-        var ticked = Set<Int>()
+        let all = Self.seriesIDs(index.raw)
+        guard !all.isEmpty else { throw .failed }
+        let ids = only.map { o in all.filter(o.contains) + o.subtracting(all).sorted() } ?? all
+        var bySeries: [Int: Set<Int>] = [:]
         var notRead = Set<Int>()
         await withTaskGroup(of: (Int, Set<Int>?).self) { group in
             var next = ids.makeIterator()
@@ -66,11 +73,11 @@ struct LiveReads: AccountReads {
             }
             for _ in 0..<4 { _ = add() }
             while let (id, items) = await group.next() {
-                if let items { ticked.formUnion(items) } else { notRead.insert(id) }
+                if let items { bySeries[id] = items } else { notRead.insert(id) }
                 _ = add()
             }
         }
-        return SeriesTicks(ticked: ticked, notRead: notRead)
+        return SeriesTicks(bySeries: bySeries, notRead: notRead)
     }
 
     /// The ids in `series/get-list`'s `data` rows (keys recorded in docs/nomadmania-api.md).

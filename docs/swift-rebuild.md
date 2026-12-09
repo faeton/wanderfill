@@ -2252,6 +2252,19 @@ Progress (2026-12-09, on dev, Linux), from the Mac's list of that day:
     `data.series` of `profile/get-profile-data` holds, and whether a series' `score`
     there (or in `series/get-list`) changes with a tick, so that only the series whose
     count moved would be read again. `profileMarks(only:)` already reads a chosen few.
+  - **Found on 2026-12-09, in the owner's browser:** the site's Series page reads every
+    series' ticked count in one request, `webapi/series/get-series-with-group`
+    (docs/nomadmania-api.md, "Ticked counts"). Its parameters are not recorded yet: the
+    page's script is public and needs no token to read, so that is dev's. Wanted in the
+    core: `seriesTickCounts() -> [SeriesID: Int]`, typed from the recorded keys, and the
+    rule the app already applies (`apple/App/Wanderfill/TickRefresh.swift`, tested): a
+    series with 0 ticked is known empty and not read; one whose count equals the
+    snapshot's keeps the snapshot's ids and is labelled with the snapshot's time, never as
+    read now (an untick and a tick in one series keep the count); every other series is
+    read; with no counts, or a snapshot over a day old, every series is read. The app's
+    `LiveReads.seriesTickCounts` answers nil until the core has it, and the app then
+    reads all 69 as before. The CLI's `series review` and `apply` keep reading every list
+    they use: a plan is checked against the lists themselves, never against a count.
 - **`MarksSnapshot`** is the marks for when there is no network: the account they were
   read for, the time the read began, and the marks, with `encoded()` and
   `init(decoding:)` (JSON, sorted keys, `format: 1`; some 75,000 object names make it a

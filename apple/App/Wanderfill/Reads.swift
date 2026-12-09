@@ -30,8 +30,12 @@ protocol AccountReads: Sendable {
     func whoami(_ token: Token) async throws(ReadFailure) -> Account
     /// The visited regions and the catalogue's names, for the map.
     func regionMarks(_ token: Token) async throws(ReadFailure) -> RegionMarks
-    /// Every series' ticks, for the map; a series that did not arrive is in `notRead`.
-    func seriesTicks(_ token: Token) async throws(ReadFailure) -> SeriesTicks
+    /// Each series' ticked count from one request, or nil where this build cannot ask it
+    /// yet (the request's parameters are not recorded: docs/nomadmania-api.md).
+    func seriesTickCounts(_ token: Token) async throws(ReadFailure) -> [Int: Int]?
+    /// The ticks of the series in `only`, or of every series when it is nil; a series that
+    /// did not arrive is in `notRead`.
+    func seriesTicks(_ token: Token, only: Set<Int>?) async throws(ReadFailure) -> SeriesTicks
     /// Whether these answers are made up. Shown wherever an answer is.
     var isFake: Bool { get }
 }
@@ -39,7 +43,10 @@ protocol AccountReads: Sendable {
 struct UnavailableReads: AccountReads {
     func whoami(_ token: Token) async throws(ReadFailure) -> Account { throw .unavailable }
     func regionMarks(_ token: Token) async throws(ReadFailure) -> RegionMarks { throw .unavailable }
-    func seriesTicks(_ token: Token) async throws(ReadFailure) -> SeriesTicks { throw .unavailable }
+    func seriesTickCounts(_ token: Token) async throws(ReadFailure) -> [Int: Int]? { nil }
+    func seriesTicks(_ token: Token, only: Set<Int>?) async throws(ReadFailure) -> SeriesTicks {
+        throw .unavailable
+    }
     var isFake: Bool { false }
 }
 
@@ -52,8 +59,9 @@ struct FakeReads: AccountReads {
     func regionMarks(_ token: Token) async throws(ReadFailure) -> RegionMarks {
         RegionMarks(visited: [], names: [:])
     }
-    func seriesTicks(_ token: Token) async throws(ReadFailure) -> SeriesTicks {
-        SeriesTicks(ticked: [], notRead: [])
+    func seriesTickCounts(_ token: Token) async throws(ReadFailure) -> [Int: Int]? { nil }
+    func seriesTicks(_ token: Token, only: Set<Int>?) async throws(ReadFailure) -> SeriesTicks {
+        SeriesTicks(bySeries: [:], notRead: [])
     }
     var isFake: Bool { true }
 }
@@ -73,4 +81,4 @@ enum Reads {
 typealias AppAccount = Account
 
 struct RegionMarks: Sendable { let visited: Set<Int>; let names: [Int: String] }
-struct SeriesTicks: Sendable { let ticked: Set<Int>; let notRead: Set<Int> }
+struct SeriesTicks: Sendable { let bySeries: [Int: Set<Int>]; let notRead: Set<Int> }

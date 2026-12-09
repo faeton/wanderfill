@@ -224,6 +224,31 @@ types only: every row has exactly `id` (int), `name` (str), `count` (int, never 
 WHS, 211 for World Capitals, as above). What `label` and `new` mean was not
 established.
 
+### Ticked counts, one request for every series
+
+Seen on 2026-12-09 in the owner's browser, signed in, reading only. The site's Series
+page (`/series/`) is a shell around `/nm_pages/my_series.html`, whose script makes two
+requests on the modern surface:
+
+- `series/get-series-groups` (no parameters) answers `{result, data}`, `data` a list of
+  10 rows of `id` (int) and `name` (str): the page's groups (Milestones, All series,
+  Wonders, Geography, Urban, Transport, Museums, …).
+- `series/get-series-with-group` fills the page's line for each series of a group: its
+  name, "Total objects: N", and "ticked / total" for the signed-in account (for example
+  205 / 1273 on World Heritage Sites). So one request carries every series' ticked count.
+  Sent with no parameters it answers `{result, result_description}`, an error: what the
+  page sends, and the keys of the answer, are **not recorded yet**. Read them from the
+  page's own script before asking it anything; do not guess.
+
+What it is good for: knowing which series lists to read again. A series with 0 ticked
+needs no list read; one whose count has not changed since the last read probably has the
+same ticks, but **not certainly** (an untick and a tick in one series keep the count), so
+what is kept from before is labelled with the time it was read. It is never a basis for a
+plan: a plan reads the lists themselves (§7 of AGENTS.md).
+
+The page also links `ajax/excel/` beside each series, a spreadsheet of one series: no
+lighter than `seriesSingle`.
+
 ---
 
 ## Tiles

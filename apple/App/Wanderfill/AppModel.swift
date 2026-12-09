@@ -53,6 +53,13 @@ struct ProfileMarks: Sendable, Equatable, Codable {
     var regionsReadAt: Date
     /// Ticked objects of every series that was read; nil until the ticks are read.
     var ticked: Set<Int>?
+    /// The same, series by series, so that a later launch can keep the series whose ticked
+    /// count has not changed (TickRefresh). Nil in snapshots written before 2026-12-09.
+    var tickedBySeries: [Int: Set<Int>]?
+    /// Series taken from the snapshot at the last read, not read then: they are "as of"
+    /// `ticksFullAt`, the last time every series was read.
+    var seriesFromSnapshot: Set<Int> = []
+    var ticksFullAt: Date?
     /// Series whose list did not arrive: their objects are "not read", not "not ticked".
     var seriesNotRead: Set<Int>
     var ticksReadAt: Date?
@@ -62,6 +69,30 @@ struct ProfileMarks: Sendable, Equatable, Codable {
 
     enum CodingKeys: String, CodingKey {
         case visitedRegions, regionNames, regionsReadAt, ticked, seriesNotRead, ticksReadAt
+        case tickedBySeries, seriesFromSnapshot, ticksFullAt
+    }
+
+    init(visitedRegions: Set<Int>, regionNames: [Int: String], regionsReadAt: Date,
+         ticked: Set<Int>?, seriesNotRead: Set<Int>, ticksReadAt: Date?) {
+        self.visitedRegions = visitedRegions
+        self.regionNames = regionNames
+        self.regionsReadAt = regionsReadAt
+        self.ticked = ticked
+        self.seriesNotRead = seriesNotRead
+        self.ticksReadAt = ticksReadAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        visitedRegions = try c.decode(Set<Int>.self, forKey: .visitedRegions)
+        regionNames = try c.decode([Int: String].self, forKey: .regionNames)
+        regionsReadAt = try c.decode(Date.self, forKey: .regionsReadAt)
+        ticked = try c.decodeIfPresent(Set<Int>.self, forKey: .ticked)
+        seriesNotRead = try c.decode(Set<Int>.self, forKey: .seriesNotRead)
+        ticksReadAt = try c.decodeIfPresent(Date.self, forKey: .ticksReadAt)
+        tickedBySeries = try c.decodeIfPresent([Int: Set<Int>].self, forKey: .tickedBySeries)
+        seriesFromSnapshot = try c.decodeIfPresent(Set<Int>.self, forKey: .seriesFromSnapshot) ?? []
+        ticksFullAt = try c.decodeIfPresent(Date.self, forKey: .ticksFullAt)
     }
 }
 
@@ -179,11 +210,25 @@ final class AppModel {
                 m.regionsLive = true
                 marks = m
                 marksReading = .ticks
-                let ticks = try await reads.seriesTicks(token)
+                // One small read of every series' ticked count, where this build can ask it,
+                // then only the lists whose count changed (TickRefresh).
+                let counts = try? await reads.seriesTickCounts(token)
+                let decision = TickRefresh.decide(counts: counts ?? nil,
+                                                  previous: m.tickedBySeries,
+                                                  previousAt: m.ticksFullAt)
+                var bySeries = decision.known, notRead = Set<Int>()
+                if decision.read?.isEmpty != true {
+                    let ticks = try await reads.seriesTicks(token, only: decision.read)
+                    bySeries.merge(ticks.bySeries) { _, read in read }
+                    notRead = ticks.notRead
+                }
                 guard !Task.isCancelled, var done = marks else { return }
-                done.ticked = ticks.ticked
-                done.seriesNotRead = ticks.notRead
+                done.tickedBySeries = bySeries
+                done.ticked = bySeries.values.reduce(into: Set<Int>()) { $0.formUnion($1) }
+                done.seriesNotRead = notRead
+                done.seriesFromSnapshot = decision.fromSnapshot
                 done.ticksReadAt = .now
+                if decision.read == nil || decision.fromSnapshot.isEmpty { done.ticksFullAt = .now }
                 done.ticksLive = true
                 marks = done
                 marksReading = .idle
