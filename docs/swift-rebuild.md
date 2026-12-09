@@ -2371,7 +2371,7 @@ Progress (2026-12-09, on dev, Linux): the first of the core, so that the Mac can
   for word.
 - **Recorded and replayed:** `tests/conformance_review.py` records phase 3, so far one
   kind, `review_fn`: 299 calls of `grade`, 302 of `looks_airborne`, and the helpers `km`,
-  `_decimals`, `zone_fits` and `origin_of` (1,630 fixtures). All pass in Swift, floats
+  `_decimals`, `zone_fits` and `origin_of` (1,630 fixtures then). All pass in Swift, floats
   exactly on Linux. `tests/test_grade.py` is new in the Python suite: `grade.py` had six
   tests, all incidents, and `zone_fits` and `origin_of` only what the trips tests
   happened to pass through them. The helpers' inputs are named for the tests that are
@@ -2384,11 +2384,47 @@ Progress (2026-12-09, on dev, Linux): the first of the core, so that the Mac can
   are there, and WanderReview may not depend on WanderRead (section 4.2), so the type
   lives in the model now; WanderRead still names it `Visit`, and nothing that used it
   changes.
-- **Still to do, in this order:** the track files (`sources/files.py`: CSV with Python's
-  `csv` and `strptime`, GPX, GeoJSON), `normalize.py`, evidence grading, then
-  `plan/trips.py` (runs, holds, flight days, boundaries), `plan/trip_list.py`,
-  `plan/review.py` (series candidates and marks), ask and answer, and the two DOM
-  harnesses on HTML that Swift writes. Each gets its kind in the recorder first.
+- **The track files** (`sources/files.py`, `normalize.py`; 2026-12-09, later the same day):
+  `TrackFiles.load` and `loadEvery` over a file's bytes and its name, with Python's `csv`
+  reader (`PythonCSV`), `_as_date` as CPython 3.13.5 parses each spelling (`TrackDates`),
+  GPX through Foundation's `XMLParser` (`XMLTree`), GeoJSON over our own JSON reader, and
+  `PlaceNames.fold` and `components`. Recorded: 582 files (`track_file`: `load` 335,
+  `load_every` 247, 182 of them refusals) and, in `review_fn`, 2,393 dates, 84 folds and
+  18 splits; `tests/test_tracks.py` is new. Every refusal has Python's exception type,
+  and its words too, except for XML that does not parse. `review_fn` is 4,739 fixtures:
+  a test that is about a function now has all its calls recorded, past the limit of 400
+  for each function, which had been dropping the later calls of `tests/test_grade.py`.
+- Where the track reader differs from Python, deliberately:
+  - `XMLParser` on Linux ends the process on a processing instruction with no data, on a
+    DOCTYPE with `ATTLIST` or `NOTATION`, and on a name that is not UTF-8, and drops
+    references to declared entities. So the reader decodes the file itself and refuses a
+    DOCTYPE with an internal subset, a processing instruction with no data, and any
+    encoding but UTF-8, UTF-16, ISO-8859-1 and ASCII, where Python reads all of them. A
+    comment that holds such text is refused too. An unknown encoding name is a
+    `ParseError`; Python raises `LookupError` or `ValueError`.
+  - coordinates nested deeper than 900 are a `RecursionError` in `loadEvery`; Python's own
+    limit moves with the caller's stack;
+  - a day of 64 or more GPX fixes with a `nan` among them may get another middle fix
+    (the sort's known gap, phase 1);
+  - `fold` uses Foundation's decomposition, whose Unicode tables may be newer than
+    Python's 15.1.
+  - The Mac's `XMLParser` is other code: the macOS job is what holds it to the fixtures.
+- Found in `files.py` on the way and ported as they are; whether any is fixed in Python
+  first is the owner's call (R1): `load` of a bare list of features raises
+  `AttributeError` where `load_every` reads it; a feature with `"name": null` is the
+  place `"None"`; `load` takes a coordinate given as text or as `true`; nothing checks
+  that a coordinate is finite or on the map; a decimal comma without quotes shifts the
+  columns and counts nothing as skipped; one huge number or one deep nesting stops the
+  whole file; `_as_date` reads only the first ten characters once they are a date, so
+  `2024-05-01T99:99:99` is the first of May.
+- **Python's `series_tick_counts`** (the Mac's commit of 2026-12-09) is replayed too:
+  `Reads.seriesTickCountsByID()` reads it strictly in Python's words. The typed
+  `seriesTickCounts()` an app is handed says the same refusals in other words; one of
+  the two should give way.
+- **Still to do, in this order:** evidence grading, then `plan/trips.py` (runs, holds,
+  flight days, boundaries), `plan/trip_list.py`, `plan/review.py` (series candidates and
+  marks), ask and answer, and the two DOM harnesses on HTML that Swift writes. Each gets
+  its kind in the recorder first. `Track.places()` waits for the series candidates.
 
 ### Phase 4: the write path, trips first
 

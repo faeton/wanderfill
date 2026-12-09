@@ -596,6 +596,12 @@ package struct Reads: Sendable {
         try await t.send(.seriesTickCounts)
     }
 
+    /// `series_tick_counts`: the counts as Python reads them, strictly and in its words.
+    package func seriesTickCountsByID() async throws(ReadError) -> [Int: Int] {
+        let action = ReadEndpoint.seriesTickCounts.action
+        return try Parse.seriesTickCounts(action, try await proof(action, .seriesTickCounts))
+    }
+
     /// One series as the legacy surface sends it: title, `items2`, `visited`, score.
     package func series(_ id: Int) async throws(ReadError) -> JSONValue {
         try await t.send(.seriesSingle(id, lang: t.lang))

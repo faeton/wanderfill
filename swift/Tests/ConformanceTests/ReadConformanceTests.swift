@@ -233,6 +233,12 @@ func call(_ method: String, _ args: JSONObject, _ reads: Reads, _ cached: Cached
     case "trips_for_year": return .value(try await reads.tripsForYear(try need("year")))
     case "trip": return .value(try await reads.trip(try need("trip_id")))
     case "series_list": return .value(try await reads.seriesList())
+    case "series_tick_counts":
+        var out = JSONObject()
+        for (id, n) in try await reads.seriesTickCountsByID().sorted(by: { $0.key < $1.key }) {
+            out[String(id)] = .int(n)
+        }
+        return .value(.object(out))
     case "series": return .value(try await reads.series(try need("series_id")))
     case "series_ticked": return ids(try await reads.seriesTicked(try need("series_id")))
     case "snapshot":
@@ -359,6 +365,8 @@ func endpoint(_ action: String, _ fields: JSONObject, lang: String) -> ReadEndpo
         return int(fields["region"]).map(ReadEndpoint.visitsToRegion)
     case "trips/get-trips-for-year-app": return int(fields["year"]).map(ReadEndpoint.tripsForYear)
     case "trips/get-trip": return int(fields["trip_id"]).map(ReadEndpoint.trip)
+    case "series/get-series-with-group":
+        return text(fields["group"]) == "all" && fields.count == 1 ? .seriesTickCounts : nil
     case "V2/":
         // Some of Python's transport tests leave `type` and `lang` out of a series read.
         guard text(fields["action"]) == "getData", let id = int(fields["id"]) else { return nil }

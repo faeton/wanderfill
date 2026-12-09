@@ -1470,6 +1470,8 @@
   "tests/test_quirks.py::test_plan_year_only_round_trips_through_execute",
   "tests/test_quirks.py::test_region_at_always_sends_share_zero",
   "tests/test_quirks.py::test_replanning_does_not_hide_an_open_write",
+  "tests/test_quirks.py::test_series_tick_counts_is_strict",
+  "tests/test_quirks.py::test_series_tick_counts_sends_group_all_and_maps_id_to_score",
   "tests/test_quirks.py::test_snapshot_reads_tcc_only_when_asked",
   "tests/test_quirks.py::test_snapshot_refuses_a_reply_without_its_list",
   "tests/test_quirks.py::test_sync_header_across_new_year",

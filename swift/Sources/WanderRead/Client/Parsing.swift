@@ -234,6 +234,34 @@ enum Parse {
         return out
     }
 
+    /// `series_tick_counts`: how many objects are ticked in each series, by series id. A
+    /// count is not the ticks, and is never what a plan rests on. Strict, in Python's
+    /// words, and quoting no row.
+    static func seriesTickCounts(_ action: String, _ data: JSONValue) throws(ReadError) -> [Int: Int] {
+        guard case .object(let o) = data, case .array(let rows)? = o["data"], !rows.isEmpty else {
+            throw .unproven(action, "the answer has no non-empty 'data' list of series")
+        }
+        var out: [Int: Int] = [:]
+        for (i, row) in rows.enumerated() {
+            var id: JSONValue?, score: JSONValue?
+            if case .object(let r) = row { (id, score) = (r["id"], r["score"]) }
+            // `type(x) is int`: a whole number as JSON writes one, not its digits in text
+            // and not `true`.
+            guard case .int(let sid)? = id else {
+                throw .unproven(action, "data[\(i)] has no id that is a number")
+            }
+            guard case .int(let n)? = score, n >= 0 else {
+                throw .unproven(action, "data[\(i)] has no score that is a count")
+            }
+            if let had = out[sid] {
+                if had != n { throw .unproven(action, "data[\(i)] repeats a series with another score") }
+            } else {
+                out[sid] = n
+            }
+        }
+        return out
+    }
+
     /// `_list_in`: the list a strict read needs, or the error that says it is not there.
     static func list(in data: JSONValue, _ field: String, _ action: String,
                      redact: (String) -> String = { $0 }) throws(ReadError) -> [JSONValue]
