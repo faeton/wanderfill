@@ -1,4 +1,4 @@
-# Python tests nothing in Swift covers yet: 588
+# Python tests nothing in Swift covers yet: 584
 # Written by swift/Tools/parity.py --write. The number only goes down.
 tests/test_cache.py::test_a_header_claiming_gzip_over_plain_json_is_not_inflated
 tests/test_cache.py::test_writes_never_use_the_kept_alive_connection
@@ -16,7 +16,6 @@ tests/test_evidence.py::test_photos_outside_every_polygon_cannot_earn_a_grade
 tests/test_evidence.py::test_photos_that_could_not_be_placed_are_not_called_open_water
 tests/test_evidence.py::test_the_equator_is_not_a_missing_location
 tests/test_evidence.py::test_the_source_excludes_photos_you_did_not_take
-tests/test_grade.py::test_km_is_a_great_circle
 tests/test_history.py::test_a_crossing_day_edge_blocks_the_bridge
 tests/test_history.py::test_a_fully_read_run_prints_what_it_always_printed
 tests/test_history.py::test_a_home_day_stays_a_home_day_with_an_unread_point_on_it
@@ -122,8 +121,6 @@ tests/test_quirks.py::test_auto_enables_jump_cutting_on_a_detailed_track
 tests/test_quirks.py::test_auto_refuses_to_jump_cut_a_one_region_per_day_track
 tests/test_quirks.py::test_cap_breaks_unbounded_runs
 tests/test_quirks.py::test_compare_homes_reports_days_not_just_trips
-tests/test_quirks.py::test_components_drops_short_fragments
-tests/test_quirks.py::test_components_splits_compound_names
 tests/test_quirks.py::test_create_trip_sends_both_region_fields
 tests/test_quirks.py::test_delete_closes_entry_only_on_definite_refusals
 tests/test_quirks.py::test_delete_confirm_journals_open_then_done_with_snapshot
@@ -133,7 +130,6 @@ tests/test_quirks.py::test_delete_leaves_entry_open_on_failed_verification_and_l
 tests/test_quirks.py::test_empty_home_list_is_rejected_rather_than_guessed
 tests/test_quirks.py::test_empty_home_window_is_rejected
 tests/test_quirks.py::test_execution_reads_one_spelling_per_date
-tests/test_quirks.py::test_fold_matches_across_alphabets
 tests/test_quirks.py::test_home_windows_describe_a_home_that_started_and_stopped
 tests/test_quirks.py::test_journal_unresolved_is_chronological
 tests/test_quirks.py::test_jump_cuts_a_dense_track_the_cap_would_glue
@@ -342,6 +338,7 @@ tests/test_share.py::test_every_size_renders_at_its_declared_pixels
 tests/test_share.py::test_visited_region_is_painted_and_antarctica_is_not
 tests/test_share.py::test_wrap_keeps_items_whole
 tests/test_share.py::test_write_cards_records_the_claim_without_the_region_list
+tests/test_tracks.py::test_a_file_that_is_not_there
 tests/test_trips.py::test_a_blank_and_a_question_mark_hold_their_trip
 tests/test_trips.py::test_a_border_beside_a_pole_is_seen_whichever_longitude_the_pole_has
 tests/test_trips.py::test_a_brief_run_answered_one_needs_no_words
@@ -587,4 +584,3 @@ tests/test_trips_cli.py::test_review_arguments_that_make_no_sense_are_exit_two
 tests/test_trips_cli.py::test_the_help_says_what_a_gap_is
 tests/test_trips_cli.py::test_the_help_says_whose_the_answers_are
 tests/test_trips_cli.py::test_the_signature_of_the_plan
-tests/test_trips_cli.py::test_what_the_other_readers_give_is_what_it_was

@@ -250,7 +250,7 @@ class Recorder:
                         continue
                 elif name in review.KINDS:
                     try:
-                        given, out = review.run(name, raw)  # pure inputs: nothing to normalise
+                        given, out = review.run(name, raw, tmp)  # nothing to normalise
                     except reads.Unrecordable:
                         dropped[name] = dropped.get(name, 0) + 1
                         continue
