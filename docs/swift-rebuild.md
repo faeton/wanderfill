@@ -2089,7 +2089,15 @@ Progress (2026-12-08, on m5x with the owner's Duo):
   127 KB for the export), so it counts the bytes after URLSession has inflated the gzip,
   not the bytes on the wire. A fix for `swift/` (the task metrics'
   `countOfResponseBodyBytesReceived`, say).
-- Not yet: region names, the visited fill, photo dots, the series layer, snapshot tests,
+- The Explore map (2026-12-09): "around me" (location when in use, asked on the press, the
+  position kept on the device, the note about the tile hosts shown once); every series
+  object from `series2` at z9 and above, whose tiles carry the object's name, series and
+  member count without a token; signed in, the visited regions in a light parcel fill and
+  the ticked objects filled, read once per launch (visited ids, the catalogue's names, and
+  all 69 series four at a time; a series whose list did not arrive shows its objects grey,
+  "not read"). A tap picks the nearest object within 44 pt, else the region. The avatar
+  shows the account's initials.
+- Not yet: photo dots, search, snapshot tests,
   the iPad and Mac runs; on the device, a real sign-in, and whether a site logout revokes
   a copied token.
 

@@ -23,6 +23,61 @@ struct LiveReads: AccountReads {
         }
     }
 
+    /// Visited regions and the catalogue must both arrive, or nothing is shown. Each series
+    /// is read on its own, four at a time; one that fails is named in `seriesNotRead`.
+    func marks(_ token: Token) async throws(ReadFailure) -> ProfileMarks {
+        let client: LiveReadClient
+        let visited: Set<RegionID>
+        let catalogue: RegionCatalogue
+        let index: SeriesIndex
+        do {
+            client = try LiveReadClient(token: token.reveal())
+            visited = try await client.visitedRegionIDs()
+            catalogue = try await client.regionCatalogue()
+            index = try await client.seriesIndex()
+        } catch {
+            throw Self.failure(error)
+        }
+        let ids = Self.seriesIDs(index.raw)
+        guard !ids.isEmpty else { throw .failed }
+        var ticked = Set<Int>()
+        var notRead = Set<Int>()
+        await withTaskGroup(of: (Int, Set<Int>?).self) { group in
+            var next = ids.makeIterator()
+            func add() -> Bool {
+                guard let id = next.next() else { return false }
+                group.addTask {
+                    do { return (id, try await client.series(SeriesID(raw: id)).ticked) }
+                    catch { return (id, nil) }
+                }
+                return true
+            }
+            for _ in 0..<4 { _ = add() }
+            while let (id, items) = await group.next() {
+                if let items { ticked.formUnion(items) } else { notRead.insert(id) }
+                _ = add()
+            }
+        }
+        var names: [Int: String] = [:]
+        for (id, region) in catalogue.regions { if let n = region.name { names[id.raw] = n } }
+        return ProfileMarks(visitedRegions: Set(visited.map(\.raw)), regionNames: names,
+                            ticked: ticked, seriesNotRead: notRead)
+    }
+
+    /// The ids in `series/get-list`'s `data` rows (keys recorded in docs/nomadmania-api.md).
+    static func seriesIDs(_ raw: JSONValue) -> [Int] {
+        let rows: [JSONValue]
+        switch raw {
+        case .object(let o): guard case .array(let r)? = o["data"] else { return [] }; rows = r
+        case .array(let r): rows = r
+        default: return []
+        }
+        return rows.compactMap { row in
+            guard case .object(let r) = row, case .int(let id)? = r["id"] else { return nil }
+            return id
+        }
+    }
+
     static func failure(_ error: ReadError) -> ReadFailure {
         switch error.kind {
         case .auth: .refused

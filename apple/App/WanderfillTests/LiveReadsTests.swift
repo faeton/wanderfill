@@ -28,6 +28,21 @@ import WanderRead
         }
     }
 
+    @Test func theSeriesIdsComeFromTheDataRows() {
+        let row = { (id: Int) in JSONValue.object(JSONObject([("id", .int(id)), ("name", .string(JSONString("x")))])) }
+        let answer = JSONValue.object(JSONObject([("result", .string(JSONString("OK"))),
+                                                  ("data", .array([row(22), row(1)]))]))
+        #expect(LiveReads.seriesIDs(answer) == [22, 1])
+        #expect(LiveReads.seriesIDs(.object(JSONObject())) == [])
+    }
+
+    @Test func initialsAreFirstAndLast() {
+        #expect(AvatarButton.initials("Ivan Danishevskyi") == "ID")
+        #expect(AvatarButton.initials("ada lovelace byron") == "AB")
+        #expect(AvatarButton.initials("Plato") == "P")
+        #expect(AvatarButton.initials("") == "?")
+    }
+
     @Test func aTokenTooShortNeverLeavesTheDevice() async throws {
         // Token(parsing:) refuses under 8 characters, before any client is made.
         #expect(Token(parsing: "1234567") == nil)

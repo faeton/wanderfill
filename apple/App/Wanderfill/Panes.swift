@@ -2,24 +2,118 @@
 // `medium` and `wide`. There is no second iPad version of a view (section 11.7).
 import SwiftUI
 
+struct PickDetail: View {
+    let pick: MapPick
+
+    var body: some View {
+        switch pick {
+        case .region(let id): RegionDetail(id: id)
+        case .object(let object): ObjectDetail(object: object)
+        }
+    }
+}
+
 /// "What is this" for a region. Signed out the tiles carry an id and no name, and a name
 /// that cannot be read is said so, never guessed (section 11.2).
 struct RegionDetail: View {
-    let region: RegionPick
+    @Environment(AppModel.self) private var model
+    let id: Int
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("REGION").font(.caption.monospaced()).foregroundStyle(Brand.muted)
-            Text("Region \(region.id)").font(.title2.bold()).foregroundStyle(Brand.ink)
-            Text("Sign in to see its name.").foregroundStyle(Brand.muted)
+        DetailBody(kind: "REGION") {
+            Text(model.marks.marks?.regionNames[id] ?? "Region \(id)")
+                .font(.title2.bold()).foregroundStyle(Brand.ink)
+            Text("region \(id)").font(.caption.monospaced()).foregroundStyle(Brand.muted)
             Divider()
-            LabeledContent("On your profile") {
-                Text("sign in to see").font(.caption.monospaced()).foregroundStyle(Brand.unread)
+            LabeledContent("On your profile") { ProfileStatus(answer: answer) }
+            if case .loaded(let m) = model.marks, !m.visitedRegions.contains(id) {
+                Text("A region whose only visit is a transit is not marked.")
+                    .font(.footnote).foregroundStyle(Brand.muted)
             }
-            Spacer(minLength: 0)
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var answer: ProfileStatus.Answer {
+        switch model.marks {
+        case .signedOut: .signIn
+        case .loading: .reading
+        case .failed: .notRead
+        case .loaded(let m): m.visitedRegions.contains(id) ? .yes("marked visited") : .no("not marked")
+        }
+    }
+}
+
+/// "What is this" for a series object: what its tile says, and whether the profile has it.
+struct ObjectDetail: View {
+    @Environment(AppModel.self) private var model
+    let object: SeriesObject
+
+    var body: some View {
+        DetailBody(kind: object.seriesName.isEmpty ? "SERIES OBJECT" : object.seriesName.uppercased()) {
+            Text(object.name.isEmpty ? "Object \(object.id)" : object.name)
+                .font(.title2.bold()).foregroundStyle(Brand.ink)
+            if !object.description.isEmpty && object.description != object.name {
+                Text(object.description).foregroundStyle(Brand.muted)
+            }
+            Divider()
+            LabeledContent("On your profile") { ProfileStatus(answer: answer) }
+            if let n = object.visitors {
+                LabeledContent("Ticked by") {
+                    Text("\(n) member\(n == 1 ? "" : "s")").foregroundStyle(Brand.muted)
+                }
+            }
+            Text("Being near an object is not a tick: ticks come from your answers after a "
+                 + "trip, never from the map.")
+                .font(.footnote).foregroundStyle(Brand.muted)
+        }
+    }
+
+    private var answer: ProfileStatus.Answer {
+        switch model.marks {
+        case .signedOut: .signIn
+        case .loading: .reading
+        case .failed: .notRead
+        case .loaded(let m):
+            if m.ticked.contains(object.id) { .yes("ticked") }
+            else if m.seriesNotRead.contains(object.seriesID) { .notRead }
+            else { .no("not ticked") }
+        }
+    }
+}
+
+struct ProfileStatus: View {
+    enum Answer { case signIn, reading, notRead, yes(String), no(String) }
+    let answer: Answer
+
+    var body: some View {
+        switch answer {
+        case .signIn: tag("sign in to see", Brand.unread)
+        case .reading: tag("reading…", Brand.unread)
+        case .notRead: tag("not read", Brand.unread)
+        case .yes(let t): tag(t, Brand.parcel)
+        case .no(let t): tag(t, Brand.muted)
+        }
+    }
+
+    private func tag(_ text: String, _ color: Color) -> some View {
+        Text(text).font(.caption.monospaced()).foregroundStyle(color)
+    }
+}
+
+private struct DetailBody<Content: View>: View {
+    let kind: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(kind).font(.caption.monospaced()).foregroundStyle(Brand.muted)
+                    .padding(.trailing, 48)
+                content
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
         .background(Brand.sheet)
     }
 }
@@ -39,18 +133,26 @@ struct FromPhotosPane: View {
     }
 }
 
-/// "Sign in" until signed in, then the account's initial. Opens the sign-in sheet or the
+/// "Sign in" until signed in, then the account's initials. Opens the sign-in sheet or the
 /// account (section 11.0). Not a tab.
 struct AvatarButton: View {
     @Environment(AppModel.self) private var model
+
+    /// The first letters of the first and the last word: "Ada Lovelace Byron" is "AB".
+    static func initials(_ name: String) -> String {
+        let words = name.split(whereSeparator: { $0.isWhitespace || $0 == "-" })
+        guard let first = words.first?.first else { return "?" }
+        guard words.count > 1, let last = words.last?.first else { return String(first).uppercased() }
+        return (String(first) + String(last)).uppercased()
+    }
 
     var body: some View {
         Button { model.avatarTapped() } label: {
             if model.keychainProblem != nil {
                 Image(systemName: "exclamationmark.triangle").frame(width: 44, height: 44)
             } else if let account = model.account {
-                Text(String(account.name.first ?? "?").uppercased())
-                    .font(.headline).frame(width: 44, height: 44)
+                Text(Self.initials(account.name))
+                    .font(.headline).frame(minWidth: 44, minHeight: 44)
             } else {
                 Text("Sign in").font(.headline).padding(.horizontal, 16).frame(height: 44)
             }
@@ -70,6 +172,7 @@ struct MapChrome: View {
 
     var body: some View {
         @Bindable var model = model
+        VStack(spacing: 10) {
         HStack(spacing: 10) {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(Brand.muted)
@@ -82,5 +185,49 @@ struct MapChrome: View {
             if showsAvatar { AvatarButton() }
         }
         .padding(.horizontal, 12)
+        HStack(alignment: .top) {
+            AroundMeNote()
+            Spacer(minLength: 0)
+            Button { model.aroundMe() } label: {
+                Image(systemName: model.location.status == .allowed ? "location.fill" : "location")
+                    .font(.title3).frame(width: 44, height: 44)
+            }
+            .foregroundStyle(Brand.river)
+            .background(Brand.sheet, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Brand.contour))
+            .accessibilityLabel("Around me")
+        }
+        .padding(.horizontal, 12)
+        }
+    }
+}
+
+/// Said once, after the first "around me": what stays on the device and what does not.
+/// Location denied: how to allow it.
+private struct AroundMeNote: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage("aroundMeNoteSeen") private var seen = false
+
+    var body: some View {
+        if model.location.status == .denied {
+            note("Location is off for Wanderfill. To use Around me, allow it in Settings, "
+                 + "Privacy & Security, Location Services.") { }
+        } else if model.here != nil && !seen {
+            note("Your position stays on this phone and is never sent to NomadMania. The map "
+                 + "tiles for the area in view are fetched online, so the tile servers see the "
+                 + "area and your IP address.") { seen = true }
+        }
+    }
+
+    private func note(_ text: String, dismiss: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(text).font(.footnote).foregroundStyle(Brand.ink)
+            Button("Got it", action: dismiss).font(.footnote.bold()).foregroundStyle(Brand.river)
+                .opacity(model.location.status == .denied ? 0 : 1)
+        }
+        .padding(12)
+        .frame(maxWidth: 320, alignment: .leading)
+        .background(Brand.sheet, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Brand.contour))
     }
 }

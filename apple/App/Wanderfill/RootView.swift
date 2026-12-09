@@ -35,6 +35,8 @@ struct RootView: View {
             case "account": model.accountShown = true
             default: break
             }
+            // `-aroundMe YES`: presses Around me at launch, for screenshots.
+            if UserDefaults.standard.bool(forKey: "aroundMe") { model.aroundMe() }
             #endif
         }
     }
@@ -54,17 +56,16 @@ private struct CompactRoot: View {
         @Bindable var model = model
         TabView(selection: $model.tab) {
             ZStack(alignment: .top) {
-                MapPane(area: $model.exploreArea, region: $model.region,
-                        coveredBottom: model.region == nil ? 0 : model.sheetHeight)
+                ExploreMap(coveredBottom: model.pick == nil ? 0 : model.sheetHeight)
                     .ignoresSafeArea()
                 MapChrome().padding(.top, 8)
             }
             // One sheet that stays up while the pick changes: `sheet(item:)` dismissed and
             // presented it again on every new region, and it came back nearly full height.
-            .sheet(isPresented: Binding(get: { model.region != nil },
-                                        set: { if !$0 { model.region = nil } })) {
+            .sheet(isPresented: Binding(get: { model.pick != nil },
+                                        set: { if !$0 { model.pick = nil } })) {
                 DetailSheet(chrome: chrome) {
-                    if let region = model.region { RegionDetail(region: region) }
+                    if let pick = model.pick { PickDetail(pick: pick) }
                 }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
                         model.sheetHeight = $0
@@ -80,7 +81,7 @@ private struct CompactRoot: View {
                 .tag(Tab.fromPhotos)
         }
         .tint(Brand.parcel)
-        .onChange(of: model.region) { sheetDetent = Self.peek }
+        .onChange(of: model.pick) { sheetDetent = Self.peek }
     }
 }
 
@@ -94,7 +95,7 @@ private struct DetailSheet<Content: View>: View {
     var body: some View {
         content
             .overlay(alignment: chrome == .top ? .topTrailing : .bottomTrailing) {
-                Button { model.region = nil } label: {
+                Button { model.pick = nil } label: {
                     Image(systemName: "xmark").font(.body.weight(.semibold))
                         .frame(width: 44, height: 44)
                         .background(Brand.atlas, in: Circle())
@@ -143,16 +144,16 @@ private struct PrimaryAndDetail: View {
             case .map:
                 ZStack(alignment: .top) {
                     // The map alone runs under the system UI; its controls stay inside.
-                    MapPane(area: $model.exploreArea, region: $model.region)
-                        .ignoresSafeArea(edges: model.region == nil ? [.bottom, .trailing]
+                    ExploreMap()
+                        .ignoresSafeArea(edges: model.pick == nil ? [.bottom, .trailing]
                                                                     : [.bottom])
                     MapChrome(showsAvatar: false).frame(maxWidth: 480).padding(.top, 8)
                 }
-                if let region = model.region {
+                if let pick = model.pick {
                     Divider()
-                    RegionDetail(region: region)
+                    PickDetail(pick: pick)
                         .overlay(alignment: .topTrailing) {
-                            Button { model.region = nil } label: {
+                            Button { model.pick = nil } label: {
                                 Image(systemName: "xmark").frame(width: 44, height: 44)
                             }
                             .accessibilityLabel("Close")
@@ -187,5 +188,18 @@ private struct WideRoot: View {
             PrimaryAndDetail()
         }
         .tint(Brand.river)
+    }
+}
+
+/// The one map, as the Explore view: the model's pick, marks and "around me".
+struct ExploreMap: View {
+    @Environment(AppModel.self) private var model
+    var coveredBottom: CGFloat = 0
+
+    var body: some View {
+        @Bindable var model = model
+        MapPane(area: $model.exploreArea, pick: $model.pick, marks: model.marks.marks,
+                flyRequest: model.flyRequest, here: model.here,
+                showsUser: model.location.status == .allowed, coveredBottom: coveredBottom)
     }
 }

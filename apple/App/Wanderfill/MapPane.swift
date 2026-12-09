@@ -34,7 +34,14 @@ private func baseStyleURL() -> URL {
 
 struct MapPane: UIViewRepresentable {
     @Binding var area: MapArea
-    @Binding var region: RegionPick?
+    @Binding var pick: MapPick?
+    /// The profile's marks when signed in and read; nil otherwise (no visited fill, every
+    /// object hollow).
+    var marks: ProfileMarks?
+    /// A change flies the map to `here`.
+    var flyRequest = 0
+    var here: CLLocationCoordinate2D?
+    var showsUser = false
     /// How much of the map's bottom a sheet covers, in points: the picked region is moved
     /// into what is left (the folded Duo's sheet hid it, 2026-12-08).
     var coveredBottom: CGFloat = 0
@@ -46,6 +53,8 @@ struct MapPane: UIViewRepresentable {
         map.seen = area
         map.delegate = context.coordinator
         map.logoView.isHidden = false
+        // "You are here" is river (11.0), as every action is.
+        map.tintColor = UIColor(Brand.river)
         let tap = UITapGestureRecognizer(target: context.coordinator,
                                          action: #selector(Coordinator.tapped(_:)))
         // The map's own double-tap zoom goes first; a single tap waits for it to fail.
@@ -61,9 +70,20 @@ struct MapPane: UIViewRepresentable {
     }
 
     func updateUIView(_ map: FittingMapView, context: Context) {
-        context.coordinator.parent = self
-        context.coordinator.highlight(map, region?.id)
-        if region == nil { context.coordinator.picked = nil }
+        let c = context.coordinator
+        c.parent = self
+        c.highlight(map, pick)
+        c.paint(map, marks)
+        if pick == nil { c.picked = nil }
+        if map.showsUserLocation != showsUser { map.showsUserLocation = showsUser }
+        if flyRequest != c.flown, let here {
+            c.flown = flyRequest
+            map.setCenter(here, zoomLevel: max(map.zoomLevel, 12), animated: true)
+            // Remembered as if the owner had moved there.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak map] in
+                if let seen = map?.remember(), area != seen { area = seen }
+            }
+        }
         if map.coveredBottom != coveredBottom {
             map.coveredBottom = coveredBottom
             context.coordinator.reveal(map)
@@ -73,7 +93,9 @@ struct MapPane: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, @preconcurrency MLNMapViewDelegate {
         var parent: MapPane
-        private var shown: Int?? = .none
+        private var shown: MapPick?? = .none
+        private var painted: ProfileMarks?? = .none
+        var flown = 0
         /// The picked region's extent, from the tile features under the tap.
         var picked: MLNCoordinateBounds?
 
@@ -101,16 +123,93 @@ struct MapPane: UIViewRepresentable {
             picked.lineWidth = NSExpression(forConstantValue: 3)
             picked.predicate = Self.picking(nil)
             style.addLayer(picked)
+            // The owner's visited regions: a light parcel fill and nothing else (11.2).
+            let visited = MLNFillStyleLayer(identifier: "nm-regions-visited", source: source)
+            visited.sourceLayerIdentifier = "regions"
+            visited.fillColor = NSExpression(forConstantValue: UIColor(Brand.parcel))
+            visited.fillOpacity = NSExpression(forConstantValue: 0.22)
+            visited.predicate = Self.none
+            style.insertLayer(visited, below: line)
+            addSeries(style)
             shown = .none
-            highlight(mapView, parent.region?.id)
+            painted = .none
+            highlight(mapView, parent.pick)
+            paint(mapView, parent.marks)
         }
 
-        func highlight(_ map: MLNMapView, _ id: Int?) {
-            guard shown != .some(id),
-                  let layer = map.style?.layer(withIdentifier: "nm-regions-picked")
-                    as? MLNLineStyleLayer else { return }
-            layer.predicate = Self.picking(id)
-            shown = .some(id)
+        /// Every series object, from `series2`. Below z9 the layer is decimated (a z4 sweep
+        /// found 31 of 211 capitals), so the dots appear from z9 on, where it is complete.
+        private func addSeries(_ style: MLNStyle) {
+            let source = MLNVectorTileSource(
+                identifier: "nm-series",
+                tileURLTemplates: ["https://maps.nomadmania.travel/tiles/series2/{z}/{x}/{y}.pbf"],
+                options: [.minimumZoomLevel: 9, .maximumZoomLevel: 15])
+            style.addSource(source)
+            func dots(_ id: String, fill: UIColor, stroke: UIColor) -> MLNCircleStyleLayer {
+                let l = MLNCircleStyleLayer(identifier: id, source: source)
+                l.sourceLayerIdentifier = "series"
+                l.minimumZoomLevel = 9
+                l.circleRadius = NSExpression(forConstantValue: 6)
+                l.circleColor = NSExpression(forConstantValue: fill)
+                l.circleStrokeColor = NSExpression(forConstantValue: stroke)
+                l.circleStrokeWidth = NSExpression(forConstantValue: 2)
+                return l
+            }
+            // Not ticked: hollow. Ticked: filled. A series whose list was not read: grey.
+            let open = dots("nm-series-open", fill: UIColor(Brand.sheet), stroke: UIColor(Brand.ink))
+            let ticked = dots("nm-series-ticked", fill: UIColor(Brand.ink), stroke: UIColor(Brand.sheet))
+            ticked.predicate = Self.none
+            let unread = dots("nm-series-unread", fill: UIColor(Brand.atlas),
+                              stroke: UIColor(Brand.unread))
+            unread.predicate = Self.none
+            let picked = dots("nm-series-picked", fill: .clear, stroke: UIColor(Brand.river))
+            picked.circleRadius = NSExpression(forConstantValue: 11)
+            picked.circleStrokeWidth = NSExpression(forConstantValue: 3)
+            picked.predicate = Self.none
+            for l in [open, ticked, unread, picked] { style.addLayer(l) }
+        }
+
+        static let objectLayers = ["nm-series-open", "nm-series-ticked", "nm-series-unread"]
+        /// MapLibre takes no constant predicate, so "none" is an id no feature has.
+        static let none = NSPredicate(format: "id == -1")
+
+        func paint(_ map: MLNMapView, _ marks: ProfileMarks?) {
+            guard painted != .some(marks), let style = map.style,
+                  let visited = style.layer(withIdentifier: "nm-regions-visited") as? MLNFillStyleLayer,
+                  let open = style.layer(withIdentifier: "nm-series-open") as? MLNCircleStyleLayer,
+                  let ticked = style.layer(withIdentifier: "nm-series-ticked") as? MLNCircleStyleLayer,
+                  let unread = style.layer(withIdentifier: "nm-series-unread") as? MLNCircleStyleLayer
+            else { return }
+            painted = .some(marks)
+            guard let marks else {
+                visited.predicate = Self.none
+                open.predicate = nil
+                ticked.predicate = Self.none
+                unread.predicate = Self.none
+                return
+            }
+            let regions = Array(marks.visitedRegions)
+            visited.predicate = regions.isEmpty ? Self.none
+                : NSPredicate(format: "$featureIdentifier IN %@", regions)
+            let tickedIDs = Array(marks.ticked), notRead = Array(marks.seriesNotRead)
+            let isTicked = NSPredicate(format: "id IN %@", tickedIDs.isEmpty ? [-1] : tickedIDs)
+            let isUnread = NSPredicate(format: "series_id IN %@", notRead.isEmpty ? [-1] : notRead)
+            ticked.predicate = isTicked
+            unread.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                isUnread, NSCompoundPredicate(notPredicateWithSubpredicate: isTicked)])
+            open.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                NSCompoundPredicate(notPredicateWithSubpredicate: isTicked),
+                NSCompoundPredicate(notPredicateWithSubpredicate: isUnread)])
+        }
+
+        func highlight(_ map: MLNMapView, _ pick: MapPick?) {
+            guard shown != .some(pick), let style = map.style,
+                  let region = style.layer(withIdentifier: "nm-regions-picked") as? MLNLineStyleLayer,
+                  let object = style.layer(withIdentifier: "nm-series-picked") as? MLNCircleStyleLayer
+            else { return }
+            region.predicate = Self.picking(pick?.regionID)
+            object.predicate = NSPredicate(format: "id == %d", pick?.objectID ?? -1)
+            shown = .some(pick)
         }
 
         /// MapLibre takes no constant predicate (`NSPredicate(value:)` throws when a layer
@@ -121,7 +220,13 @@ struct MapPane: UIViewRepresentable {
 
         @objc func tapped(_ g: UITapGestureRecognizer) {
             guard let map = g.view as? MLNMapView else { return }
-            let hit = map.visibleFeatures(at: g.location(in: map),
+            let point = g.location(in: map)
+            if let object = object(at: point, in: map) {
+                picked = nil
+                parent.pick = .object(object)
+                return
+            }
+            let hit = map.visibleFeatures(at: point,
                                           styleLayerIdentifiers: ["nm-regions-fill"])
             let id = (hit.first?.identifier as? NSNumber)?.intValue
             // A region crossing tiles comes back as one feature per tile: join them all.
@@ -132,8 +237,35 @@ struct MapPane: UIViewRepresentable {
                     picked = picked.map { union($0, f.overlayBounds) } ?? f.overlayBounds
                 }
             }
-            parent.region = id.map(RegionPick.init)
+            parent.pick = id.map(MapPick.region)
             reveal(map)
+        }
+
+        /// The object nearest the tap within a finger's width, if any.
+        private func object(at point: CGPoint, in map: MLNMapView) -> SeriesObject? {
+            let box = CGRect(x: point.x - 22, y: point.y - 22, width: 44, height: 44)
+            let hits = map.visibleFeatures(in: box, styleLayerIdentifiers: Set(Self.objectLayers))
+            let nearest = hits.min { a, b in
+                distance(map.convert(a.coordinate, toPointTo: map), point)
+                    < distance(map.convert(b.coordinate, toPointTo: map), point)
+            }
+            guard let f = nearest, let id = Self.int(f.attribute(forKey: "id")),
+                  let series = Self.int(f.attribute(forKey: "series_id")) else { return nil }
+            return SeriesObject(
+                id: id, seriesID: series,
+                name: f.attribute(forKey: "name") as? String ?? "",
+                seriesName: f.attribute(forKey: "series_name") as? String ?? "",
+                description: f.attribute(forKey: "description") as? String ?? "",
+                visitors: Self.int(f.attribute(forKey: "no_visited")),
+                latitude: f.coordinate.latitude, longitude: f.coordinate.longitude)
+        }
+
+        private func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
+
+        private static func int(_ v: Any?) -> Int? {
+            if let n = v as? NSNumber { return n.intValue }
+            if let s = v as? String { return Int(s) }
+            return nil
         }
 
         /// Moves the picked region into the part of the map nothing covers (the search bar

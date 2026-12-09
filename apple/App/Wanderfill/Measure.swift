@@ -46,7 +46,7 @@ struct MeasureOverlay: View {
             "hSizeClass": h == .regular ? "regular" : "compact",
             "vSizeClass": v == .regular ? "regular" : "compact",
             "layout": layout.rawValue, "chrome": chrome.rawValue,
-            "hinge": hinge, "screen": screen, "region": model.region?.id ?? -1,
+            "hinge": hinge, "screen": screen, "pick": model.pick?.id ?? "none",
         ]
     }
 
@@ -56,7 +56,7 @@ struct MeasureOverlay: View {
                           insets.bottom, insets.trailing)
             + "size class h:\(h == .regular ? "R" : "C") v:\(v == .regular ? "R" : "C")  "
             + "\(layout.rawValue) / \(chrome.rawValue)\nhinge: \(hinge)"
-            + "  region: \(model.region.map { String($0.id) } ?? "none")"
+            + "  pick: \(model.pick?.id ?? "none")"
         Text(text)
             .font(.caption2.monospaced())
             .padding(8)

@@ -33,6 +33,9 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Wanderfill
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: >-
+          Only when you press Around me, to move the map to where you are. Your position stays
+          on this device and is never sent to NomadMania.
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: >-
           Your photos are read on this device to show where they were taken. Nothing is sent
           anywhere, and nothing is written to your profile.
