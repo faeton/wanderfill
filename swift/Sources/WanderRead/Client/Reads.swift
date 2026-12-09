@@ -592,6 +592,10 @@ package struct Reads: Sendable {
 
     package func seriesList() async throws(ReadError) -> JSONValue { try await t.send(.seriesList) }
 
+    package func seriesTickCounts() async throws(ReadError) -> JSONValue {
+        try await t.send(.seriesTickCounts)
+    }
+
     /// One series as the legacy surface sends it: title, `items2`, `visited`, score.
     package func series(_ id: Int) async throws(ReadError) -> JSONValue {
         try await t.send(.seriesSingle(id, lang: t.lang))

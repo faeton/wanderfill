@@ -33,6 +33,8 @@ protocol AccountReads: Sendable {
     /// Each series' ticked count from one request, or nil where this build cannot ask it
     /// yet (the request's parameters are not recorded: docs/nomadmania-api.md).
     func seriesTickCounts(_ token: Token) async throws(ReadFailure) -> [Int: Int]?
+    /// The series `series/get-list` names; empty when it could not be read.
+    func listedSeries(_ token: Token) async -> Set<Int>
     /// The ticks of the series in `only`, or of every series when it is nil; a series that
     /// did not arrive is in `notRead`.
     func seriesTicks(_ token: Token, only: Set<Int>?) async throws(ReadFailure) -> SeriesTicks
@@ -44,6 +46,7 @@ struct UnavailableReads: AccountReads {
     func whoami(_ token: Token) async throws(ReadFailure) -> Account { throw .unavailable }
     func regionMarks(_ token: Token) async throws(ReadFailure) -> RegionMarks { throw .unavailable }
     func seriesTickCounts(_ token: Token) async throws(ReadFailure) -> [Int: Int]? { nil }
+    func listedSeries(_ token: Token) async -> Set<Int> { [] }
     func seriesTicks(_ token: Token, only: Set<Int>?) async throws(ReadFailure) -> SeriesTicks {
         throw .unavailable
     }
@@ -60,6 +63,7 @@ struct FakeReads: AccountReads {
         RegionMarks(visited: [], names: [:])
     }
     func seriesTickCounts(_ token: Token) async throws(ReadFailure) -> [Int: Int]? { nil }
+    func listedSeries(_ token: Token) async -> Set<Int> { [] }
     func seriesTicks(_ token: Token, only: Set<Int>?) async throws(ReadFailure) -> SeriesTicks {
         SeriesTicks(bySeries: [:], notRead: [])
     }

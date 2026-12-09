@@ -40,10 +40,23 @@ struct LiveReads: AccountReads {
         }
     }
 
-    /// Not yet: `series/get-series-with-group` answers an empty body with an error, and what
-    /// it needs is not recorded. Dev types it in `WanderRead` (docs/swift-rebuild.md); until
-    /// then every launch reads every series, as before.
-    func seriesTickCounts(_ token: Token) async throws(ReadFailure) -> [Int: Int]? { nil }
+    /// `series/get-series-with-group`, every series in one answer: which lists to read again.
+    func seriesTickCounts(_ token: Token) async throws(ReadFailure) -> [Int: Int]? {
+        do {
+            let client = try LiveReadClient(token: token.reveal())
+            let counts = try await client.seriesTickCounts()
+            return Dictionary(counts.rows.map { ($0.id.raw, $0.ticked) },
+                              uniquingKeysWith: { a, _ in a })
+        } catch {
+            throw Self.failure(error)
+        }
+    }
+
+    func listedSeries(_ token: Token) async -> Set<Int> {
+        guard let client = try? LiveReadClient(token: token.reveal()),
+              let index = try? await client.seriesIndex() else { return [] }
+        return Set(Self.seriesIDs(index.raw))
+    }
 
     /// Each series is read on its own, four at a time, as the CLI reads; one that fails is in
     /// `notRead`. `only` narrows it to some series; nil reads every one in `series/get-list`.

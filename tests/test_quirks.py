@@ -5217,6 +5217,40 @@ def test_a_read_answered_with_html_is_a_wanderfill_error(monkeypatch, tmp_path, 
     assert "not JSON" in capsys.readouterr().err
 
 
+SERIES_COUNTS = "series/get-series-with-group"
+
+
+def test_series_tick_counts_sends_group_all_and_maps_id_to_score():
+    c, t = client({SERIES_COUNTS: {"result": "OK", "data": [
+        {"id": -1, "name": "A", "count": 9, "score": 0},
+        {"id": 7, "name": "B", "count": 5, "score": 3},
+        {"id": 7, "name": "B", "count": 5, "score": 3},
+    ]}})
+    assert c.series_tick_counts() == {-1: 0, 7: 3}
+    assert t.sent == [(SERIES_COUNTS, {"group": "all"})]
+    assert not Transport._is_write(SERIES_COUNTS)
+
+
+@pytest.mark.parametrize("answer", [
+    {"result": "ERROR", "result_description": "no group"},
+    {"result": "OK"},
+    {"result": "OK", "data": {}},
+    {"result": "OK", "data": []},
+    {"result": "OK", "data": [{"id": 1}]},
+    {"result": "OK", "data": [{"score": 1}]},
+    {"result": "OK", "data": [{"id": "1", "score": 1}]},
+    {"result": "OK", "data": [{"id": 1, "score": "1"}]},
+    {"result": "OK", "data": [{"id": 1, "score": -1}]},
+    {"result": "OK", "data": [{"id": True, "score": 1}]},
+    {"result": "OK", "data": ["x"]},
+    {"result": "OK", "data": [{"id": 1, "score": 2}, {"id": 1, "score": 3}]},
+])
+def test_series_tick_counts_is_strict(answer):
+    c, _ = client({SERIES_COUNTS: answer})
+    with pytest.raises((VerificationFailed, ApiError)):
+        c.series_tick_counts()
+
+
 # --------------------------------------------------------------------------
 # what landed is read back, however the run ended
 # --------------------------------------------------------------------------

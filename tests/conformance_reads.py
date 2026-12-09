@@ -146,8 +146,8 @@ READS = (
     "megaregions", "countries", "yes_scores", "visited_region_ids", "visited_dare_ids",
     "visited_country_ids", "region_years", "visits_for_region", "visits_for_regions",
     "region_at", "kye", "kye_ticked", "tcc", "visited_tcc_ids", "trip_listing",
-    "trips_for_year", "trip", "series_list", "series", "series_ticked", "snapshot",
-    "_visits_strict", "_dare_strict",
+    "trips_for_year", "trip", "series_list", "series_tick_counts", "series", "series_ticked",
+    "snapshot", "_visits_strict", "_dare_strict",
 )
 SURFACES = ("webapi", "ajax_json", "ajax_text")
 _MISSING = object()

@@ -1642,6 +1642,34 @@ class NomadMania:
     def series_list(self) -> Any:
         return self.t.webapi("series/get-list")
 
+    def series_tick_counts(self) -> dict[int, int]:
+        """How many objects the account has ticked in each series, {series id: score}.
+
+        One request (``series/get-series-with-group`` with ``group=all``) instead of one
+        ``V2/`` read per series. A count is not the ticks: a count equal to an earlier
+        one does not prove the same items are ticked (an untick and a tick keep it), so
+        it must never be the basis of a plan. Plans read the lists
+        (:meth:`series_ticked`). Read strictly: an answer without a ``data`` list, an
+        empty one, a row without a whole ``id`` or ``score``, or an id twice with two
+        different scores raises :class:`VerificationFailed`, quoting no row.
+        """
+        action = "series/get-series-with-group"
+        data = self._read(action, lambda: self.t.webapi(action, group="all"))
+        rows = data.get("data") if isinstance(data, dict) else None
+        if not isinstance(rows, list) or not rows:
+            raise VerificationFailed(action, "the answer has no non-empty 'data' list of series")
+        out: dict[int, int] = {}
+        for i, row in enumerate(rows):
+            sid = row.get("id") if isinstance(row, dict) else None
+            score = row.get("score") if isinstance(row, dict) else None
+            if type(sid) is not int:
+                raise VerificationFailed(action, f"data[{i}] has no id that is a number")
+            if type(score) is not int or score < 0:
+                raise VerificationFailed(action, f"data[{i}] has no score that is a count")
+            if out.setdefault(sid, score) != score:
+                raise VerificationFailed(action, f"data[{i}] repeats a series with another score")
+        return out
+
     def series(self, series_id: int) -> dict:
         """Read one series: catalogue, score, and the ids already ticked.
 

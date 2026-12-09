@@ -75,6 +75,11 @@ public struct LiveReadClient: ReadClient, CustomStringConvertible {
         try Typed.seriesIndex(try await reads.proof(ReadEndpoint.seriesList.action, .seriesList))
     }
 
+    public func seriesTickCounts() async throws(ReadError) -> SeriesTickCounts {
+        try Typed.seriesTickCounts(try await reads.proof(
+            ReadEndpoint.seriesTickCounts.action, .seriesTickCounts))
+    }
+
     public func series(_ id: SeriesID) async throws(ReadError) -> Series {
         let action = "V2/ series \(id.raw)"
         return try Typed.series(id, try await reads.proof(
@@ -187,6 +192,39 @@ enum Typed {
                              newIcon: words("new_icon"), label: label, new: new, raw: r))
         }
         return SeriesIndex(rows: out, raw: data)
+    }
+
+    /// `series/get-series-with-group`. Strict: an answer without its list, an empty one, a
+    /// row without a whole-number `id` or `score`, or a series twice with two counts throws.
+    /// Read as "nothing ticked", a lost count would keep an old list or skip a read. The
+    /// error quotes nothing of the answer.
+    static func seriesTickCounts(_ data: JSONValue) throws(ReadError) -> SeriesTickCounts {
+        let action = ReadEndpoint.seriesTickCounts.action
+        guard case .object(let o) = data, case .array(let rows)? = o["data"] else {
+            throw .unproven(action, "the answer has no 'data' list of series")
+        }
+        guard !rows.isEmpty else { throw .unproven(action, "the answer lists no series") }
+        var out: [SeriesTickCounts.Row] = []
+        var seen: [Int: Int] = [:]
+        for (n, row) in rows.enumerated() {
+            guard case .object(let r) = row, case .int(let id)? = r["id"],
+                  case .int(let score)? = r["score"], score >= 0
+            else {
+                throw .unproven(action, "data[\(n)] is not a series with a whole-number 'id' "
+                                + "and 'score'")
+            }
+            if let had = seen[id] {
+                if had != score { throw .unproven(action, "data has series \(id) twice, with two counts") }
+                continue
+            }
+            seen[id] = score
+            var name = ""
+            if case .string(let s)? = r["name"] { name = replaced(s) }
+            var count: Int?
+            if case .int(let c)? = r["count"] { count = c }
+            out.append(.init(id: SeriesID(raw: id), name: name, count: count, ticked: score))
+        }
+        return SeriesTickCounts(rows: out, raw: data)
     }
 
     /// `read_series` of `plan/review.py`: strict, and its errors quote nothing of the

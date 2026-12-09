@@ -67,15 +67,12 @@ struct ObjectDetail: View {
 
     private var answer: ProfileStatus.Answer {
         guard let m = model.marks, let ticked = m.ticked else { return model.fallback }
-        // A series kept from the snapshot because its count had not changed is "as of" the
-        // last full read, also when the rest was read just now (TickRefresh).
-        let kept = m.seriesFromSnapshot.contains(object.seriesID)
-        let when = kept ? m.ticksFullAt : (m.ticksLive ? nil : m.ticksReadAt ?? m.regionsReadAt)
-        let asOf = when.map {
+        // A series kept from the snapshot says when its list was read (ProfileMarks.asOf).
+        let asOf = m.asOf(series: object.seriesID).map {
             " (as of \($0.formatted(date: .abbreviated, time: .shortened)))"
         } ?? ""
         if ticked.contains(object.id) { return .yes("ticked" + asOf) }
-        if m.seriesNotRead.contains(object.seriesID) { return .notRead }
+        if !m.hasRead(series: object.seriesID) { return .notRead }
         return .no("not ticked" + asOf)
     }
 }

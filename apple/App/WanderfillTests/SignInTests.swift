@@ -77,6 +77,7 @@ private struct Stub: AccountReads {
     func whoami(_ token: Token) async throws(ReadFailure) -> Account { try answer.get() }
     func regionMarks(_ token: Token) async throws(ReadFailure) -> RegionMarks { throw .unavailable }
     func seriesTickCounts(_ token: Token) async throws(ReadFailure) -> [Int: Int]? { nil }
+    func listedSeries(_ token: Token) async -> Set<Int> { [] }
     func seriesTicks(_ token: Token, only: Set<Int>?) async throws(ReadFailure) -> SeriesTicks {
         throw .unavailable
     }

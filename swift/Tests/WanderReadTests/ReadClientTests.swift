@@ -42,6 +42,10 @@ struct MemoryClient: ReadClient {
         guard let index else { throw .unproven("series/get-list", "the answer has no 'data' list of series") }
         return SeriesIndex(rows: index)
     }
+    func seriesTickCounts() async throws(ReadError) -> SeriesTickCounts {
+        SeriesTickCounts(rows: [.init(id: SeriesID(raw: 1), name: "World Capitals", count: 211,
+                                      ticked: 1)])
+    }
     func series(_ id: SeriesID) async throws(ReadError) -> Series {
         if let kind = unread[id] { throw ReadError(kind, "V2/ series \(id.raw): no answer") }
         return Series(id: id, title: "World Capitals", items: [.init(id: 7, name: "Reykjavik")],

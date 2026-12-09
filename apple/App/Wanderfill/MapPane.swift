@@ -175,7 +175,8 @@ struct MapPane: UIViewRepresentable {
         // -- groups below z9, from the bundled file ------------------------------------------
 
         private static var groupPoints: [ObjectGroups.Point]?
-        private var groupsTicked: Set<Int>?? = .none
+        private struct GroupKey: Equatable { let ticked: Set<Int>?; let read: Set<Int>? }
+        private var groupsTicked: GroupKey?
         private var groupsBuilding = false
 
         private func addGroups(_ style: MLNStyle) {
@@ -243,27 +244,30 @@ struct MapPane: UIViewRepresentable {
                 format: "TERNARY(known == 0, %@, TERNARY(ticked == 1, %@, %@))", grey, sheet, ink)
             single.circleStrokeWidth = NSExpression(forConstantValue: 1.5)
             style.addLayer(single)
-            groupsTicked = .none
+            groupsTicked = nil
         }
 
         /// Fills the group source, and fills it again when the ticks change.
         func group(_ map: MLNMapView, _ marks: ProfileMarks?) {
-            let ticked = marks?.ticked
-            guard groupsTicked != .some(ticked), !groupsBuilding,
+            let key = GroupKey(ticked: marks?.ticked, read: marks?.seriesRead)
+
+            guard groupsTicked != key, !groupsBuilding,
                   map.style?.source(withIdentifier: "nm-groups") is MLNShapeSource else { return }
             groupsBuilding = true
             Task { @MainActor [weak self, weak map] in
                 if Self.groupPoints == nil {
                     Self.groupPoints = await ObjectGroups.load()?.points ?? []
                 }
-                var ticked = ticked
+                var ticked = key.ticked, read = key.read
                 #if DEBUG
                 // `-fakeTicks YES`: four objects in five ticked, to see the longest labels.
                 if UserDefaults.standard.bool(forKey: "fakeTicks") {
                     ticked = Set((Self.groupPoints ?? []).map(\.id).filter { $0 % 5 != 0 })
+                    read = nil
                 }
                 #endif
-                let data = await ObjectGroups.geoJSON(Self.groupPoints ?? [], ticked: ticked)
+                let data = await ObjectGroups.geoJSON(Self.groupPoints ?? [], ticked: ticked,
+                                                      read: read)
                 guard let self else { return }
                 groupsBuilding = false
                 guard let map, let source = map.style?.source(withIdentifier: "nm-groups")
@@ -271,7 +275,7 @@ struct MapPane: UIViewRepresentable {
                       let shape = try? MLNShape(data: data, encoding: String.Encoding.utf8.rawValue)
                 else { return }
                 source.shape = shape
-                groupsTicked = .some(ticked)
+                groupsTicked = key
                 // The marks may have changed while it was built.
                 group(map, parent.marks)
             }
@@ -308,9 +312,13 @@ struct MapPane: UIViewRepresentable {
                 unread.predicate = nil
                 return
             }
-            let tickedIDs = Array(tickedSet), notRead = Array(marks.seriesNotRead)
+            let tickedIDs = Array(tickedSet)
             let isTicked = NSPredicate(format: "id IN %@", tickedIDs.isEmpty ? [-1] : tickedIDs)
-            let isUnread = NSPredicate(format: "series_id IN %@", notRead.isEmpty ? [-1] : notRead)
+            // A series not among those read is "not read", whether its list failed or was
+            // never asked for (ProfileMarks.hasRead).
+            let read = marks.seriesRead
+            let isUnread = NSCompoundPredicate(notPredicateWithSubpredicate: NSPredicate(
+                format: "series_id IN %@", read.isEmpty ? [-1] : Array(read)))
             ticked.predicate = isTicked
             unread.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 isUnread, NSCompoundPredicate(notPredicateWithSubpredicate: isTicked)])

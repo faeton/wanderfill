@@ -174,6 +174,46 @@ func client(_ replies: [String: String]) -> (LiveReadClient, FakeTransport) {
     }
 }
 
+/// Every series' ticked count in one answer: `group=all`, as the site's Series page sends
+/// it, with the series `series/get-list` leaves out kept.
+@Test func everySeriesTickedCountInOneRead() async throws {
+    let (c, t) = client(["series/get-series-with-group": """
+    {"result":"OK","data":[
+     {"id":22,"name":"World Heritage Sites","count":1273,"count2":1273,"score":205,"new":0},
+     {"id":67,"name":"Culinary Delights","count":1234,"count2":1234,"score":60,"new":0},
+     {"id":-1,"name":"Top of the tops - by series","count":3073,"count2":3073,"score":0},
+     {"id":67,"name":"Culinary Delights","count":1234,"count2":1234,"score":60}]}
+    """])
+    let counts = try await c.seriesTickCounts()
+    #expect(t.sent == [.seriesTickCounts])
+    #expect(ReadEndpoint.seriesTickCounts.body == "group=all")
+    #expect(counts.rows.map(\.id.raw) == [22, 67, -1])
+    #expect(counts.ticked[SeriesID(raw: 22)] == 205 && counts.ticked[SeriesID(raw: -1)] == 0)
+    #expect(counts.rows.first?.count == 1273)
+}
+
+@Test(arguments: [
+    (#"{"result":"OK"}"#, "the answer has no 'data' list of series"),
+    (#"{"result":"OK","data":[]}"#, "the answer lists no series"),
+    (#"{"result":"OK","data":[{"id":1,"name":"Secret"}]}"#,
+     "data[0] is not a series with a whole-number 'id' and 'score'"),
+    (#"{"result":"OK","data":[{"id":"1","score":2}]}"#,
+     "data[0] is not a series with a whole-number 'id' and 'score'"),
+    (#"{"result":"OK","data":[{"id":1,"score":2},{"id":1,"score":3}]}"#,
+     "data has series 1 twice, with two counts"),
+])
+func aTickedCountThatDidNotArriveIsNotZero(_ answer: String, _ message: String) async {
+    let (c, _) = client(["series/get-series-with-group": answer])
+    do {
+        _ = try await c.seriesTickCounts()
+        Issue.record("read as counts: \(answer)")
+    } catch {
+        #expect(error.kind == .unproven)
+        #expect(error.message.hasSuffix(message), "\(error.message)")
+        #expect(!error.message.contains("Secret"))
+    }
+}
+
 /// The numbers are the profile page's own: read, never counted (AGENTS.md section 6b).
 @Test func theNumbersOfAProfile() async throws {
     let (c, t) = client(["profile/get-profile-data": """
@@ -241,7 +281,7 @@ func aProfileWithoutAHeadlineNumberIsAnErrorAndNotAZero(reply: String, message: 
         .status, .statusQuick, .settings, .profile(1), .regionsList, .megaregions, .slowApp,
         .visitedRegionIDs, .visitedDareIDs, .visitedCountryIDs, .regionsOfMega(1),
         .visitsToRegion(1), .regionAt(lat: 0, lon: 0), .kye, .tripsForYear(2024), .trip(1),
-        .seriesList, .seriesSingle(1, lang: "en"),
+        .seriesList, .seriesTickCounts, .seriesSingle(1, lang: "en"),
     ]
     let hints = ["add-", "update", "new-", "delete", "set-", "toggle"]
     for endpoint in all {
@@ -251,7 +291,7 @@ func aProfileWithoutAHeadlineNumberIsAnErrorAndNotAZero(reply: String, message: 
             #expect(!hints.contains { value.text.contains($0) }, "\(value.text)")
         }
     }
-    #expect(Set(all.map(\.action)).count == 18)
+    #expect(Set(all.map(\.action)).count == 19)
 }
 
 @Test func theClientDoesNotPrintItsToken() throws {

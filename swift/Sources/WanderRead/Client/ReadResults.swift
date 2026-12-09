@@ -176,6 +176,39 @@ public struct SeriesIndex: Sendable, Equatable {
     public subscript(id: SeriesID) -> Row? { rows.first { $0.id == id } }
 }
 
+/// Every series' ticked count, from `series/get-series-with-group` (`group=all`).
+public struct SeriesTickCounts: Sendable, Equatable {
+    public struct Row: Sendable, Equatable, Identifiable {
+        public let id: SeriesID
+        public let name: String
+        /// Objects in the series, as the page's "Total objects" says.
+        public let count: Int?
+        /// How many of them the account has ticked: the page's "205 / 1273".
+        public let ticked: Int
+
+        public init(id: SeriesID, name: String, count: Int? = nil, ticked: Int) {
+            self.id = id
+            self.name = name
+            self.count = count
+            self.ticked = ticked
+        }
+    }
+
+    /// In the server's order, each id once.
+    public let rows: [Row]
+    public let raw: JSONValue
+
+    public init(rows: [Row], raw: JSONValue = .null) {
+        self.rows = rows
+        self.raw = raw
+    }
+
+    /// Series id to ticked count.
+    public var ticked: [SeriesID: Int] {
+        Dictionary(rows.map { ($0.id, $0.ticked) }, uniquingKeysWith: { a, _ in a })
+    }
+}
+
 /// One series, from `/ajax/V2/` (`seriesSingle`): what is in it, and what is ticked.
 public struct Series: Sendable, Equatable, Identifiable {
     public struct Item: Sendable, Equatable, Identifiable {

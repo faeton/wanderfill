@@ -233,17 +233,30 @@ requests on the modern surface:
 - `series/get-series-groups` (no parameters) answers `{result, data}`, `data` a list of
   10 rows of `id` (int) and `name` (str): the page's groups (Milestones, All series,
   Wonders, Geography, Urban, Transport, Museums, …).
-- `series/get-series-with-group` fills the page's line for each series of a group: its
-  name, "Total objects: N", and "ticked / total" for the signed-in account (for example
-  205 / 1273 on World Heritage Sites). So one request carries every series' ticked count.
-  Sent with no parameters it answers `{result, result_description}`, an error: what the
-  page sends, and the keys of the answer, are **not recorded yet**. Read them from the
-  page's own script before asking it anything; do not guess.
+- `series/get-series-with-group` takes one field, `group`: the page sends a group's id,
+  or `all` for every series. Sent with no field it answers `{result,
+  result_description}`, an error. With `group=all` (2026-12-09, 13 KB) it answers
+  `{result, data}`, `data` a list of 76 rows; key names and types only: `id` (int),
+  `name` (str), `icon` (str), `app_icon` (str, an object on some rows), `new_icon` (str),
+  `count` (int, the series' objects), `count2` (int, equal to `count` on every row seen),
+  `new` (int) and `score` (int): **how many the signed-in account has ticked**. `score`
+  equalled the length of `/ajax/V2/` `visited` for World Capitals and Airlines, and not
+  for World Heritage Sites, where `visited` held 6 ids more than `score`: compare a count
+  with a count, never with a list's length.
+- The 76 rows are a superset of `series/get-list`'s 69: also -1 (Top of the tops),
+  71 (Milestones), 85 (Intangible Cultural Heritage), 15 (SISO), 16 (CHAD),
+  67 (Culinary Delights) and 69 (Virtual Travel). 16 and 67 have objects on the map, and
+  67's ticks are read by `seriesSingle` like any other's: a reader that takes its series
+  from `series/get-list` alone misses them and must not draw their objects as unticked.
+- Read by `series_tick_counts()` in Python and `ReadClient.seriesTickCounts()` in Swift,
+  both strict as the other reads are.
 
-What it is good for: knowing which series lists to read again. A series with 0 ticked
-needs no list read; one whose count has not changed since the last read probably has the
-same ticks, but **not certainly** (an untick and a tick in one series keep the count), so
-what is kept from before is labelled with the time it was read. It is never a basis for a
+What it is good for: knowing which series lists to read again. A series whose count has
+not changed since its list was last read probably has the same ticks, but **not
+certainly** (an untick and a tick in one series keep the count, and World Heritage Sites'
+`visited` held ids beyond its count), so what is kept from before is labelled with the
+time it was read, a full read follows within a day, and the owner can ask for one. A 0 is
+no exception: its list is read once and kept beside the 0, like any other. It is never a basis for a
 plan: a plan reads the lists themselves (§7 of AGENTS.md).
 
 The page also links `ajax/excel/` beside each series, a spreadsheet of one series: no

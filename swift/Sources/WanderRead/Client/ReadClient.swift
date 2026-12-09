@@ -41,6 +41,13 @@ public protocol ReadClient: Sendable {
     /// `series/get-list`: every series there is, with its name and how many objects it has.
     func seriesIndex() async throws(ReadError) -> SeriesIndex
 
+    /// `series/get-series-with-group` with `group=all`: how many objects of each series
+    /// the account has ticked, every series in one answer, including series that
+    /// `series/get-list` does not name. A count equal to an earlier one does not show that
+    /// the same objects are ticked (an untick and a tick keep it): it says which lists to
+    /// read again, and is never what a plan is made from or checked against.
+    func seriesTickCounts() async throws(ReadError) -> SeriesTickCounts
+
     /// `/ajax/V2/` `seriesSingle`: one series, its items and what is ticked in it.
     func series(_ id: SeriesID) async throws(ReadError) -> Series
 

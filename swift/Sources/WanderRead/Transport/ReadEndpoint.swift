@@ -26,6 +26,8 @@ enum ReadEndpoint: Sendable, Equatable {
     case tripsForYear(Int)
     case trip(Int)
     case seriesList
+    /// Every series' ticked count for the account, in one answer (the site's Series page).
+    case seriesTickCounts
     /// The legacy surface: `/ajax/V2/`, where the token goes in the body.
     case seriesSingle(Int, lang: String)
 
@@ -56,6 +58,7 @@ enum ReadEndpoint: Sendable, Equatable {
         case .tripsForYear: return "trips/get-trips-for-year-app"
         case .trip: return "trips/get-trip"
         case .seriesList: return "series/get-list"
+        case .seriesTickCounts: return "series/get-series-with-group"
         case .seriesSingle: return "V2/"
         }
     }
@@ -69,6 +72,8 @@ enum ReadEndpoint: Sendable, Equatable {
             return [("lat", .double(lat)), ("lng", .double(lon)), ("share", .int(0))]
         case .tripsForYear(let year): return [("year", .int(year))]
         case .trip(let id): return [("trip_id", .int(id))]
+        // What the page sends for its "All series" group: every series, 76 on 2026-12-09.
+        case .seriesTickCounts: return [("group", .text("all"))]
         case let .seriesSingle(id, lang):
             return [("action", .text("getData")), ("type", .text("seriesSingle")),
                     ("id", .int(id)), ("lang", .text(lang))]

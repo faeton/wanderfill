@@ -31,6 +31,7 @@ struct AccountSheet: View {
                         Text("Every plan is bound to this account. The profile, the numbers, "
                              + "Proof, History and Share come in a later build.")
                             .foregroundStyle(Brand.muted)
+                        seriesTicksLine
                     } else if forgot {
                         Text("The token was removed from this device.").bold()
                     }
@@ -62,6 +63,24 @@ struct AccountSheet: View {
             }
         }
         .tint(Brand.river)
+    }
+
+    /// When the series ticks were last read whole, and a way to read them all again: a
+    /// launch reads only the series whose ticked count changed (TickRefresh).
+    @ViewBuilder private var seriesTicksLine: some View {
+        if let m = model.marks, m.tickedBySeries != nil {
+            VStack(alignment: .leading, spacing: 6) {
+                if let full = m.ticksFullAt {
+                    Text("Series ticks: every list read \(full.formatted(date: .abbreviated, time: .shortened))"
+                         + (m.seriesFromSnapshot.isEmpty ? "."
+                            : "; \(m.seriesFromSnapshot.count) kept since, their counts unchanged."))
+                        .font(.callout).foregroundStyle(Brand.muted)
+                }
+                Button("Read every series again") { model.readEverySeriesAgain() }
+                    .disabled(model.marksReading == .ticks || model.marksReading == .regions)
+            }
+            .padding(.top, 4)
+        }
     }
 
     private var revokeNote: some View {

@@ -60,6 +60,32 @@ struct ProfileMarks: Sendable, Equatable, Codable {
     /// `ticksFullAt`, the last time every series was read.
     var seriesFromSnapshot: Set<Int> = []
     var ticksFullAt: Date?
+    /// Each series' ticked count when its list was read (TickRefresh compares with these).
+    var countsAtRead: [Int: Int]?
+
+    /// Whether a series' ticks were read. A series the reads never asked about is not
+    /// read either: on 2026-12-09 `series/get-list` left out seven series that have
+    /// ticks and objects on the map (Culinary Delights, 67, among them), and their objects
+    /// were drawn as not ticked (R8). Old snapshots know only `seriesNotRead`.
+    /// A snapshot written before 2026-12-09 cannot say which series its reader asked
+    /// about, so none counts as read: its ticks still show, and every other object is
+    /// "not read" until the next read.
+    func hasRead(series: Int) -> Bool { tickedBySeries?[series] != nil }
+
+    /// The series whose ticks were read; empty for an old snapshot (see `hasRead`).
+    var seriesRead: Set<Int> { tickedBySeries.map { Set($0.keys) } ?? [] }
+
+    /// When the list a series' ticks come from was read: kept with the series, so that a
+    /// list read in an earlier partial refresh says its own time, not the last full read's.
+    var seriesReadAt: [Int: Date]?
+
+    /// The time to show for a series' ticks, or nil when they were read at this launch.
+    func asOf(series: Int) -> Date? {
+        if seriesFromSnapshot.contains(series) {
+            return seriesReadAt?[series] ?? ticksFullAt ?? ticksReadAt
+        }
+        return ticksLive ? nil : (seriesReadAt?[series] ?? ticksReadAt ?? regionsReadAt)
+    }
     /// Series whose list did not arrive: their objects are "not read", not "not ticked".
     var seriesNotRead: Set<Int>
     var ticksReadAt: Date?
@@ -69,7 +95,7 @@ struct ProfileMarks: Sendable, Equatable, Codable {
 
     enum CodingKeys: String, CodingKey {
         case visitedRegions, regionNames, regionsReadAt, ticked, seriesNotRead, ticksReadAt
-        case tickedBySeries, seriesFromSnapshot, ticksFullAt
+        case tickedBySeries, seriesFromSnapshot, ticksFullAt, countsAtRead, seriesReadAt
     }
 
     init(visitedRegions: Set<Int>, regionNames: [Int: String], regionsReadAt: Date,
@@ -93,6 +119,8 @@ struct ProfileMarks: Sendable, Equatable, Codable {
         tickedBySeries = try c.decodeIfPresent([Int: Set<Int>].self, forKey: .tickedBySeries)
         seriesFromSnapshot = try c.decodeIfPresent(Set<Int>.self, forKey: .seriesFromSnapshot) ?? []
         ticksFullAt = try c.decodeIfPresent(Date.self, forKey: .ticksFullAt)
+        countsAtRead = try c.decodeIfPresent([Int: Int].self, forKey: .countsAtRead)
+        seriesReadAt = try c.decodeIfPresent([Int: Date].self, forKey: .seriesReadAt)
     }
 }
 
@@ -190,6 +218,13 @@ final class AppModel {
     private var marksTask: Task<Void, Never>?
 
     /// Shows the snapshot at once, then reads the regions and then the ticks again.
+    /// Every series read again, whatever the counts say: the counts cannot see an untick
+    /// and a tick in one series.
+    func readEverySeriesAgain() {
+        marks?.countsAtRead = nil
+        loadMarks()
+    }
+
     func loadMarks() {
         marksTask?.cancel()
         guard let account else { marks = nil; marksReading = .idle; return }
@@ -213,26 +248,44 @@ final class AppModel {
                 // One small read of every series' ticked count, where this build can ask it,
                 // then only the lists whose count changed (TickRefresh).
                 let counts = try? await reads.seriesTickCounts(token)
+                // A forgotten account or a newer read: send nothing more with this token.
+                try Task.checkCancellation()
                 let decision = TickRefresh.decide(counts: counts ?? nil,
+                                                  previousCounts: m.countsAtRead,
                                                   previous: m.tickedBySeries,
                                                   previousAt: m.ticksFullAt)
-                var bySeries = decision.known, notRead = Set<Int>()
+                var read: [Int: Set<Int>] = [:], notRead = Set<Int>()
                 if decision.read?.isEmpty != true {
-                    let ticks = try await reads.seriesTicks(token, only: decision.read)
-                    bySeries.merge(ticks.bySeries) { _, read in read }
+                    // With no counts, every series of `series/get-list` and every series
+                    // with objects on the map, which the list does not all name.
+                    let only = decision.read == nil
+                        ? await ObjectGroups.seriesOnMap().union(reads.listedSeries(token))
+                            .union((counts ?? nil).map { Set($0.keys) } ?? [])
+                        : decision.read
+                    try Task.checkCancellation()
+                    let ticks = try await reads.seriesTicks(token, only: only)
+                    read = ticks.bySeries
                     notRead = ticks.notRead
                 }
                 guard !Task.isCancelled, var done = marks else { return }
+                let settled = TickRefresh.settle(decision, read: read, counts: counts ?? nil,
+                                                 previousReadAt: m.seriesReadAt,
+                                                 previousFullAt: m.ticksFullAt)
+                let bySeries = settled.bySeries
                 done.tickedBySeries = bySeries
                 done.ticked = bySeries.values.reduce(into: Set<Int>()) { $0.formUnion($1) }
                 done.seriesNotRead = notRead
                 done.seriesFromSnapshot = decision.fromSnapshot
+                done.seriesReadAt = settled.readAt
+                done.countsAtRead = settled.countsAtRead
                 done.ticksReadAt = .now
                 if decision.read == nil || decision.fromSnapshot.isEmpty { done.ticksFullAt = .now }
                 done.ticksLive = true
                 marks = done
                 marksReading = .idle
                 MarksSnapshot.save(done, account.id)
+            } catch is CancellationError {
+                return
             } catch let error as KeychainError {
                 if !Task.isCancelled { marksReading = .failed("\(error)") }
             } catch let error as ReadFailure {
