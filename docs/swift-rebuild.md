@@ -2368,6 +2368,10 @@ Progress (2026-12-09, on dev, Linux): the first of the core, so that the Mac can
 - One deliberate difference: `_decimals` of a coordinate that is not finite is 0 in
   Swift, where Python's `Decimal` arithmetic raises. No input reaches it: two equal
   infinite coordinates in a row.
+- **`Visit` moved to WanderModel.** `plan/trips.py` compares a stay with the visits that
+  are there, and WanderReview may not depend on WanderRead (section 4.2), so the type
+  lives in the model now; WanderRead still names it `Visit`, and nothing that used it
+  changes.
 - **Still to do, in this order:** the track files (`sources/files.py`: CSV with Python's
   `csv` and `strptime`, GPX, GeoJSON), `normalize.py`, evidence grading, then
   `plan/trips.py` (runs, holds, flight days, boundaries), `plan/trip_list.py`,
