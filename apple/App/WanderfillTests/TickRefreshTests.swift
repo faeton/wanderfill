@@ -54,3 +54,13 @@ struct TickRefreshTests {
         #expect(s.readAt[22] == ten && s.readAt[3] == now && s.readAt[67] == nil)
     }
 }
+
+struct ObjectTextsTests {
+    @Test func htmlBecomesPlainTextAndANameAloneIsNothing() {
+        #expect(ObjectTexts.plain("<p>The 65m-tall Minaret&nbsp;of Jam.</p><p>Built c. 1190.</p>",
+                                  name: "Jam") == "The 65m-tall Minaret of Jam.\n\nBuilt c. 1190.")
+        #expect(ObjectTexts.plain("Santiago: La Chascona", name: "Santiago: La Chascona") == nil)
+        #expect(ObjectTexts.plain("Santiago Funicular - Chile", name: "Santiago Funicular") == nil)
+        #expect(ObjectTexts.plain("  ", name: "X") == nil && ObjectTexts.plain(nil, name: "X") == nil)
+    }
+}

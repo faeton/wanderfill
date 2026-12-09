@@ -74,13 +74,24 @@ struct LiveReads: AccountReads {
         let ids = only.map { o in all.filter(o.contains) + o.subtracting(all).sorted() } ?? all
         var bySeries: [Int: Set<Int>] = [:]
         var notRead = Set<Int>()
+        // Each list's catalogue text goes to the device's cache as it arrives (ObjectTexts).
         await withTaskGroup(of: (Int, Set<Int>?).self) { group in
             var next = ids.makeIterator()
             func add() -> Bool {
                 guard let id = next.next() else { return false }
                 group.addTask {
-                    do { return (id, try await client.series(SeriesID(raw: id)).ticked) }
-                    catch { return (id, nil) }
+                    do {
+                        let series = try await client.series(SeriesID(raw: id))
+                        var texts: [Int: ObjectText] = [:]
+                        for item in series.items {
+                            let d = ObjectTexts.plain(item.description, name: item.name)
+                            if d != nil || item.link != nil {
+                                texts[item.id] = ObjectText(description: d, link: item.link)
+                            }
+                        }
+                        ObjectTexts.save(id, texts)
+                        return (id, series.ticked)
+                    } catch { return (id, nil) }
                 }
                 return true
             }

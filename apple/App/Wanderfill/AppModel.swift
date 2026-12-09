@@ -258,10 +258,21 @@ final class AppModel {
                     .map { all in onMap.isEmpty ? all : all.filter { onMap.contains($0.key) } }
                 // A forgotten account or a newer read: send nothing more with this token.
                 try Task.checkCancellation()
-                let decision = TickRefresh.decide(counts: counts,
+                var decision = TickRefresh.decide(counts: counts,
                                                   previousCounts: m.countsAtRead,
                                                   previous: m.tickedBySeries,
                                                   previousAt: m.ticksFullAt)
+                // A kept series whose catalogue text is not on the device (a new build, or
+                // iOS emptied Caches) is read again, once, for its text (ObjectTexts).
+                let kept = decision.fromSnapshot
+                let noText = await Task.detached(priority: .utility) {
+                    kept.filter { !ObjectTexts.has($0) }
+                }.value
+                if !noText.isEmpty, decision.read != nil {
+                    decision.read?.formUnion(noText)
+                    decision.fromSnapshot.subtract(noText)
+                    for s in noText { decision.known[s] = nil }
+                }
                 var read: [Int: Set<Int>] = [:], notRead = Set<Int>()
                 if decision.read?.isEmpty != true {
                     // With no counts, every series of `series/get-list` and every series

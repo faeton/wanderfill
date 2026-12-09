@@ -257,7 +257,13 @@ enum Typed {
                 }
             } else {
                 names[number] = text
-                items.append(.init(id: number, name: text))
+                func words(_ key: String) -> String? {
+                    guard case .string(let s)? = r[key] else { return nil }
+                    let t = replaced(s).trimmingCharacters(in: .whitespacesAndNewlines)
+                    return t.isEmpty ? nil : t
+                }
+                items.append(.init(id: number, name: text, description: words("description"),
+                                   link: words("link")))
             }
         }
         return Series(id: id, title: replaced(title), items: items,

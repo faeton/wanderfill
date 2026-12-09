@@ -44,13 +44,26 @@ struct RegionDetail: View {
 struct ObjectDetail: View {
     @Environment(AppModel.self) private var model
     let object: SeriesObject
+    @State private var text: ObjectText?
+    @State private var expanded = false
 
     var body: some View {
         DetailBody(kind: object.seriesName.isEmpty ? "SERIES OBJECT" : object.seriesName.uppercased()) {
             Text(object.name.isEmpty ? "Object \(object.id)" : object.name)
                 .font(.title2.bold()).foregroundStyle(Brand.ink)
-            if !object.description.isEmpty && object.description != object.name {
+            if let about = text?.description {
+                Text(about)
+                    .foregroundStyle(Brand.ink)
+                    .lineLimit(expanded ? nil : 6)
+                    .onTapGesture { expanded.toggle() }
+            } else if !object.description.isEmpty && object.description != object.name {
                 Text(object.description).foregroundStyle(Brand.muted)
+            }
+            if let link = text?.link, let url = URL(string: link), url.scheme?.hasPrefix("http") == true {
+                Link(destination: url) {
+                    Label(url.host() ?? link, systemImage: "arrow.up.right.square")
+                        .font(.callout)
+                }
             }
             Divider()
             LabeledContent("On your profile") { ProfileStatus(answer: answer) }
@@ -62,6 +75,10 @@ struct ObjectDetail: View {
             Text("Being near an object is not a tick: ticks come from your answers after a "
                  + "trip, never from the map.")
                 .font(.footnote).foregroundStyle(Brand.muted)
+        }
+        .task(id: object.id) {
+            expanded = false
+            text = await ObjectTexts.text(object.id, series: object.seriesID)
         }
     }
 

@@ -215,10 +215,17 @@ public struct Series: Sendable, Equatable, Identifiable {
         /// The object's id: what a tick names, and what the `series2` tiles carry.
         public let id: Int
         public let name: String
+        /// The catalogue's text about the object, as sent (some of it HTML), when it has
+        /// any: a page of prose for World Heritage Sites, often the name again elsewhere.
+        public let description: String?
+        /// The catalogue's link, when it has one (a map, a guide, an official site).
+        public let link: String?
 
-        public init(id: Int, name: String) {
+        public init(id: Int, name: String, description: String? = nil, link: String? = nil) {
             self.id = id
             self.name = name
+            self.description = description
+            self.link = link
         }
     }
 

@@ -153,13 +153,16 @@ func client(_ replies: [String: String]) -> (LiveReadClient, FakeTransport) {
 @Test func oneSeriesItsItemsAndWhatIsTicked() async throws {
     let (c, t) = client(["V2/": """
     {"title":"World Capitals","score":1,"max":211,
-     "items2":[{"id":7,"name":"Reykjavik"},{"id":"8","name":"Oslo"}],"visited":["7"]}
+     "items2":[{"id":7,"name":"Reykjavik","description":"<p>A capital.</p>","link":" "},
+               {"id":"8","name":"Oslo"}],"visited":["7"]}
     """])
     let series = try await c.series(SeriesID(raw: 1))
     #expect(t.sent == [.seriesSingle(1, lang: "en")])
     #expect(series.title == "World Capitals" && series.items.map(\.id) == [7, 8])
     #expect(series.ticked == [7] && series.isTicked(7) && !series.isTicked(8))
     #expect(series.score == 1 && series.max == 211)
+    #expect(series.items[0].description == "<p>A capital.</p>" && series.items[0].link == nil)
+    #expect(series.items[1].description == nil)
 }
 
 @Test func aSeriesErrorQuotesNothingOfTheAnswer() async {
