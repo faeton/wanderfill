@@ -249,17 +249,33 @@ private struct ChooseStep: View {
 
 private struct PasteStep: View {
     let flow: SignInFlow
+    @State private var copied = false
+    static let snippet = "copy(localStorage.getItem('token'))"
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("On a computer, signed in on nomadmania.com, open the browser's console "
                      + "and run:")
-                Text("copy(localStorage.getItem('token'))")
-                    .font(.callout.monospaced()).lineLimit(1).minimumScaleFactor(0.5)
-                    .textSelection(.enabled)
-                    .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Brand.atlas, in: RoundedRectangle(cornerRadius: 8))
+                HStack(spacing: 8) {
+                    Text(Self.snippet)
+                        .font(.callout.monospaced()).lineLimit(1).minimumScaleFactor(0.5)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    // Copies the line, not a token: with Universal Clipboard it reaches the
+                    // computer's console.
+                    Button {
+                        UIPasteboard.general.string = Self.snippet
+                        copied = true
+                        Task { try? await Task.sleep(for: .seconds(2)); copied = false }
+                    } label: {
+                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel(copied ? "Copied" : "Copy the line")
+                }
+                .padding(.leading, 10)
+                .background(Brand.atlas, in: RoundedRectangle(cornerRadius: 8))
                 Text("That copies the token without showing it. With the same Apple Account "
                      + "on both, the clipboard reaches this device. Then press Paste. The "
                      + "clipboard is read once, when you press it, and cleared afterwards.")
