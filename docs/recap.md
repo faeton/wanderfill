@@ -362,16 +362,11 @@ slow iCloud export, and a twelve-second clip with one usable second.
 
 ## 13. Immich
 
-The second reader, after the first release. It fills the same index rows from Immich's
-API: time, EXIF, GPS, favorite, rating, people and face boxes, stacks, thumbnails and
-previews, original download, a video playback transcode. Its smart search finds themes by
-text. What it does not have, as far as the reviewers know (unverified against a server):
-aesthetic and curation scores, face quality and age, edit and share signals, a
-front-camera flag, the importer. So on Immich the score leans on favorites and ratings
-and on the owner's picks, or on a local model run over the previews.
-
-An Immich API key is a second credential and is kept as the token is: environment or a
-private `.env`, never on a command line, never in a file that is committed.
+Superseded by `docs/recap-sources.md`: Photos and Immich as read-only sources, the shared
+model with provenance, the capability matrix, identity across the two libraries, slow links,
+the cache, and the live checks a running Immich has to answer. An Immich API key is a second
+credential and is kept as the token is: environment or a private `.env`, never on a command
+line, never in a file that is committed.
 
 ## 14. Several years
 
