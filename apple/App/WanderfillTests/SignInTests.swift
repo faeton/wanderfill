@@ -75,7 +75,8 @@ private let made = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"  // made up, not a tok
 private struct Stub: AccountReads {
     let answer: Result<Account, ReadFailure>
     func whoami(_ token: Token) async throws(ReadFailure) -> Account { try answer.get() }
-    func marks(_ token: Token) async throws(ReadFailure) -> ProfileMarks { throw .unavailable }
+    func regionMarks(_ token: Token) async throws(ReadFailure) -> RegionMarks { throw .unavailable }
+    func seriesTicks(_ token: Token) async throws(ReadFailure) -> SeriesTicks { throw .unavailable }
     var isFake: Bool { false }
 }
 

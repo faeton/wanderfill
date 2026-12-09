@@ -42,32 +42,80 @@ struct SeriesObject: Hashable, Sendable {
     let longitude: Double
 }
 
-/// What the signed-in profile says, read once per launch for the map. Each part that could
-/// not be read is said so, never taken as empty (R8).
-struct ProfileMarks: Sendable, Equatable {
+/// What the signed-in profile says, for the map. Read in two steps, the regions first (a
+/// few requests) and then the ticks of every series (69 of them, slow on a phone), and kept
+/// on the device as a snapshot, so the next launch shows the last one at once, with its
+/// time, while it is read again. A snapshot is for looking at only: nothing is planned or
+/// checked against it. Each part not read is said so, never taken as empty (R8).
+struct ProfileMarks: Sendable, Equatable, Codable {
     var visitedRegions: Set<Int>
     var regionNames: [Int: String]
-    /// Ticked objects of every series that was read.
-    var ticked: Set<Int>
+    var regionsReadAt: Date
+    /// Ticked objects of every series that was read; nil until the ticks are read.
+    var ticked: Set<Int>?
     /// Series whose list did not arrive: their objects are "not read", not "not ticked".
     var seriesNotRead: Set<Int>
+    var ticksReadAt: Date?
+    /// False for a part that comes from the snapshot rather than from this launch.
+    var regionsLive = false
+    var ticksLive = false
+
+    enum CodingKeys: String, CodingKey {
+        case visitedRegions, regionNames, regionsReadAt, ticked, seriesNotRead, ticksReadAt
+    }
 }
 
-enum MarksState: Equatable, Sendable {
-    case signedOut
-    case loading
-    case loaded(ProfileMarks)
-    case failed(String)
-
-    var marks: ProfileMarks? { if case .loaded(let m) = self { m } else { nil } }
-}
-
-/// The area the map showed last, kept so that each map view opens where it was.
-struct MapArea: Equatable, Sendable {
+/// The area the map showed last, kept so that each map view opens where it was, also
+/// after the app is quit (11.2: "opens on the last place viewed").
+struct MapArea: Equatable, Sendable, Codable {
     var south: Double, west: Double, north: Double, east: Double
 
     /// The Baltic to the Balkans: where the app opens the first time.
     static let start = MapArea(south: 40, west: 8, north: 61, east: 34)
+
+    static func saved() -> MapArea {
+        guard let data = UserDefaults.standard.data(forKey: "exploreArea"),
+              let area = try? JSONDecoder().decode(MapArea.self, from: data) else { return .start }
+        return area
+    }
+
+    func save() {
+        if let data = try? JSONEncoder().encode(self) {
+            UserDefaults.standard.set(data, forKey: "exploreArea")
+        }
+    }
+}
+
+/// What is being read for the map now.
+enum MarksReading: Equatable, Sendable {
+    case idle
+    case regions
+    case ticks
+    case failed(String)
+}
+
+/// The snapshot of `ProfileMarks`, one file per account, readable only while unlocked.
+enum MarksSnapshot {
+    private static func url(_ account: Int) -> URL? {
+        guard let dir = FileManager.default.urls(for: .applicationSupportDirectory,
+                                                 in: .userDomainMask).first else { return nil }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("marks-\(account).json")
+    }
+
+    static func load(_ account: Int) -> ProfileMarks? {
+        guard let url = url(account), let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(ProfileMarks.self, from: data)
+    }
+
+    static func save(_ marks: ProfileMarks, _ account: Int) {
+        guard let url = url(account), let data = try? JSONEncoder().encode(marks) else { return }
+        try? data.write(to: url, options: [.atomic, .completeFileProtection])
+    }
+
+    static func forget(_ account: Int) {
+        if let url = url(account) { try? FileManager.default.removeItem(at: url) }
+    }
 }
 
 @MainActor
@@ -75,12 +123,13 @@ struct MapArea: Equatable, Sendable {
 final class AppModel {
     var tab: Tab = .map
     var pick: MapPick?
-    var marks: MarksState = .signedOut
+    var marks: ProfileMarks?
+    var marksReading: MarksReading = .idle
     /// Bumped to fly the map to `here`.
     var flyRequest = 0
     var here: CLLocationCoordinate2D?
     let location = LocationAsk()
-    var exploreArea: MapArea = .start
+    var exploreArea: MapArea = .saved() { didSet { exploreArea.save() } }
     var signInShown = false
     var accountShown = false
     /// The signed-in account, from the Keychain item's attributes. Nil when signed out.
@@ -109,26 +158,51 @@ final class AppModel {
 
     private var marksTask: Task<Void, Never>?
 
-    /// Reads the visited regions, the region names and every series' ticks for the map.
+    /// Shows the snapshot at once, then reads the regions and then the ticks again.
     func loadMarks() {
         marksTask?.cancel()
-        guard account != nil else { marks = .signedOut; return }
-        marks = .loading
+        guard let account else { marks = nil; marksReading = .idle; return }
+        if marks == nil { marks = MarksSnapshot.load(account.id) }
+        marksReading = .regions
         let tokens = self.tokens, reads = self.reads
         marksTask = Task {
-            let result: MarksState
             do {
-                guard let token = try tokens.token() else { marks = .signedOut; return }
-                result = .loaded(try await reads.marks(token))
+                guard let token = try tokens.token() else { marks = nil; marksReading = .idle; return }
+                let regions = try await reads.regionMarks(token)
+                guard !Task.isCancelled else { return }
+                var m = marks ?? ProfileMarks(visitedRegions: [], regionNames: [:],
+                                              regionsReadAt: .now, ticked: nil,
+                                              seriesNotRead: [], ticksReadAt: nil)
+                m.visitedRegions = regions.visited
+                m.regionNames = regions.names
+                m.regionsReadAt = .now
+                m.regionsLive = true
+                marks = m
+                marksReading = .ticks
+                let ticks = try await reads.seriesTicks(token)
+                guard !Task.isCancelled, var done = marks else { return }
+                done.ticked = ticks.ticked
+                done.seriesNotRead = ticks.notRead
+                done.ticksReadAt = .now
+                done.ticksLive = true
+                marks = done
+                marksReading = .idle
+                MarksSnapshot.save(done, account.id)
             } catch let error as KeychainError {
-                result = .failed("\(error)")
+                if !Task.isCancelled { marksReading = .failed("\(error)") }
             } catch let error as ReadFailure {
-                result = .failed(error.sentence)
+                if !Task.isCancelled { marksReading = .failed(error.sentence) }
             } catch {
-                result = .failed("could not be read")
+                if !Task.isCancelled { marksReading = .failed("could not be read") }
             }
-            if !Task.isCancelled { marks = result }
         }
+    }
+
+    /// The status of a region or an object when the map has no marks.
+    var fallback: ProfileStatus.Answer {
+        if account == nil { return .signIn }
+        if case .failed = marksReading { return .notRead }
+        return .reading
     }
 
     /// "Around me": asks for location when in use, on the press only, then flies there.

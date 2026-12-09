@@ -191,7 +191,14 @@ struct MapPane: UIViewRepresentable {
             let regions = Array(marks.visitedRegions)
             visited.predicate = regions.isEmpty ? Self.none
                 : NSPredicate(format: "$featureIdentifier IN %@", regions)
-            let tickedIDs = Array(marks.ticked), notRead = Array(marks.seriesNotRead)
+            // Until the ticks are read, every object is "not read", not "not ticked".
+            guard let tickedSet = marks.ticked else {
+                ticked.predicate = Self.none
+                open.predicate = Self.none
+                unread.predicate = nil
+                return
+            }
+            let tickedIDs = Array(tickedSet), notRead = Array(marks.seriesNotRead)
             let isTicked = NSPredicate(format: "id IN %@", tickedIDs.isEmpty ? [-1] : tickedIDs)
             let isUnread = NSPredicate(format: "series_id IN %@", notRead.isEmpty ? [-1] : notRead)
             ticked.predicate = isTicked

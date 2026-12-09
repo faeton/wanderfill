@@ -75,6 +75,8 @@ struct AccountSheet: View {
     private func forget() {
         do {
             try model.tokens.forget()
+            if let id = model.account?.id { MarksSnapshot.forget(id) }
+            model.marks = nil
             forgetError = nil
             forgot = true
             model.loadAccount()

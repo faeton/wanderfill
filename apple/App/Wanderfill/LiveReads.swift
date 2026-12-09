@@ -23,17 +23,29 @@ struct LiveReads: AccountReads {
         }
     }
 
-    /// Visited regions and the catalogue must both arrive, or nothing is shown. Each series
-    /// is read on its own, four at a time; one that fails is named in `seriesNotRead`.
-    func marks(_ token: Token) async throws(ReadFailure) -> ProfileMarks {
+    /// Visited regions and the catalogue must both arrive, or nothing is shown.
+    func regionMarks(_ token: Token) async throws(ReadFailure) -> RegionMarks {
+        do {
+            let client = try LiveReadClient(token: token.reveal())
+            async let visited = client.visitedRegionIDs()
+            async let catalogue = client.regionCatalogue()
+            let (v, c) = try await (visited, catalogue)
+            var names: [Int: String] = [:]
+            for (id, region) in c.regions { if let n = region.name { names[id.raw] = n } }
+            return RegionMarks(visited: Set(v.map(\.raw)), names: names)
+        } catch let error as ReadError {
+            throw Self.failure(error)
+        } catch {
+            throw .failed
+        }
+    }
+
+    /// Each series is read on its own, four at a time, as the CLI reads; one that fails is in `notRead`.
+    func seriesTicks(_ token: Token) async throws(ReadFailure) -> SeriesTicks {
         let client: LiveReadClient
-        let visited: Set<RegionID>
-        let catalogue: RegionCatalogue
         let index: SeriesIndex
         do {
             client = try LiveReadClient(token: token.reveal())
-            visited = try await client.visitedRegionIDs()
-            catalogue = try await client.regionCatalogue()
             index = try await client.seriesIndex()
         } catch {
             throw Self.failure(error)
@@ -58,10 +70,7 @@ struct LiveReads: AccountReads {
                 _ = add()
             }
         }
-        var names: [Int: String] = [:]
-        for (id, region) in catalogue.regions { if let n = region.name { names[id.raw] = n } }
-        return ProfileMarks(visitedRegions: Set(visited.map(\.raw)), regionNames: names,
-                            ticked: ticked, seriesNotRead: notRead)
+        return SeriesTicks(ticked: ticked, notRead: notRead)
     }
 
     /// The ids in `series/get-list`'s `data` rows (keys recorded in docs/nomadmania-api.md).

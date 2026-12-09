@@ -28,15 +28,18 @@ enum ReadFailure: Error, Equatable {
 protocol AccountReads: Sendable {
     /// `user/status-quick`, as `wanderfill whoami` asks it: the account the token belongs to.
     func whoami(_ token: Token) async throws(ReadFailure) -> Account
-    /// The visited regions, the catalogue's names and every series' ticks, for the map.
-    func marks(_ token: Token) async throws(ReadFailure) -> ProfileMarks
+    /// The visited regions and the catalogue's names, for the map.
+    func regionMarks(_ token: Token) async throws(ReadFailure) -> RegionMarks
+    /// Every series' ticks, for the map; a series that did not arrive is in `notRead`.
+    func seriesTicks(_ token: Token) async throws(ReadFailure) -> SeriesTicks
     /// Whether these answers are made up. Shown wherever an answer is.
     var isFake: Bool { get }
 }
 
 struct UnavailableReads: AccountReads {
     func whoami(_ token: Token) async throws(ReadFailure) -> Account { throw .unavailable }
-    func marks(_ token: Token) async throws(ReadFailure) -> ProfileMarks { throw .unavailable }
+    func regionMarks(_ token: Token) async throws(ReadFailure) -> RegionMarks { throw .unavailable }
+    func seriesTicks(_ token: Token) async throws(ReadFailure) -> SeriesTicks { throw .unavailable }
     var isFake: Bool { false }
 }
 
@@ -46,8 +49,11 @@ struct FakeReads: AccountReads {
         try? await Task.sleep(for: .milliseconds(600))
         return Account(id: 0, name: "Fake account")
     }
-    func marks(_ token: Token) async throws(ReadFailure) -> ProfileMarks {
-        ProfileMarks(visitedRegions: [], regionNames: [:], ticked: [], seriesNotRead: [])
+    func regionMarks(_ token: Token) async throws(ReadFailure) -> RegionMarks {
+        RegionMarks(visited: [], names: [:])
+    }
+    func seriesTicks(_ token: Token) async throws(ReadFailure) -> SeriesTicks {
+        SeriesTicks(ticked: [], notRead: [])
     }
     var isFake: Bool { true }
 }
@@ -65,3 +71,6 @@ enum Reads {
 /// The app's `Account` under a name the core's own `Account` (and its `Wanderfill` enum)
 /// cannot shadow, for LiveReads.swift.
 typealias AppAccount = Account
+
+struct RegionMarks: Sendable { let visited: Set<Int>; let names: [Int: String] }
+struct SeriesTicks: Sendable { let ticked: Set<Int>; let notRead: Set<Int> }

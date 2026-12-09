@@ -21,12 +21,12 @@ struct RegionDetail: View {
 
     var body: some View {
         DetailBody(kind: "REGION") {
-            Text(model.marks.marks?.regionNames[id] ?? "Region \(id)")
+            Text(model.marks?.regionNames[id] ?? "Region \(id)")
                 .font(.title2.bold()).foregroundStyle(Brand.ink)
             Text("region \(id)").font(.caption.monospaced()).foregroundStyle(Brand.muted)
             Divider()
             LabeledContent("On your profile") { ProfileStatus(answer: answer) }
-            if case .loaded(let m) = model.marks, !m.visitedRegions.contains(id) {
+            if let m = model.marks, !m.visitedRegions.contains(id) {
                 Text("A region whose only visit is a transit is not marked.")
                     .font(.footnote).foregroundStyle(Brand.muted)
             }
@@ -34,12 +34,9 @@ struct RegionDetail: View {
     }
 
     private var answer: ProfileStatus.Answer {
-        switch model.marks {
-        case .signedOut: .signIn
-        case .loading: .reading
-        case .failed: .notRead
-        case .loaded(let m): m.visitedRegions.contains(id) ? .yes("marked visited") : .no("not marked")
-        }
+        guard let m = model.marks else { return model.fallback }
+        let asOf = m.regionsLive ? "" : " (as of \(m.regionsReadAt.formatted(date: .abbreviated, time: .shortened)))"
+        return m.visitedRegions.contains(id) ? .yes("marked visited" + asOf) : .no("not marked" + asOf)
     }
 }
 
@@ -69,15 +66,11 @@ struct ObjectDetail: View {
     }
 
     private var answer: ProfileStatus.Answer {
-        switch model.marks {
-        case .signedOut: .signIn
-        case .loading: .reading
-        case .failed: .notRead
-        case .loaded(let m):
-            if m.ticked.contains(object.id) { .yes("ticked") }
-            else if m.seriesNotRead.contains(object.seriesID) { .notRead }
-            else { .no("not ticked") }
-        }
+        guard let m = model.marks, let ticked = m.ticked else { return model.fallback }
+        let asOf = m.ticksLive ? "" : " (as of \((m.ticksReadAt ?? m.regionsReadAt).formatted(date: .abbreviated, time: .shortened)))"
+        if ticked.contains(object.id) { return .yes("ticked" + asOf) }
+        if m.seriesNotRead.contains(object.seriesID) { return .notRead }
+        return .no("not ticked" + asOf)
     }
 }
 
@@ -186,7 +179,10 @@ struct MapChrome: View {
         }
         .padding(.horizontal, 12)
         HStack {
-            AroundMeNote()
+            VStack(alignment: .leading, spacing: 8) {
+                MarksBanner()
+                AroundMeNote()
+            }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 12)
@@ -224,18 +220,67 @@ private struct AroundMeNote: View {
     }
 }
 
-/// "Around me", in the map's bottom-trailing corner (the owner, 2026-12-09).
+/// "Around me", in the map's bottom-trailing corner (the owner, 2026-12-09). Round and of
+/// the system's glass, as the tab bar beside it is on the folded Duo, 48 pt as it is wide.
 struct LocateButton: View {
+    @Environment(AppModel.self) private var model
+    static let size: CGFloat = 48
+
+    var body: some View {
+        let button = Button { model.aroundMe() } label: {
+            Image(systemName: model.location.status == .allowed ? "location.fill" : "location")
+                .font(.title3.weight(.medium))
+                .frame(width: Self.size, height: Self.size)
+                .contentShape(Circle())
+        }
+        .foregroundStyle(Brand.river)
+        .accessibilityLabel("Around me")
+        if #available(iOS 26, *) {
+            button.glassEffect(.regular.interactive(), in: Circle())
+        } else {
+            button.background(.regularMaterial, in: Circle())
+                .overlay(Circle().stroke(Brand.contour))
+        }
+    }
+}
+
+/// A grey line while the profile is read for the map, and when it could not be: then the
+/// map shows no visited fill and no ticks, and says why instead of looking empty (R8).
+private struct MarksBanner: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Button { model.aroundMe() } label: {
-            Image(systemName: model.location.status == .allowed ? "location.fill" : "location")
-                .font(.title3).frame(width: 44, height: 44)
+        let time = { (d: Date) in d.formatted(date: .abbreviated, time: .shortened) }
+        switch model.marksReading {
+        case .regions:
+            if let m = model.marks, !m.regionsLive {
+                line("Your profile as of \(time(m.regionsReadAt)); reading it again…", retry: false)
+            } else {
+                line("Reading your profile…", retry: false)
+            }
+        case .ticks: line("Reading your series ticks…", retry: false)
+        case .failed(let why):
+            if let m = model.marks {
+                line("Not read now (\(why)). Showing your profile as of \(time(m.regionsReadAt)).",
+                     retry: true)
+            } else {
+                line("Your profile was not read: \(why).", retry: true)
+            }
+        case .idle: EmptyView()
         }
-        .foregroundStyle(Brand.river)
-        .background(Brand.sheet, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Brand.contour))
-        .accessibilityLabel("Around me")
+    }
+
+    private func line(_ text: String, retry: Bool) -> some View {
+        HStack(spacing: 10) {
+            if !retry { ProgressView().controlSize(.small) }
+            Text(text).font(.footnote).foregroundStyle(Brand.muted)
+            if retry {
+                Button("Try again") { model.loadMarks() }.font(.footnote.bold())
+                    .foregroundStyle(Brand.river)
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background(Brand.sheet, in: Capsule())
+        .overlay(Capsule().stroke(Brand.contour))
     }
 }

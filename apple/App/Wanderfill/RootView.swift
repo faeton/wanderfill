@@ -136,6 +136,8 @@ struct CornerControl<Control: View>: View {
     /// The folded Duo's tab bar, two items stacked in the side column: about 133 pt from the
     /// window's bottom, measured on the simulator (2026-12-09).
     static var columnTabBar: CGFloat { 140 }
+    /// Its centre's distance from the window's trailing edge, measured on the device.
+    static var columnTabBarCentre: CGFloat { 48 }
 
     var body: some View {
         GeometryReader { g in
@@ -145,12 +147,15 @@ struct CornerControl<Control: View>: View {
 
     private func point(_ g: GeometryProxy) -> CGPoint {
         let inset = g.safeAreaInsets
-        let half: CGFloat = 22, gap: CGFloat = 12
+        let half: CGFloat = 24, gap: CGFloat = 12
         var p: CGPoint
         if model.chrome == .bottomTrailing && inset.trailing >= 2 * half + 8 {
             let floor = aboveTabs ? Self.columnTabBar + gap : max(34, gap)
-            p = CGPoint(x: g.size.width + inset.trailing / 2,
-                        y: g.size.height + inset.bottom - floor - half)
+            // Centred on the tab bar's pill, which sits 48 pt from the window's edge rather
+            // than at the column's middle (the owner's Duo, 2026-12-09).
+            let x = aboveTabs ? g.size.width + inset.trailing - Self.columnTabBarCentre
+                              : g.size.width + inset.trailing / 2
+            p = CGPoint(x: x, y: g.size.height + inset.bottom - floor - half)
         } else {
             p = CGPoint(x: g.size.width - gap - half, y: g.size.height - gap - half)
         }
@@ -254,7 +259,7 @@ struct ExploreMap: View {
 
     var body: some View {
         @Bindable var model = model
-        MapPane(area: $model.exploreArea, pick: $model.pick, marks: model.marks.marks,
+        MapPane(area: $model.exploreArea, pick: $model.pick, marks: model.marks,
                 flyRequest: model.flyRequest, here: model.here,
                 showsUser: model.location.status == .allowed, coveredBottom: coveredBottom)
     }
