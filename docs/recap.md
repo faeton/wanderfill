@@ -1,6 +1,7 @@
 # Recap: a year of travel as films and carousels
 
-Status: design and ideas, 2026-12-09. Nothing here is built. The plan was reviewed by
+Status: design and ideas, 2026-12-09. Nothing in the package is built yet; a first
+prototype ran against one real library the same day, and section 18 is what it taught. The plan was reviewed by
 Codex, Grok and agy the same day (advisory only); where they changed it, or disagreed,
 is in section 16. Every Photos.sqlite table and column named below that
 `sources/photos_app.py` does not already read is **unverified**: it comes from memory and
@@ -472,3 +473,71 @@ Open, to settle by watching the rehearsal:
    analyses the new photos, re-index, a last sitting of picks, export, render, watch,
    post.
 9. Later: Live Photos and clips, blur, a second language, Immich, the multi-year film.
+
+## 18. What the first prototype taught (2026-12-09)
+
+A one-off prototype (kept out of the repository: it holds one person's places and faces)
+made a year film from a real library: about a hundred picks, 50 stories, a dozen ways to
+cut them, and a lab of effects. What it settled, and what it changed in this design:
+
+**Selection and the picker**
+- Thumbnails are enough to choose from. Originals are fetched only for picks, through
+  Photos (`export … with using originals` for the Live pair, without for the edited
+  full-size still): about one a minute when they live only in iCloud, so a queue that
+  runs unattended.
+- Every action is appended to a log and replayed; a card has a stable id. Indexing
+  cards by position swapped picks between neighbours once the page re-sorted.
+- A label comes from the photo, never from Photos' trip: its "World Trip" lumps
+  continents. Photos' own reverse geocode on the asset is good but has holes (no GPS,
+  places Apple does not geocode, regions it files under another country); a small
+  hand table, a bounding box or the same day's other photos fill them, marked as
+  guesses, and the owner can correct any card.
+- Framing is per pick and per aspect (9:16, 4:5, 1:1, 16:9): crop with position and
+  zoom, or whole over a blurred copy.
+
+**Pictures and motion**
+- Photos' stills are Display P3; converted to sRGB, or the video looks washed out.
+- A Live Photo should land on its key moment: the clip's still-image-time is a
+  one-sample metadata track. Play up to it, crossfade into the full-size still at the
+  clip's tighter (stabilised) crop, ease out to the whole still, hold. A still with no
+  motion holds longer.
+- Text, flags and timelines stay inside a safe band clear of each app's buttons.
+
+**Cuts that worked**
+- One photo per beat (0.5 s at 120 BPM) through every pick, and the same at two beats
+  (a Reel, not a Story). A year in parts posted in order, each part on the same
+  full-year line. Seasons; twelve months with several photos a month; stills and
+  motion versions of the same year.
+- A semi-transparent year line on top: months, a mark where each new place first
+  appears, a playhead that moves on cuts.
+- Text behind the person (Apple Vision's subject mask on the Mac), used only where the
+  word stays three-quarters readable.
+- The owner's face held at the same eye positions in every shot and morphed from face
+  to face along Vision's 76 landmarks (Photos' "me" person chooses the face).
+- A globe: hops between places that zoom with distance, and a globe on every frame with
+  a dot that never stops (straight in latitude for a north-to-south film: a great
+  circle can pass further north than either end).
+- A 2.5D "subject pop" works only after the person's area in the background is filled
+  from the scenery; otherwise a second hand or head shows.
+
+**Cuts that did not**: one photo per continent, postcards of every country, one hour of
+the day, first and last, a few photos held long. Multi-country trip stories belong to a
+**trip recap**, a separate product made on request, not to the year recap.
+
+**The unit is not always a country.** Most people do not visit thirty countries a year.
+What changes between shots, and what labels, marks and hops count, has to be chosen per
+person and scope: countries, regions, cities, people, seasons, themes, trips.
+
+**One pipeline, many outputs.** Scope (year, trip, any range) → picks (made once) →
+framing per aspect → cut templates → platform presets (Stories, Reels, Shorts, TikTok:
+length, safe areas, cover, music) → render. For trips still being planned, the same
+pipeline says what to shoot: Live on, a portrait with room above the head, one wide shot
+per place, a selfie in the same framing at each stop.
+
+**Renderers.** Python with ffmpeg (`xfade`) and GLSL transitions on the GPU (moderngl
+and the MIT gl-transitions shaders, no browser) covers cuts, transitions and overlays
+with no licence question. Remotion made the best motion graphics (route map, globe,
+animated labels) but is free only for individuals and companies of up to three people,
+and its licence changes again in 5.0: fine on an owner's own machine, a question for a
+feature others run. Revideo and Motion Canvas are MIT alternatives.
+
