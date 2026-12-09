@@ -306,22 +306,67 @@ names, keys or images: this repository is public.
 
 | # | Answer | How measured | Date |
 |---|---|---|---|
-| L0 | | | |
-| L1 | | | |
-| L2 | | | |
-| L3 | | | |
-| L4 | | | |
-| L5 | | | |
-| L6 | | | |
-| L7 | | | |
-| L8 | | | |
-| L9 | | | |
-| L10 | | | |
-| L11 | | | |
-| L12 | | | |
-| L13 | | | |
-| L14 | | | |
+| L0 | Immich **v3.3.1** (history: 2.7.5 → 3.0.2 → 3.3.1). The matching OpenAPI spec is served by the server at `GET /api/spec.json` (≈534 kB, `info.version` 3.3.1; paths listed without the `/api` prefix). One user, one external library. | `/api/server/version`, `/api/server/about`, `/api/server/version-history`, `/api/spec.json`; every endpoint and parameter below taken from that spec | 2026-12-09 |
+| L1 | All three come back. `fileCreatedAt` (`…Z`) is the capture instant: equal to `exifInfo.dateTimeOriginal` for 27,252 of 27,252 assets in 2025. `dateTimeOriginal` is always rendered in UTC as `…+00:00`, with 0–3 fractional digits. `localDateTime` is the **wall clock written with a `Z` suffix** (not an instant): `localDateTime − fileCreatedAt` is a whole number of quarter hours for every asset, 0 for 14%. `exifInfo.timeZone` filled for **92.1%** (2025) / **95.6%** (2026 so far), as an IANA zone (~53%), `UTC±H[H][:MM]` (~39%) or null; `dateTimeOriginal` filled for 100% / 99.98%. | full 2025 pass of `POST /api/search/metadata` (`withExif`), value shapes counted; fill rates by `SELECT` on `asset_exif` | 2026-12-09 |
+| L2 | `size` max **1000** (1001 → 400). Two pagination styles: legacy top-level fields + `page` (deprecated in v3.2.0) return `nextPage` and no cursor; the new `filter` object (e.g. `takenAt: {gte, lt}`) + `orderBy: {field, direction}` returns `nextCursor`. A year (27,252 assets) = 28 pages of 1000: page median **107 ms**, p95 138 ms, 1.37 MB raw / **134 kB gzip** per page (server honours `Accept-Encoding: gzip`, ~10×); whole year 37.3 MB raw / **3.7 MB gzip**, 3.0–3.2 s. Fields per item: `checksum`, `isEdited`, `livePhotoVideoId`, `visibility`, `duplicateId`, `isOffline`, `isTrashed`, `width`/`height`, `duration` (integer, ms), `originalPath`, `thumbhash`, `people` (empty unless `withPeople`), and `exifInfo.rating` (present, nullable). **No stack field** in search results, even with `withStacked: true` (only `GET /api/assets/{id}` has `stack`). No checksum algorithm anywhere in the API. Hidden assets (Live motion parts) are included by default. | `POST /api/search/metadata`, one keep-alive connection; full 2025 at size 250 (110 pages) and 1000 (28 pages), gzip on and off, n = page count | 2026-12-09 |
+| L3 | **No bulk face path for an API key.** `withPeople` on search and `people` on `GET /api/assets/{id}` give persons without boxes; `GET /api/people` has no boxes; the sync stream has boxes (`AssetFacesV1/V3`) but refuses API keys (403). Boxes only per asset: `GET /api/faces?id=<asset>` (median 5 ms, p95 11 ms, ~540 B; 169 req/s at concurrency 1, 1,235 req/s at 8). `filter.hasPeople` narrows a year to the assets that have faces (5,897 of 27,252 in 2025). Units: **integer pixels of the oriented preview**, origin **top-left**, `boundingBoxX1/Y1/X2/Y2` with `imageWidth`/`imageHeight` = the preview size (e.g. 1440×1920 for a portrait whose EXIF is 4032×3024, orientation 6). Box drawn on the preview: lands on the face. | one orientation-6 portrait with one face: preview from `/api/assets/{id}/thumbnail?size=preview`, box from `/api/faces`, drawn and inspected, image deleted; timings over 200 (c=1) and 400 (c=8) assets | 2026-12-09 |
+| L4 | The editor exists (`/api/assets/{id}/edits`, Beta since v2.5.0), but **0 assets** have `isEdited` and `asset_edit` is empty, so edit-vs-original could not be observed. From the spec and the server code: `GET /api/assets/{id}/original` and `/thumbnail` take `edited` (boolean); the **default is the original** (`edited ?? false`), `edited=true` returns the edited file if there is one, and a shared-link session always gets the edit. For an unedited asset all three variants return identical bytes. Thumbnails and previews also default to the unedited rendition. | `/api/server/features`, `/api/system-config` (GET), `/api/assets/{id}/edits`, three original downloads compared by SHA-256; server source read in the container, read-only | 2026-12-09 |
+| L5 | Still → motion via `livePhotoVideoId`; the motion part is a separate `VIDEO` asset with `visibility: hidden`. The motion file **keeps the timed metadata**: four `mebx` data tracks, two with one sample, and the `com.apple.quicktime.still-image-time` key (plus `live-photo-still-image-transform`). API original, `/video/playback` and the on-disk original are **byte-identical** (no transcode for this one). 4,735 Live pairs in 2025, 9,981 in 2026 so far. | one HEVC `.MOV` pair: `ffprobe` of the API download and of the on-disk original (`cmp` identical), keys found in the file | 2026-12-09 |
+| L6 | `/video/playback` returns the transcode when one exists, else the **original file**. 2025 timeline videos: 5,189 with a transcode, 1,414 without (playback = original). Transcode settings: `transcode: required`, h264, **720p**, crf 23, HDR tone-mapped (hable). Sample: 98.5 MB HEVC 2160p 10-bit original → 16.7 MB h264 720×1280 8.3 Mb/s playback, rotation applied. **Range: 206** on both original and playback, suffix ranges too. Server-side throughput ~480–620 MB/s. | one 16 s phone video: 1 MiB range and suffix range on both endpoints, full playback ×3, full original ×1, `ffprobe`; transcode counts by `SELECT` | 2026-12-09 |
+| L7 | Thumbnail: **WebP**, short edge 250, ~15 kB. Preview: **JPEG**, short edge **1440** (long edge 1920 for 4:3; smaller originals stay smaller), ~340 kB, **ICC tagged; library colourspace is Display P3**. `size=fullsize` → 302 to the original (fullsize generation is off). Server side, keep-alive: thumbnail c=1 median 3 ms (333 req/s), c=4 4 ms (751 req/s), c=8 6 ms p95 8 ms (1,233 req/s); preview c=1 4 ms (235 req/s, 87 MB/s), c=4 8 ms (461 req/s), c=8 6 ms p95 9 ms (1,191 req/s, 434 MB/s). Server is not the bottleneck at 8. | `/api/assets/{id}/thumbnail?size=…`, `http.client` keep-alive, one connection per worker, 80 distinct assets per run (n=80 each), sizes by decoding 120 samples | 2026-12-09 |
+| L8 | Yes: `filter.updatedAt` (and deprecated `updatedAfter`) both work and agree with the DB (6,680 assets in 7 days, 0.3 s). But **`asset.updatedAt` does not move when EXIF, faces or album membership change**: 104,473 assets have EXIF updated >1 day after the asset row, 44,273 have newer faces, 84,580 album links are newer. Trashed assets: `filter.trashedAt` / `isTrashed`; 0 in trash now (trash 30 days). **Hard deletions are invisible to an API key**: they exist only in the audit tables that feed the sync stream (630 asset deletions in the last month). | `POST /api/search/metadata` with both filter styles vs `SELECT`s on `asset`, `asset_exif`, `asset_face`, `album_asset`, `asset_audit` | 2026-12-09 |
+| L9 | Smart search on (`features.smartSearch`), CLIP embeddings for all assets: `POST /api/search/smart`, `size` ≤ 1000, page-based (`nextPage`, no cursor), accepts the new `filter`. Latency median **229 ms**, first query ~1 s (n=5, size 100). Missing `query`/`queryAssetId` → 400 with a message. Memories: `GET /api/memories` works, only `on_this_day` (427), unpaged by default: **4.7 MB** in one response. The error when smart search is off was not checked (that needs a settings change). | five queries; `/api/memories`, `/api/memories/statistics` | 2026-12-09 |
+| L10 | **No.** `POST /api/sync/stream` answers **403 "Sync endpoints cannot be used with API keys"** for every type. The spec lists 31 request types, including `AssetsV2`, `AssetExifsV1`, `AssetFacesV3` (boxes, `isVisible`, `deletedAt`), `PeopleV1`, `StacksV1`, `AssetEditsV1`, `AlbumToAssetsV1`, `MemoriesV2`; reading needs a login session, which this check did not create. | one request per type with the API key | 2026-12-09 |
+| L11 | Yes for **99.86%**: `thumbs/<user>/<aa>/<bb>/<id>_thumbnail.webp` and `_preview.jpeg` (150,479 of 150,697 each); 218 elsewhere. Encoded video `encoded-video/<user>/<aa>/<bb>/<id>.mp4` for 20,641 of 21,305; 342 under an `__offline_placeholder__` folder, 322 other. `asset_file.type` values: `thumbnail`, `preview`, `encoded_video`, `sidecar` (no `fullsize`, no edited files). Paths are stored as the **container** path, so a host mapping is needed. `isOffline`: 0. Derivatives total ~89 GB. | `SELECT` over all of `asset_file` against the computed layout; 20 sampled paths checked on disk | 2026-12-09 |
+| L12 | Two algorithms in `asset.checksumAlgorithm`: **`sha1`** (369 uploads: SHA-1 of the content) and **`sha1-path`** (238,177 external-library assets: SHA-1 of `"path:" + originalPath`, **not a content digest**). Both stored as 20 raw bytes; the API returns them as base64 (28 chars) **with no algorithm field**, so an API client cannot tell which it has. | one asset of each: original downloaded and hashed, path hash recomputed, compared with the DB and the API | 2026-12-09 |
+| L13 | One year (2025) into SQLite by `SELECT`s, read-only: assets + EXIF + time zone + checksum + algorithm + Live links + stack ids (27,253), faces with boxes (10,937), people (553), album links (22,220), albums (61), stacks (134): **1.9–2.2 s** (median 2.0, n=4), **17.7 MB, 5.0 MB gzip -6** (0.2 s). 2026 so far: 3.0 s, 20.9 MB / 7.0 MB. `immy snapshot` (whole library, 238,546 assets, no year scope): median **5.4 s** (n=3), 90.2 MB / 39.7 MB gzip; it has filename, size, checksum (no algorithm), taken_at, type, lat/lon, city, country and immy-cluster albums only. It lacks: local time and zone, visibility, Live links, stacks, faces, people, other albums, ratings, favourites, edits, dimensions/orientation, derivative paths. | scripted dump (server-side cursors, 5,000-row batches) into a temp file, deleted after; `immy snapshot` with `PGOPTIONS=-c default_transaction_read_only=on` into the temp dir | 2026-12-09 |
+| L14 | 2025 / 2026 to date (by `localDateTime`, not deleted): assets **27,253 / 33,919**; images 12,795 / 16,481; videos excluding Live motion 9,737 / 7,460; Live pairs 4,735 / 9,981; with GPS 22,740 / 30,687; with faces 5,897 / 6,907 (with a named-or-clustered person 4,787 / 5,393); edited 0 / 0; rated 0 / 41; favourite 42 / 111; stacked 377 / 305; offline 0 / 0; in trash 0 / 0; in an album 17,583 / 15,671; hidden 7,855 / 12,977 (of which not a Live motion part referenced by a still: 3,134 in 2025). | one aggregate `SELECT` per year | 2026-12-09 |
 
 Changes this design needs because of the answers:
 
-- (none yet)
+- **Faces come from the export only** on an API-key install. The API has boxes only per asset
+  (`/api/faces`), and the sync stream that has them in bulk refuses API keys. Under
+  `--network metered`, faces without an export are `unsupported`; on a fast link, per-asset
+  calls are allowed only for `filter.hasPeople` assets (~22% of a year).
+- **The sync stream is not a delta source** for an API key (403). Drop it from section 6.2 and
+  from the L10-dependent rows in section 4, unless the adapter one day holds a login session,
+  which is a different credential (a password), so not by default.
+- **`updatedAt` is not a complete delta cursor.** EXIF, faces and album changes do not touch it,
+  and hard deletions never appear. Deltas over the API can refresh asset rows only; anything
+  else is a full reconcile of the scope, or a fresh export. Capability `incremental` =
+  `partial` (assets only).
+- **The export is cheap enough to be the default.** A year with faces is ~2 s beside the server
+  and 5 MB gzipped (vs 3.7 MB gzipped for the API's assets+EXIF alone, with no faces, stacks
+  or albums). Make it per scope (year/range), not whole-library: `immy snapshot` is 90 MB raw /
+  40 MB gzipped for everything and lacks most fields, so it is a starting point for the code,
+  not the format. New export tables: assets (with `localDateTime`, `timeZone`, `visibility`,
+  `checksumAlgorithm`, `livePhotoVideoId`, `stackId`, rating, orientation, dimensions), faces,
+  people, albums + links, stacks, and `asset_file` paths.
+- **Paginate with `filter` + `orderBy` + `cursor`**, page size 1000, `Accept-Encoding: gzip`.
+  The legacy top-level filters and `page` are deprecated and give no cursor.
+- **Time:** take the instant from `fileCreatedAt`/`dateTimeOriginal` and the wall clock from
+  `localDateTime`, parsed as a naive local time despite its `Z`. Offset = their difference;
+  `timeZone` is an optional name and is missing for ~5–8%.
+- **Checksums are not content digests** for external libraries (`sha1-path`) and the API does
+  not say which algorithm it is. Identity (section 5) must take the algorithm from the export;
+  over the API alone, a checksum links nothing automatically.
+- **Edits:** request originals with `edited=false` and edits with `edited=true` explicitly,
+  never the default. Previews and thumbnails default to the unedited rendition, so a pick shown
+  from a preview may not match the edited still. Version-dependent and not yet observed on an
+  edited asset: re-check when one exists.
+- **Colour:** previews are Display P3 with an ICC profile; normalise to sRGB like Photos stills.
+- **Face boxes** are pixels in the preview's oriented frame (top-left origin), with the preview
+  size given; normalise by `imageWidth`/`imageHeight` and bind to the `preview` rendition
+  geometry.
+- **Live:** the motion part keeps `still-image-time`, and the API original is byte-identical to
+  the file on disk, so the Live landing works from Immich too. The motion part is
+  `visibility: hidden`, but hidden is not "motion": some hidden videos are linked from no still.
+  Use `livePhotoVideoId`, never visibility.
+- **Video:** use `/video/playback` (720p h264) for review and the original only for picks. When
+  there is no transcode (~21% of timeline videos), playback is the full original, so the
+  byte budget must check `asset_file` (`encoded_video`) or a range request first. Ranges work
+  on both.
+- **Stacks** come only from `GET /api/assets/{id}` or the export: search results carry no stack.
+- **Thumbs by rsync** works for 99.86% from the layout, but the export should carry
+  `asset_file.path` and map the container root, rather than compute paths.
+- **Memories** are unpaged by default (4.7 MB): pass `size`/`page`, or skip them.
