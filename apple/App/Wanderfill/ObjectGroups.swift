@@ -15,10 +15,10 @@ enum ObjectGroups {
         let count: Int
     }
 
-    /// The bundled file, read once; nil when the build has none or it does not decode.
+    /// The downloaded file, else the bundled one (ObjectPlaces); nil when there is none.
     static func load() async -> (info: Info, points: [Point])? {
         await Task.detached(priority: .utility) { () -> (Info, [Point])? in
-            guard let url = Bundle.main.url(forResource: "series-objects", withExtension: "bin"),
+            guard let url = ObjectPlaces.currentURL()?.url,
                   let data = try? Data(contentsOf: url),
                   let file = try? SeriesObjects(decoding: [UInt8](data)) else { return nil }
             let points = file.objects.map {
@@ -27,6 +27,9 @@ enum ObjectGroups {
             return (Info(made: file.made, count: points.count), points)
         }.value
     }
+
+    /// Called when a new file is in place: the map reads it again.
+    @MainActor static func forget() { MapPane.Coordinator.forgetGroups() }
 
     struct Point: Sendable { let id: Int; let seriesID: Int; let lat: Double; let lon: Double }
 

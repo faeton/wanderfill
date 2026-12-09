@@ -175,6 +175,9 @@ struct MapPane: UIViewRepresentable {
         // -- groups below z9, from the bundled file ------------------------------------------
 
         private static var groupPoints: [ObjectGroups.Point]?
+        private static var groupsGeneration = 0
+        private var groupsBuilt = -1
+        static func forgetGroups() { groupPoints = nil; groupsGeneration += 1 }
         private struct GroupKey: Equatable { let ticked: Set<Int>?; let read: Set<Int>? }
         private var groupsTicked: GroupKey?
         private var groupsBuilding = false
@@ -251,6 +254,7 @@ struct MapPane: UIViewRepresentable {
         func group(_ map: MLNMapView, _ marks: ProfileMarks?) {
             let key = GroupKey(ticked: marks?.ticked, read: marks?.seriesRead)
 
+            if groupsBuilt != Self.groupsGeneration { groupsTicked = nil }
             guard groupsTicked != key, !groupsBuilding,
                   map.style?.source(withIdentifier: "nm-groups") is MLNShapeSource else { return }
             groupsBuilding = true
@@ -276,6 +280,7 @@ struct MapPane: UIViewRepresentable {
                 else { return }
                 source.shape = shape
                 groupsTicked = key
+                groupsBuilt = Self.groupsGeneration
                 // The marks may have changed while it was built.
                 group(map, parent.marks)
             }

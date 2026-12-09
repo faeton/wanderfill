@@ -201,6 +201,7 @@ struct MapChrome: View {
         HStack {
             VStack(alignment: .leading, spacing: 8) {
                 MarksBanner()
+                PlacesOffer()
                 AroundMeNote()
             }
             Spacer(minLength: 0)
@@ -302,5 +303,49 @@ private struct MarksBanner: View {
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(Brand.sheet, in: Capsule())
         .overlay(Capsule().stroke(Brand.contour))
+    }
+}
+
+
+/// Below z9 the map groups objects from every object's place. With no file on the device,
+/// a line offers to make one from NomadMania's map; nothing is fetched until it is tapped.
+private struct PlacesOffer: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let a = model.exploreArea
+        let zoomedOut = (a.east - a.west) > 1.2
+        switch model.places.state {
+        case .none where zoomedOut && !model.places.offerDismissed:
+            row {
+                Text("Groups of objects need every object's place: about 14 MB from "
+                     + "NomadMania's map.").font(.footnote).foregroundStyle(Brand.muted)
+                Button("Download") { model.places.download() }.font(.footnote.bold())
+                    .foregroundStyle(Brand.river)
+                Button("Not now") { model.places.offerDismissed = true }.font(.footnote)
+                    .foregroundStyle(Brand.muted)
+            }
+        case .downloading(let done, let of):
+            row {
+                ProgressView(value: Double(done), total: Double(max(of, 1))).frame(width: 60)
+                Text("Object places: \(done) of \(of) map tiles").font(.footnote)
+                    .foregroundStyle(Brand.muted)
+            }
+        case .failed(let why) where zoomedOut:
+            row {
+                Text("Object places not downloaded: \(why).").font(.footnote)
+                    .foregroundStyle(Brand.muted)
+                Button("Try again") { model.places.download() }.font(.footnote.bold())
+                    .foregroundStyle(Brand.river)
+            }
+        default: EmptyView()
+        }
+    }
+
+    private func row(@ViewBuilder _ content: () -> some View) -> some View {
+        HStack(spacing: 10) { content() }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(Brand.sheet, in: Capsule())
+            .overlay(Capsule().stroke(Brand.contour))
     }
 }

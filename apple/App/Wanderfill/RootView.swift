@@ -38,6 +38,7 @@ struct RootView: View {
             }
             // `-aroundMe YES`: presses Around me at launch, for screenshots.
             if UserDefaults.standard.bool(forKey: "aroundMe") { model.aroundMe() }
+            if UserDefaults.standard.bool(forKey: "downloadPlaces") { model.places.download() }
             // `-pickRegion ID`: opens a region's sheet at launch, for screenshots.
             let r = UserDefaults.standard.integer(forKey: "pickRegion")
             if r > 0 { model.pick = .region(r) }
@@ -256,6 +257,7 @@ struct ExploreMap: View {
 
     var body: some View {
         @Bindable var model = model
+        let _ = model.places.version  // a new file regroups the map
         MapPane(area: $model.exploreArea, pick: $model.pick, marks: model.marks,
                 flyRequest: model.flyRequest, here: model.here,
                 showsUser: model.location.status == .allowed, coveredBottom: coveredBottom)

@@ -32,6 +32,7 @@ struct AccountSheet: View {
                              + "Proof, History and Share come in a later build.")
                             .foregroundStyle(Brand.muted)
                         seriesTicksLine
+                        placesLine
                     } else if forgot {
                         Text("The token was removed from this device.").bold()
                     }
@@ -81,6 +82,29 @@ struct AccountSheet: View {
             }
             .padding(.top, 4)
         }
+    }
+
+    /// Where the groups' object places come from, and a way to make them again.
+    @ViewBuilder private var placesLine: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            switch model.places.state {
+            case .have(let made, let objects, let bundled):
+                Text("Object places: \(objects) objects, \(bundled ? "built into this build" : "from NomadMania's map") as of \(made).")
+                    .font(.callout).foregroundStyle(Brand.muted)
+            case .downloading(let done, let of):
+                Text("Object places: \(done) of \(of) map tiles…").font(.callout)
+                    .foregroundStyle(Brand.muted)
+            case .failed(let why):
+                Text("Object places not downloaded: \(why).").font(.callout)
+                    .foregroundStyle(Brand.muted)
+            case .none:
+                Text("Object places: none on this device.").font(.callout)
+                    .foregroundStyle(Brand.muted)
+            }
+            Button("Download object places (about 14 MB)") { model.places.download() }
+                .disabled({ if case .downloading = model.places.state { true } else { false } }())
+        }
+        .padding(.top, 4)
     }
 
     private var revokeNote: some View {

@@ -37,6 +37,25 @@ device or keep it to the owner's own builds. The same question covers the bundle
 Store). Wikimedia's material is different: its licences allow reuse, with the conditions
 below.
 
+### Done instead: the device makes the file itself, when asked (2026-12-09)
+
+The app no longer needs the file from us. Zoomed out with no file on the device, a line
+offers "Groups of objects need every object's place: about 14 MB from NomadMania's map",
+and the account screen has "Download object places". Tapped, the app reads NomadMania's
+own public `series2` tiles at z6 (4,096 asked, about 1,070 with objects; 133 s and 16 MB
+on the Mac's simulator) and writes the file on the device: the same tiles the map reads,
+from NomadMania to this user, with nothing passing through us. Nothing is fetched until
+it is tapped; a tile that did not arrive replaces nothing.
+
+Against the z9 harvest, z6 has every object (72,933 of 72,933, same ids), at a median of
+45 m and 95 m at the 99th percentile, finer than a group below z9 needs. 243 objects
+(0.3 %) sit more than 1 km from their z9 place, 200 of them over 50 km: objects drawn at
+more than one place (a site of several countries), where the two zooms keep a different
+one. For the groups that is one dot in another group; it is not a place for anything else.
+
+The bundled file stays in the owner's own builds and the downloaded one takes its place.
+A build given to others carries none until NomadMania has said yes.
+
 ## Pictures and text from Wikimedia: measured
 
 A prototype (2026-12-09, `docs/` keeps no copy of its data; method below) took 132
@@ -91,6 +110,40 @@ stripped), licence name and version, licence URL, Commons file page, and Commons
 a restricted picture is not used. An extract carries the article's URL, its licence and
 "excerpt". A re-encoded picture says it was modified. So a record is about 1-2 KB with an
 extract, not 640 bytes: some 60-100 MB in all.
+
+## Other sources of pictures and text: surveyed (2026-12-09)
+
+Ranked, with what each needs and learns; sources linked in the survey, not repeated here.
+
+1. **Wikimedia, further.** Commons "depicts" (`haswbstatement:P180=Q…`) for items with no
+   lead image, Wikivoyage banners (P948), and OpenStreetMap's `wikidata` and
+   `wikimedia_commons` tags (Overpass, on de1) to find Wikidata ids the name search
+   missed. Free licences, a batch on the server, nothing about the user. Request only
+   Wikimedia's standard thumbnail widths (120, 250, 330, 500, 960 px): other widths are
+   rate-limited since February 2026.
+2. **Text for every object.** The Wikidata description (CC0), else a template ("World
+   Heritage Site · Peru"); where a Wikipedia lead exists, optionally a one-line summary of
+   *that text only* by a small model in one offline batch (a few dollars for 73,000),
+   rejected if it names anything the source does not. Labelled "summary of Wikipedia".
+3. **The owner's own photos near the object**, on the device (PhotoKit, own camera only,
+   within some metres), shown as "your photo here", never as the object's picture.
+   Nothing leaves the device.
+4. **On-tap buttons, labelled:** Apple's place card (`mapItemDetailSheet`, iOS 18) and Look
+   Around, free, Apple sees the coordinate; the app cannot take Apple's photos out or keep
+   them. Google Places photos only behind an explicit button: billed per view, no caching
+   allowed, and it tells Google the object.
+5. **Not used:** street-level images as the picture (the street, not the museum),
+   "photos near" from Flickr, Openverse or Commons geosearch without a human check (near is
+   not of), Foursquare, TripAdvisor and Yelp (no caching), grounded model output (its terms
+   forbid showing one user's answer to others), and generated images (they mislead).
+6. **Fallback:** the series' own icon.
+
+## Decided (the owner, 2026-12-09)
+
+- The server is **de1**.
+- Pictures load **directly from Wikimedia** (standard thumbnail widths), from the device.
+- NomadMania is asked about their data when the product is nearly ready, possibly as a
+  collaboration (an official app, paid users, referrals).
 
 ## Shape
 

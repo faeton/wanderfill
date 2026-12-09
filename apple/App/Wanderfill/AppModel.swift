@@ -184,6 +184,13 @@ final class AppModel {
     var pick: MapPick?
     var marks: ProfileMarks?
     var marksReading: MarksReading = .idle
+    /// Every series object's place, for the groups below z9 (ObjectPlaces).
+    let places: ObjectPlaces = {
+        let p = ObjectPlaces()
+        ObjectPlaces.shared = p
+        p.refresh()
+        return p
+    }()
     /// Bumped to fly the map to `here`.
     var flyRequest = 0
     var here: CLLocationCoordinate2D?
