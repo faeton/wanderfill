@@ -92,6 +92,8 @@ final class AppModel {
     let reads: any AccountReads = Reads.make()
     /// The height of the region sheet over the map in `compact`, 0 when there is none.
     var sheetHeight: CGFloat = 0
+    /// Where the window's system UI is, for the controls placed in the corner.
+    var chrome: ChromePlacement = .top
 
     /// Reads the Keychain item's attributes, never the secret.
     func loadAccount() {

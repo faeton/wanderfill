@@ -17,6 +17,7 @@ struct RootView: View {
                 case .wide: WideRoot()
                 }
             }
+            .onChange(of: chrome, initial: true) { model.chrome = chrome }
             .overlay(alignment: .topTrailing) {
                 if Measure.enabled {
                     MeasureOverlay(size: geo.size, insets: geo.safeAreaInsets,
@@ -37,6 +38,9 @@ struct RootView: View {
             }
             // `-aroundMe YES`: presses Around me at launch, for screenshots.
             if UserDefaults.standard.bool(forKey: "aroundMe") { model.aroundMe() }
+            // `-pickRegion ID`: opens a region's sheet at launch, for screenshots.
+            let r = UserDefaults.standard.integer(forKey: "pickRegion")
+            if r > 0 { model.pick = .region(r) }
             #endif
         }
     }
@@ -59,6 +63,10 @@ private struct CompactRoot: View {
                 ExploreMap(coveredBottom: model.pick == nil ? 0 : model.sheetHeight)
                     .ignoresSafeArea()
                 MapChrome().padding(.top, 8)
+            }
+            .overlay {
+                CornerControl(sheetHeight: model.pick == nil ? 0 : model.sheetHeight,
+                              aboveTabs: true) { LocateButton() }
             }
             // One sheet that stays up while the pick changes: `sheet(item:)` dismissed and
             // presented it again on every new region, and it came back nearly full height.
@@ -94,17 +102,64 @@ private struct DetailSheet<Content: View>: View {
 
     var body: some View {
         content
-            .overlay(alignment: chrome == .top ? .topTrailing : .bottomTrailing) {
-                Button { model.pick = nil } label: {
-                    Image(systemName: "xmark").font(.body.weight(.semibold))
-                        .frame(width: 44, height: 44)
-                        .background(Brand.atlas, in: Circle())
-                }
-                .foregroundStyle(Brand.ink)
-                .accessibilityLabel("Close")
-                .padding(12)
+            .overlay(alignment: .topTrailing) {
+                if chrome == .top { close.padding(12) }
             }
+            // Where the system takes a side (the folded Duo), Close goes in that side's
+            // empty lower part, not over the text (the owner, 2026-12-09).
+            .overlay { if chrome != .top { CornerControl { close } } }
             .presentationDragIndicator(.visible)
+    }
+
+    private var close: some View {
+        Button { model.pick = nil } label: {
+            Image(systemName: "xmark").font(.body.weight(.semibold))
+                .frame(width: 44, height: 44)
+                .background(Brand.atlas, in: Circle())
+        }
+        .foregroundStyle(Brand.ink)
+        .accessibilityLabel("Close")
+    }
+}
+
+/// One 44 pt control in the bottom-trailing corner. Where system UI takes the trailing side
+/// (the folded Duo: a column 84 pt wide with the clock at its top), the control goes in that
+/// column's empty lower part; elsewhere inside the safe area. `sheetHeight`, measured from
+/// the window's bottom, keeps it above a sheet.
+struct CornerControl<Control: View>: View {
+    @Environment(AppModel.self) private var model
+    var sheetHeight: CGFloat = 0
+    /// The tab bar is in the same side column on the folded Duo, at its bottom.
+    var aboveTabs = false
+    @ViewBuilder let control: Control
+
+    /// The folded Duo's tab bar, two items stacked in the side column: about 133 pt from the
+    /// window's bottom, measured on the simulator (2026-12-09).
+    static var columnTabBar: CGFloat { 140 }
+
+    var body: some View {
+        GeometryReader { g in
+            control.position(point(g))
+        }
+    }
+
+    private func point(_ g: GeometryProxy) -> CGPoint {
+        let inset = g.safeAreaInsets
+        let half: CGFloat = 22, gap: CGFloat = 12
+        var p: CGPoint
+        if model.chrome == .bottomTrailing && inset.trailing >= 2 * half + 8 {
+            let floor = aboveTabs ? Self.columnTabBar + gap : max(34, gap)
+            p = CGPoint(x: g.size.width + inset.trailing / 2,
+                        y: g.size.height + inset.bottom - floor - half)
+        } else {
+            p = CGPoint(x: g.size.width - gap - half, y: g.size.height - gap - half)
+        }
+        if sheetHeight > 0 {
+            let windowBottom = g.size.height + inset.bottom
+            // The sheet's own top edge and grabber sit above its measured content.
+            p.y = min(p.y, windowBottom - sheetHeight - 24 - gap - half)
+        }
+        return p
     }
 }
 
@@ -147,6 +202,7 @@ private struct PrimaryAndDetail: View {
                     ExploreMap()
                         .ignoresSafeArea(edges: model.pick == nil ? [.bottom, .trailing]
                                                                     : [.bottom])
+                        .overlay { CornerControl { LocateButton() } }
                     MapChrome(showsAvatar: false).frame(maxWidth: 480).padding(.top, 8)
                 }
                 if let pick = model.pick {

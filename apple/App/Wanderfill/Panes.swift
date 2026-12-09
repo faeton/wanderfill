@@ -185,17 +185,9 @@ struct MapChrome: View {
             if showsAvatar { AvatarButton() }
         }
         .padding(.horizontal, 12)
-        HStack(alignment: .top) {
+        HStack {
             AroundMeNote()
             Spacer(minLength: 0)
-            Button { model.aroundMe() } label: {
-                Image(systemName: model.location.status == .allowed ? "location.fill" : "location")
-                    .font(.title3).frame(width: 44, height: 44)
-            }
-            .foregroundStyle(Brand.river)
-            .background(Brand.sheet, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Brand.contour))
-            .accessibilityLabel("Around me")
         }
         .padding(.horizontal, 12)
         }
@@ -229,5 +221,21 @@ private struct AroundMeNote: View {
         .frame(maxWidth: 320, alignment: .leading)
         .background(Brand.sheet, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Brand.contour))
+    }
+}
+
+/// "Around me", in the map's bottom-trailing corner (the owner, 2026-12-09).
+struct LocateButton: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button { model.aroundMe() } label: {
+            Image(systemName: model.location.status == .allowed ? "location.fill" : "location")
+                .font(.title3).frame(width: 44, height: 44)
+        }
+        .foregroundStyle(Brand.river)
+        .background(Brand.sheet, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Brand.contour))
+        .accessibilityLabel("Around me")
     }
 }
