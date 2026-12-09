@@ -108,6 +108,11 @@ enum CLI {
                 console.err("error: --jobs is 1 to 16")
                 return 2
             }
+            // As `SeriesHarvest.run` refuses it, before a line that counts its tiles.
+            guard (0...9).contains(harvest.guideZoom) else {
+                console.err("error: --guide-zoom is 0 to 9")
+                return 2
+            }
             let made = SeriesObjectsRun.today()
             let cache = harvest.cache.map(Account.normalised)
                 ?? SeriesObjectsRun.cacheDirectory(made: made)

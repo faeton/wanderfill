@@ -183,7 +183,13 @@ public enum RegionGeometry {
             let t = TileMath.tile(lat: object.lat, lon: object.lon, z: walk.zoom)
             let at = TileXY(x: t.x, y: t.y)
             if present.contains(at) {
-                let (shapes, _) = await tiles.shapes(TileKey(layer, walk.zoom, at.x, at.y))
+                let (shapes, failed) = await tiles.shapes(TileKey(layer, walk.zoom, at.x, at.y))
+                // Read in the walk and not now (evicted from memory, not kept on disk): not
+                // known, which is not "outside".
+                if failed {
+                    notRead.append(object)
+                    continue
+                }
                 let point = GeoPoint(x: object.lon, y: object.lat)
                 var covered = false
                 for shape in shapes

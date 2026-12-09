@@ -243,7 +243,10 @@ private func point(_ lat: String, _ lon: String, _ time: String? = "2024-05-01T0
                 "<!DOCTYPE gpx [<!ENTITY y '2024'>]><gpx>\(fix)</gpx>",
                 "<!DOCTYPE gpx [<!ATTLIST trkpt lat CDATA #IMPLIED>]><gpx>\(fix)</gpx>",
                 "<!DOCTYPE gpx [<!NOTATION n SYSTEM 'x'>]><gpx>\(fix)</gpx>",
-                "<!DOCTYPE gpx SYSTEM \"gpx.dtd\" [ ]><gpx>\(fix)</gpx>"]
+                "<!DOCTYPE gpx SYSTEM \"gpx.dtd\" [ ]><gpx>\(fix)</gpx>",
+                // A `>` inside a quoted literal does not end the search for the `[`.
+                "<!DOCTYPE gpx SYSTEM \"a>b\" [<!NOTATION n SYSTEM 'x'>]><gpx>\(fix)</gpx>",
+                "<!DOCTYPE gpx PUBLIC 'p>q' 'r>s' [<!ENTITY y '2024'>]><gpx>\(fix)</gpx>"]
     {
         for read in readers {
             #expect(refusal { try read(bytes(doc), "t.gpx") } == subset, "\(doc)")
@@ -269,7 +272,7 @@ private func point(_ lat: String, _ lon: String, _ time: String? = "2024-05-01T0
 
 @Test func aDocumentTypeOrAnInstructionThatIsNoTroubleIsRead() throws {
     let fix = point("1.5", "2.5")
-    for doc in ["<!DOCTYPE gpx><gpx>\(fix)</gpx>", "<!DOCTYPE gpx SYSTEM \"gpx.dtd\"><gpx>\(fix)</gpx>",
+    for doc in ["<!DOCTYPE gpx><gpx>\(fix)</gpx>", "<!DOCTYPE gpx SYSTEM \"gpx.dtd\"><gpx>\(fix)</gpx>", "<!DOCTYPE gpx SYSTEM \"a>b\"><gpx>\(fix)</gpx>",
                 "<?xml version=\"1.0\"?><?xml-stylesheet href=\"a.xsl\"?><gpx><?note to self?>\(fix)</gpx>",
                 "<gpx>\(fix)<?end ?></gpx>", "\u{FEFF}  \n<gpx>\(fix)</gpx>",
                 "<?xmlish a?><gpx><?XML-like b?>\(fix)</gpx>"]

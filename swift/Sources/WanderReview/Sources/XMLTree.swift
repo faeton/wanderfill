@@ -395,7 +395,16 @@ enum XMLText {
                       text.count - i - 1 >= doctype.count
             {
                 var k = i + 1 + doctype.count
-                while k < text.count, text[k] != 0x3E, text[k] != 0x5B { k += 1 }
+                // A system literal may hold a `>` (`SYSTEM "a>b"`): a quoted literal is
+                // passed over whole, or the `[` after it would go unseen.
+                while k < text.count, text[k] != 0x3E, text[k] != 0x5B {
+                    if text[k] == 0x22 || text[k] == 0x27 {
+                        let quote = text[k]
+                        k += 1
+                        while k < text.count, text[k] != quote { k += 1 }
+                    }
+                    k += 1
+                }
                 if at(k) == 0x5B {
                     throw Refused(message: "a document type with declarations of its own, which "
                         + "this reader does not take")

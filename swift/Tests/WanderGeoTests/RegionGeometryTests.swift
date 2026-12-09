@@ -118,6 +118,34 @@ private let world = BoxMap(boxes: [
     #expect(found.notRead.map(\.id) == [6] && !found.complete)
 }
 
+/// A tile the walk read and a second read lost (out of memory, not kept on disk) leaves
+/// its objects not read, never outside.
+@Test func anObjectWhoseTileIsLostOnTheSecondReadIsNotRead() async throws {
+    struct SecondReadFails: TileSource {
+        let map: BoxMap
+        let lost: TileXY
+        let reads = BoxMap.Asked()
+        func shapes(_ key: TileKey) async -> (shapes: [TileShape], failed: Bool) {
+            reads.add(key)
+            let xy = TileXY(x: key.x, y: key.y)
+            if xy == lost, reads.all.filter({ TileXY(x: $0.x, y: $0.y) == xy }).count > 1 {
+                return ([], true)
+            }
+            return await map.shapes(key)
+        }
+    }
+    let t = TileMath.tile(lat: 50.9, lon: 11.9, z: 9)
+    let tiles = SecondReadFails(map: BoxMap(boxes: world.boxes), lost: TileXY(x: t.x, y: t.y))
+    let walk = try await RegionGeometry.walk(RegionID(raw: 1), from: (50.5, 11.0), tiles: tiles)
+    #expect(walk.found && walk.complete)
+    let found = try await RegionGeometry.objects([
+        Place(id: 1, seriesID: 22, lat: 50.5, lon: 11.0),
+        Place(id: 6, seriesID: 5, lat: 50.9, lon: 11.9),
+    ], in: walk, tiles: tiles)
+    #expect(found.inside.map(\.id) == [1])
+    #expect(found.notRead.map(\.id) == [6] && !found.complete)
+}
+
 @Test func aWalkIsCutAtItsLimitAndSaysSo() async throws {
     let walk = try await RegionGeometry.walk(RegionID(raw: 1), from: (50.5, 11.0), tiles: world,
                                             maxTiles: 3)
