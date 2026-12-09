@@ -44,6 +44,11 @@ trips-answers*.json
 # `share` writes cards with your name and face on them. Post them yourself.
 share/
 
+# `recap` (docs/recap.md) keeps an index of every photo, thumbnails, picks and exports
+# here: where somebody was and with whom. Anchored, so that src/wanderfill/recap/ is not
+# ignored with it.
+/recap/
+
 # Your own account's work: tracks, caches, plans, logs, applied records.
 # Never goes to GitHub. See workspace/WORKSPACE.md.
 workspace/
