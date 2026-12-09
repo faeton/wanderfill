@@ -7,6 +7,9 @@ options:
   deploymentTarget:
     iOS: "17.0"
 packages:
+  # The Swift core, read half only: check-graph.py fails on any other product here.
+  Wanderfill:
+    path: ../../swift
   MapLibre:
     url: https://github.com/maplibre/maplibre-gl-native-distribution
     exactVersion: 7.0.0
@@ -22,6 +25,8 @@ targets:
         buildPhase: resources
     dependencies:
       - package: MapLibre
+      - package: Wanderfill
+        product: WanderReadKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.faeton.wanderfill

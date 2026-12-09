@@ -1,12 +1,7 @@
-// The app's one seam to the reads. The read client itself (`WanderRead`, its transport and
-// `whoami`) is built in `swift/` by the agent on Linux; until the app links it, the app runs
-// against `UnavailableReads`, which answers every read with "not in this build", so nothing
-// is ever shown that the server did not say. `-fakeReads YES` (debug builds only) swaps in
-// made-up answers, to lay out the screens that need an account; every one of them says
-// "fake" where it is shown.
-//
-// When `WanderReadKit` is linked, an adapter conforming to `AccountReads` replaces both, and
-// nothing in the views changes.
+// The app's one seam to the reads: `LiveReads` (LiveReads.swift) over the Swift core's read
+// client. `-fakeReads YES` (debug builds only) swaps in made-up answers, to lay out the
+// screens that need an account; every one of them says "fake" where it is shown.
+// `UnavailableReads` answers every read with "not in this build", for previews.
 import Foundation
 
 enum ReadFailure: Error, Equatable {
@@ -48,6 +43,10 @@ enum Reads {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "fakeReads") { return FakeReads() }
         #endif
-        return UnavailableReads()
+        return LiveReads()
     }
 }
+
+/// The app's `Account` under a name the core's own `Account` (and its `Wanderfill` enum)
+/// cannot shadow, for LiveReads.swift.
+typealias AppAccount = Account

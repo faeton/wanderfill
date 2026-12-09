@@ -2075,13 +2075,23 @@ Progress (2026-12-08, on m5x with the owner's Duo):
   only, with no Google, Facebook or Apple button; `/login` answers 301 to `/login/`. The form
   is drawn by the page's script, so the token is read after every main-frame load and once a
   second while the page is open (15 minutes at most), not only after a submitted form.
-- The app reads through one protocol, `AccountReads`. Until it links `WanderReadKit`, a
-  build answers every read with "not in this build", so a sign-in reads the token, cannot
-  name its account, and drops it unsaved; `-fakeReads YES` (debug only) gives a made-up
-  account, labelled as such, to lay out the screens.
-- Not yet: the reads themselves (`WanderRead`, on Linux), region names, photo dots, the
-  series layer, snapshot tests, the iPad and Mac runs; on the device, a real sign-in, and
-  whether a site logout revokes a copied token.
+- The app reads through one protocol, `AccountReads`, and links `WanderReadKit`
+  (2026-12-09): `LiveReads` asks `whoami` for the id and `profile/get-profile-data` for
+  `user_data.first_name` and `last_name`, so "is this you?" shows the name the profile page
+  shows. A refused token (`auth`) and no answer (`transport`) have their own endings; every
+  other read error is "could not be checked". `-fakeReads YES` (debug only) gives a made-up
+  account, labelled as such. `check-graph.py` passes, and `--binary` passes on the
+  simulator and the device builds.
+- Compared on the owner's Mac (2026-12-09), the Swift CLI against Python on the same
+  branch, from the clone with the owner's `.env`: `export --full` byte-identical
+  (186,872 bytes); `whoami` and `state --series 1` identical on stdout. On stderr only the
+  "KB on the wire" figures differ: Swift's are 3 to 6 times Python's (406 KB against
+  127 KB for the export), so it counts the bytes after URLSession has inflated the gzip,
+  not the bytes on the wire. A fix for `swift/` (the task metrics'
+  `countOfResponseBodyBytesReceived`, say).
+- Not yet: region names, the visited fill, photo dots, the series layer, snapshot tests,
+  the iPad and Mac runs; on the device, a real sign-in, and whether a site logout revokes
+  a copied token.
 
 Progress (2026-12-08, on dev, Linux):
 - The read API an app codes against is in `WanderRead` before any networking:
