@@ -2087,8 +2087,8 @@ Progress (2026-12-08, on m5x with the owner's Duo):
   (186,872 bytes); `whoami` and `state --series 1` identical on stdout. On stderr only the
   "KB on the wire" figures differ: Swift's are 3 to 6 times Python's (406 KB against
   127 KB for the export), so it counts the bytes after URLSession has inflated the gzip,
-  not the bytes on the wire. A fix for `swift/` (the task metrics'
-  `countOfResponseBodyBytesReceived`, say).
+  not the bytes on the wire. Fixed in `swift/` the same day: the note of 2026-12-09 under
+  the dev progress below.
 - The Explore map (2026-12-09): "around me" (location when in use, asked on the press, the
   position kept on the device, the note about the tile hosts shown once); every series
   object from `series2` at z9 and above, whose tiles carry the object's name, series and
@@ -2109,8 +2109,8 @@ Progress (2026-12-08, on dev, Linux):
   and `ReadError`. Every read of the protocol is strict: a list that did not arrive throws
   and is never an empty one. `Tests/WanderReadTests` holds a client that answers from
   memory, written against the public API only.
-- `series/get-list` is untyped (`SeriesIndex.raw`): no answer of it is on record, in the
-  Python package or in docs/nomadmania-api.md, and its field names are not guessed.
+- `series/get-list` was untyped (`SeriesIndex.raw`) until an answer of it was on record:
+  its field names were not guessed. Typed on 2026-12-09, below.
 - `WanderRead` reads: the wire (`URLSessionWire`, one POST, never a redirect, never twice),
   the read transport over it (the two token conventions, reads retried as Python retries
   them, the closed list `ReadEndpoint` in place of a raw action name), the reads of
@@ -2196,6 +2196,64 @@ Progress (2026-12-08, on dev, Linux):
   the path of a write. `--binary FILE` looks for those paths in a built binary: that half
   of the exit criterion is run on the Mac, against the built apps.
 
+Progress (2026-12-09, on dev, Linux), from the Mac's list of that day:
+- **The bytes on the wire are counted as they come.** `URLSession` inflates a gzip body
+  before the first byte reaches us, so `body.count` was the size after inflating. The wire
+  now says how many bytes it received (`WireAnswer.response`'s `received`), from the task
+  metrics' `countOfResponseBodyBytesReceived` on Darwin. Measured on Linux
+  (swift-corelibs-foundation 6.4.3): the metrics delegate is never called and
+  `countOfBytesReceived` stays 0, so there the count is the body's own length where no
+  `Content-Encoding` was sent, and the `Content-Length` header where one was. A chunked
+  gzip body with no metrics cannot be sized; it is counted after decompression and the
+  line says so ("under N KB on the wire (1 answer counted after decompression)") instead
+  of passing the inflated size off. The Darwin half compiles here and is run by the macOS
+  job; the figure against Python's on the owner's account is the Mac's to compare again.
+- **`SeriesIndex` is typed** from the seven recorded keys: `id` and `name` are required
+  (a row without them throws, as does an answer with no `data` list or an empty one), and
+  `count`, `icon`, `new_icon`, `label` and `new` are `nil` where a row leaves one out or
+  sends another type. `label` and `new` keep the server's names: what they mean was not
+  established.
+- **`ReadClient.profileMarks()`** is the app's map read moved into the core, as an
+  extension of the protocol, so the live client and a client that answers from memory
+  share it: the visited regions, the catalogue's ids and names, and for each series of
+  `series/get-list` its objects and what is ticked, four at a time, in the order of the
+  list. A series that did not arrive is `notRead` with the kind of failure, and so is the
+  list of series itself (`SeriesMarksList.notRead`): neither is ever an empty one (R8).
+  The visited regions and the catalogue must arrive, and a refused token stops the read
+  wherever it turns up. `tick(_:)` answers `ticked`, `notTicked` or `unknown`.
+  - No lighter read of the ticks was found. `seriesTicked` asks the same `seriesSingle`
+    and gets the same bytes; nothing else on record lists ticks. Two things would make
+    one, and both need a measurement on the owner's account, key names only: what
+    `data.series` of `profile/get-profile-data` holds, and whether a series' `score`
+    there (or in `series/get-list`) changes with a tick, so that only the series whose
+    count moved would be read again. `profileMarks(only:)` already reads a chosen few.
+- **`MarksSnapshot`** is the marks for when there is no network: the account they were
+  read for, the time the read began, and the marks, with `encoded()` and
+  `init(decoding:)` (JSON, sorted keys, `format: 1`; some 75,000 object names make it a
+  few megabytes). The marks cannot be had from it without the time beside them. A file
+  of another format, with an id twice, or with a series that is neither read nor said to
+  be unread, throws and is not shown as a profile. It is a cache of reads: nothing is
+  planned or checked from it.
+- **Search** (`SearchIndex`, in WanderModel, pure): regions, the countries their names
+  begin with (the words before the dash, as `countries.py` splits them), and series
+  objects. Names are compared folded: no case, no accents or other marks, `ß ø ł æ đ þ`
+  spelled out, an apostrophe both joining and separating (`d'ivoire`, `divoire`,
+  `ivoire`; `nukualofa`). Every word of the query must be found, in any order; the kinds
+  of match, best first, are the whole name, its beginning, the beginnings of its words,
+  inside its words, and a letter or two wrong. No score. `SearchIndex(marks:)` builds it
+  from the marks.
+- **Geometry for the region sheet** (`RegionGeometry`, in WanderGeo, tiles only):
+  - `walk` finds the z9 tiles a region is drawn in, from a point inside it, through every
+    neighbouring tile that holds a part of it; `objects(_:in:)` then says which objects
+    (`SeriesPoint`, or anything with an id and a place) the region covers in their own
+    tile. A tile that did not arrive is named, an object in it is `notRead`, and the list
+    is then not `complete`. Known limit: a part of the region that no chain of
+    neighbouring tiles joins to the starting point is not walked to.
+  - `nearestNotVisited` lists the regions of the catalogue that are not visited by
+    distance in kilometres, with `provenKm`: how far the tiles that were read vouch for
+    the list. A region farther than that, or past a tile that did not arrive, is not
+    listed, for one that was not looked at may be nearer.
+
 #### Phase 2 on the Mac and the iPhone: what dev leaves
 
 Written 2026-12-09, after the dev half was pushed and green in CI (python, swift-linux,
@@ -2218,11 +2276,12 @@ swift-macos).
   ReadClientTests.swift` has one). Every read throws `ReadError`; `kind == .auth` is a
   refused token, `.unproven` a list that did not arrive. Tiles and placing a coordinate
   are `TileReader` and `RegionResolver` in `WanderGeo`, with no token in them.
-- **The token on Apple's side** is the Keychain store and the sign-in sheet of section 12:
-  not written yet, and Apple-only, so it belongs in `apple/`. `LiveReadClient` takes the
-  token as a string and keeps it; nothing gives it back.
-- **`series/get-list` needs one answer recorded** before `SeriesIndex` can be typed: the
-  names of the keys of one row, never the values, into docs/nomadmania-api.md.
+- **The token on Apple's side** is the Keychain store and the sign-in sheet of section 12,
+  both written in `apple/` on 2026-12-08 and signed in with on the Duo both ways (the
+  progress note above). `LiveReadClient` takes the token as a string and keeps it; nothing
+  gives it back.
+- **`series/get-list`** had one answer recorded on 2026-12-09 (the names of the keys of a
+  row, never the values, in docs/nomadmania-api.md), and `SeriesIndex` is typed from it.
 - **Once an app is built:** `python3 swift/Tools/check-graph.py --binary <the app's
   executable>` for the other half of "no write path string is in either binary".
 
