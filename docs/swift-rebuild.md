@@ -2409,6 +2409,18 @@ Progress (2026-12-09, on dev, Linux): the first of the core, so that the Mac can
   - `fold` uses Foundation's decomposition, whose Unicode tables may be newer than
     Python's 15.1.
   - The Mac's `XMLParser` is other code: the macOS job is what holds it to the fixtures.
+- **A file cannot end the process** (found by the macOS job on 2026-12-09, as a bus
+  error; Linux saw nothing). A thread that is not the main one has half a megabyte of
+  stack on a Mac or a phone, and eight megabytes on Linux. A GeoJSON file nested three
+  thousand deep overran the half megabyte twice: in the walk of its coordinates, which
+  called itself for each level and is a loop now, and in Swift letting go of the value,
+  which calls itself for each level whatever we write. So `TrackFiles` reads a file on a
+  thread of its own with sixteen megabytes (`DeepStack`, in WanderModel), and a test
+  reads such files from a thread as small as a Mac's. Running the suite under
+  `ulimit -s 512` shows the same on Linux. **Still open:** the readers of phase 1 (plans,
+  lists, answers files) let go of a parsed value on the caller's thread. No fixture
+  holds a file nested deeply enough to show it, and Python reads one nearly ten thousand
+  deep, so they need the same before an app reads a file somebody else made.
 - Found in `files.py` on the way and ported as they are; whether any is fixed in Python
   first is the owner's call (R1): `load` of a bare list of features raises
   `AttributeError` where `load_every` reads it; a feature with `"name": null` is the

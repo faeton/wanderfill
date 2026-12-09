@@ -488,3 +488,40 @@ private let feature = "{\"properties\": {\"date\": \"2024-05-01\", \"name\": nul
     #expect(PlaceNames.components("Köln–Bonn, Ulm—Saint-Denis") == ["koln", "bonn", "saint", "denis"])
     #expect(PlaceNames.components("A−B ｜ Ｃ／Ｄ long") == ["abcdlong"], "only the seven characters split")
 }
+
+// -- a file cannot end the process ------------------------------------------------------------
+
+/// Found by the macOS job on 2026-12-09, as a bus error: a thread that is not the main one
+/// has half a megabyte of stack on a Mac or a phone, and a GeoJSON file nested three
+/// thousand deep overran it twice over, once in a function that called itself for each
+/// level and once in Swift letting go of the value. Linux gives a thread eight megabytes
+/// and saw nothing. So this reads such files on a thread as small as a Mac's.
+@Test func aDeeplyNestedFileIsReadOnAThreadWithASmallStack() {
+    @Sendable func nested(_ depth: Int) -> [UInt8] {
+        Array(("{\"features\": [{\"date\": \"2024-05-01\", \"geometry\": {\"coordinates\": "
+            + String(repeating: "[", count: depth) + "10.5, 1.25" + String(repeating: "]", count: depth)
+            + "}}]}").utf8)
+    }
+    final class Seen: @unchecked Sendable {
+        var loaded = 0
+        var refused = ""
+    }
+    let seen = Seen()
+    let done = DispatchSemaphore(value: 0)
+    let thread = Thread {
+        // Python reads nearly ten thousand levels; so does this, with room to spare.
+        for depth in [3000, 9000] {
+            seen.loaded += (try? TrackFiles.load(nested(depth), path: "t.json"))?.count ?? 0
+        }
+        do throws(TrackFileError) {
+            _ = try TrackFiles.loadEvery(nested(9000), path: "t.json")
+        } catch {
+            seen.refused = error.pythonType
+        }
+        done.signal()
+    }
+    thread.stackSize = 512 << 10
+    thread.start()
+    done.wait()
+    #expect(seen.loaded == 2 && seen.refused == "RecursionError")
+}

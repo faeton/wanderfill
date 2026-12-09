@@ -54,6 +54,11 @@ public enum TrackFiles {
     /// picks it. `path` is only text here: it names the file in `Track.origin`, in each
     /// point's `source` and in an error.
     public static func load(_ bytes: [UInt8], path: String) throws(TrackFileError) -> Track {
+        // A file can nest a value deeper than a thread's stack can let go of: `DeepStack`.
+        try DeepStack.run { () throws(TrackFileError) in try loadHere(bytes, path: path) }
+    }
+
+    static func loadHere(_ bytes: [UInt8], path: String) throws(TrackFileError) -> Track {
         let p = PosixPath(path)
         let points: [DayPoint]
         var skipped = 0
@@ -80,12 +85,16 @@ public enum TrackFiles {
     /// feature, a fix. A GPX waypoint or route point with no time is a bookmark or a
     /// plan, and is neither.
     public static func loadEvery(_ bytes: [UInt8], path: String) throws(TrackFileError) -> Track {
+        try DeepStack.run { () throws(TrackFileError) in try loadEveryHere(bytes, path: path) }
+    }
+
+    static func loadEveryHere(_ bytes: [UInt8], path: String) throws(TrackFileError) -> Track {
         let p = PosixPath(path)
         let found: [Fix]
         let skipped: Int
         switch p.suffix {
         case ".csv":
-            return try load(bytes, path: path)
+            return try loadHere(bytes, path: path)
         case ".gpx", ".xml":
             // Every `float("nan")` is its own object in Python and equal to nothing, so
             // two fixes there are two places.
@@ -502,30 +511,66 @@ public enum TrackFiles {
     /// `_positions`: every position in a GeoJSON coordinate array, however deep, and
     /// whether all of it was positions. A position is two numbers and what follows them;
     /// `true` is not a number here, and neither is one in quotes.
+    ///
+    /// Python's is a function that calls itself. This one keeps its own list of the
+    /// arrays it is inside: nine hundred calls deep overran the half megabyte of stack a
+    /// thread has on a Mac or a phone, and a file must not be able to end the process.
+    /// The order is the same: depth first, so the positions come out as written and the
+    /// first thing wrong is the first one met.
     static func positions(_ value: JSONValue?, _ out: inout [(lat: Double, lon: Double)], depth: Int)
         throws(TrackFileError) -> Bool
     {
-        guard case .array(let items)? = value, !items.isEmpty else { return false }
-        let isList: (JSONValue) -> Bool = { if case .array = $0 { return true } else { return false } }
-        if items.contains(where: isList) {
-            if depth >= maxNesting { throw fail("RecursionError", "maximum recursion depth exceeded") }
-            // All of them, and not up to the first that is not.
+        struct Open {
+            let items: [JSONValue]
+            var next = 0
             var all = true
-            for inner in items {
-                if try !positions(inner, &out, depth: depth + 1) { all = false }
-            }
-            return all
+            let depth: Int
         }
+        let isList: (JSONValue) -> Bool = { if case .array = $0 { return true } else { return false } }
         let isNumber: (JSONValue) -> Bool = {
             switch $0 {
             case .int, .bigInt, .double: return true
             default: return false
             }
         }
-        guard items.count >= 2, isNumber(items[0]), isNumber(items[1]) else { return false }
-        let lat = try float(items[1])
-        out.append((lat, try float(items[0])))
-        return true
+        var inside: [Open] = []
+        var arriving: (value: JSONValue?, depth: Int)? = (value, depth)
+        while true {
+            // What one array answered, or nil when it was opened to be walked.
+            var answer: Bool?
+            if let (value, depth) = arriving {
+                arriving = nil
+                if case .array(let items)? = value, !items.isEmpty {
+                    if items.contains(where: isList) {
+                        if depth >= maxNesting {
+                            throw fail("RecursionError", "maximum recursion depth exceeded")
+                        }
+                        inside.append(Open(items: items, depth: depth))
+                    } else if items.count >= 2, isNumber(items[0]), isNumber(items[1]) {
+                        let lat = try float(items[1])
+                        out.append((lat, try float(items[0])))
+                        answer = true
+                    } else {
+                        answer = false
+                    }
+                } else {
+                    answer = false
+                }
+            } else {
+                // All of an array's items have answered.
+                answer = inside.removeLast().all
+            }
+            if let answer {
+                guard !inside.isEmpty else { return answer }
+                // All of them are walked, and not up to the first that is not a position.
+                if !answer { inside[inside.count - 1].all = false }
+            }
+            let top = inside.count - 1
+            if inside[top].next < inside[top].items.count {
+                arriving = (inside[top].items[inside[top].next], inside[top].depth + 1)
+                inside[top].next += 1
+            }
+        }
     }
 }
 
