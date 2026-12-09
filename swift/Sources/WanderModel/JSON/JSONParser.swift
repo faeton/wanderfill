@@ -115,7 +115,22 @@ public enum JSONParser {
     }
 
     /// Strict UTF-8, as `bytes.decode("utf-8")`, with CPython's error positions and words.
-    static func decodeUTF8(_ b: [UInt8]) throws(JSONReadError) -> [UInt32] {
+    package static func decodeUTF8(_ b: [UInt8]) throws(JSONReadError) -> [UInt32] {
+        do {
+            return try decodeUTF8(b, final: true).codePoints
+        } catch {
+            throw .utf8(error)
+        }
+    }
+
+    /// `codecs.utf_8_decode(bytes, "strict", final)`: the code points, and how many bytes
+    /// they took. With `final` false a character cut short at the end is no error: its
+    /// bytes are left for the next call, as a file read a piece at a time needs. So are
+    /// the first two bytes of a surrogate (`ED A0`...`ED BF`), which CPython leaves too
+    /// and refuses with the next piece.
+    package static func decodeUTF8(_ b: [UInt8], final: Bool) throws(UTF8DecodeError)
+        -> (codePoints: [UInt32], consumed: Int)
+    {
         var out: [UInt32] = []
         out.reserveCapacity(b.count)
         var i = 0
@@ -134,27 +149,30 @@ public enum JSONParser {
             case 0xF4: need = 3; second = 0x80...0x8F
             case 0xF1...0xF3: need = 3; second = 0x80...0xBF
             default:
-                throw .utf8(UTF8DecodeError(bytes: b, start: i, end: i + 1,
-                                            reason: "invalid start byte"))
+                throw UTF8DecodeError(bytes: b, start: i, end: i + 1, reason: "invalid start byte")
             }
             var cp = UInt32(c0) & (need == 1 ? 0x1F : need == 2 ? 0x0F : 0x07)
             for k in 1...need {
                 guard i + k < b.count else {
-                    throw .utf8(UTF8DecodeError(bytes: b, start: i, end: b.count,
-                                                reason: "unexpected end of data"))
+                    if !final { return (out, i) }
+                    throw UTF8DecodeError(bytes: b, start: i, end: b.count,
+                                          reason: "unexpected end of data")
                 }
                 let cb = b[i + k]
                 let ok = k == 1 ? second.contains(cb) : (0x80...0xBF).contains(cb)
                 guard ok else {
-                    throw .utf8(UTF8DecodeError(bytes: b, start: i, end: i + k,
-                                                reason: "invalid continuation byte"))
+                    if !final, c0 == 0xED, k == 1, i + 2 == b.count, (0xA0...0xBF).contains(cb) {
+                        return (out, i)
+                    }
+                    throw UTF8DecodeError(bytes: b, start: i, end: i + k,
+                                          reason: "invalid continuation byte")
                 }
                 cp = (cp << 6) | UInt32(cb & 0x3F)
             }
             out.append(cp)
             i += need + 1
         }
-        return out
+        return (out, i)
     }
 }
 
@@ -264,10 +282,16 @@ private struct Scanner {
         return true
     }
 
-    /// An open container on the stack.
-    enum Frame {
-        case array([JSONValue])
-        case object(JSONObject, key: JSONString?, keys: [JSONString])
+    /// An open container on the stack: an array, or an object with the key whose value
+    /// is being read and every key so far. A struct that is changed where it stands, so
+    /// that adding to a container never copies it: a list of a hundred thousand features
+    /// would otherwise be copied a hundred thousand times.
+    struct Frame {
+        var isArray: Bool
+        var items: [JSONValue] = []
+        var object = JSONObject()
+        var key: JSONString?
+        var keys: [JSONString] = []
     }
 
     /// One value, with any number of containers inside it, without recursion.
@@ -291,7 +315,7 @@ private struct Scanner {
                         i += 1
                         value = .array([])
                     } else {
-                        stack.append(.array([]))
+                        stack.append(Frame(isArray: true))
                         continue
                     }
                 } else {
@@ -299,7 +323,7 @@ private struct Scanner {
                         i += 1
                         let key = try string(start: i - 1)
                         try colon()
-                        stack.append(.object(JSONObject(), key: key, keys: [key]))
+                        stack.append(Frame(isArray: false, key: key, keys: [key]))
                         continue
                     }
                     guard at(i) == 0x7D else {
@@ -315,14 +339,14 @@ private struct Scanner {
 
             // Put the value in its container, and close what ends here.
             while true {
-                guard let top = stack.popLast() else { return value }
-                switch top {
-                case .array(var items):
-                    items.append(value)
+                guard !stack.isEmpty else { return value }
+                let top = stack.count - 1
+                if stack[top].isArray {
+                    stack[top].items.append(value)
                     skipWS()
                     if at(i) == 0x5D {
                         i += 1
-                        value = .array(items)
+                        value = .array(stack.removeLast().items)
                         continue  // closed: hand it to the container below
                     }
                     guard at(i) == 0x2C else { throw .decode(fail("Expecting ',' delimiter", at: i)) }
@@ -332,14 +356,15 @@ private struct Scanner {
                     if at(i) == 0x5D {
                         throw .decode(fail("Illegal trailing comma before end of array", at: comma))
                     }
-                    stack.append(.array(items))
-                case .object(var obj, let key, var keys):
-                    obj[key!] = value
+                } else {
+                    let key = stack[top].key!
+                    stack[top].object[key] = value
                     skipWS()
                     if at(i) == 0x7D {
                         i += 1
-                        try checkRepeats(keys)
-                        value = .object(obj)
+                        let closed = stack.removeLast()
+                        try checkRepeats(closed.keys)
+                        value = .object(closed.object)
                         continue
                     }
                     guard at(i) == 0x2C else { throw .decode(fail("Expecting ',' delimiter", at: i)) }
@@ -356,8 +381,8 @@ private struct Scanner {
                     i += 1
                     let next = try string(start: i - 1)
                     try colon()
-                    keys.append(next)
-                    stack.append(.object(obj, key: next, keys: keys))
+                    stack[top].keys.append(next)
+                    stack[top].key = next
                 }
                 break
             }

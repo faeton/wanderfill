@@ -85,7 +85,7 @@ public struct Day: Sendable, Hashable, Comparable, CustomStringConvertible {
 
     /// `check_date_args`, then the date: `datetime.date(year, month, day)` once the
     /// arguments are C ints.
-    static func checked(_ y: Int, _ m: Int, _ d: Int) throws(PyError) -> Day {
+    package static func checked(_ y: Int, _ m: Int, _ d: Int) throws(PyError) -> Day {
         if y < 1 || y > 9999 { throw PyError("ValueError", "year \(y) is out of range") }
         if m < 1 || m > 12 { throw PyError("ValueError", "month must be in 1..12") }
         if d < 1 || d > daysInMonth(y, m) {
@@ -94,13 +94,22 @@ public struct Day: Sendable, Hashable, Comparable, CustomStringConvertible {
         return Day(y, m, d)
     }
 
-    /// `datetime.date.fromisoformat(text)` of CPython 3.13.5 (`date_fromisoformat` and
-    /// `parse_isoformat_date` in `Modules/_datetimemodule.c`).
+    /// `datetime.date.fromisoformat(text)` of CPython 3.13.5 (`date_fromisoformat` in
+    /// `Modules/_datetimemodule.c`).
     public static func fromisoformat(_ text: JSONString) throws(PyError) -> Day {
         let invalid = PyError("ValueError", "Invalid isoformat string: \(Py.repr(text))")
         guard case .text(let t) = text else { throw invalid }  // no UTF-8 for a surrogate
         let b = Array(t.utf8)
-        guard b.count == 7 || b.count == 8 || b.count == 10 else { throw invalid }
+        guard b.count == 7 || b.count == 8 || b.count == 10,
+              let (y, m, d) = isoDate(b, length: b.count) else { throw invalid }
+        return try checked(y, m, d)
+    }
+
+    /// `parse_isoformat_date(dtstr, len)` of the same file: the year, month and day that
+    /// the text gives, `YYYY-MM-DD`, `YYYYMMDD` or a week date, not yet checked to be a
+    /// date. `nil` where CPython returns a code that is not 0. `length` is where the date
+    /// ends, which only a week date asks: with nothing after the week it is the Monday.
+    package static func isoDate(_ b: [UInt8], length: Int) -> (year: Int, month: Int, day: Int)? {
         // A C string: past the end is the terminating NUL, which is not a digit.
         func byte(_ k: Int) -> UInt8 { k < b.count ? b[k] : 0 }
         var p = 0
@@ -114,47 +123,46 @@ public struct Day: Sendable, Hashable, Comparable, CustomStringConvertible {
             }
             return v
         }
-        guard let year = digits(4) else { throw invalid }
+        guard let year = digits(4) else { return nil }
         let sep = byte(p) == 0x2D
         if sep { p += 1 }
         if byte(p) == 0x57 {  // W: an ISO week date
             p += 1
-            guard let week = digits(2) else { throw invalid }
+            guard let week = digits(2) else { return nil }
             var weekday = 1
-            if p < b.count {
+            if p < length {
                 if sep {
                     let c = byte(p)
                     p += 1
-                    if c != 0x2D { throw invalid }
+                    if c != 0x2D { return nil }
                 }
-                guard let d = digits(1) else { throw invalid }
+                guard let d = digits(1) else { return nil }
                 weekday = d
             }
-            guard (1...9999).contains(year) else { throw invalid }
+            guard (1...9999).contains(year) else { return nil }
             if week <= 0 || week >= 53 {
                 var ok = false
                 if week == 53 {
                     let first = (ordinal(year, 1, 1) + 6) % 7
                     ok = first == 3 || (first == 2 && isLeap(year))
                 }
-                if !ok { throw invalid }
+                if !ok { return nil }
             }
-            if weekday <= 0 || weekday >= 8 { throw invalid }
+            if weekday <= 0 || weekday >= 8 { return nil }
             let first = ordinal(year, 1, 1)
             let firstWeekday = (first + 6) % 7
             var monday = first - firstWeekday
             if firstWeekday > 3 { monday += 7 }
-            let (y, m, d) = fromOrdinal(monday + (week - 1) * 7 + weekday - 1)
-            return try checked(y, m, d)
+            return fromOrdinal(monday + (week - 1) * 7 + weekday - 1)
         }
-        guard let month = digits(2) else { throw invalid }
+        guard let month = digits(2) else { return nil }
         if sep {
             let c = byte(p)
             p += 1
-            if c != 0x2D { throw invalid }
+            if c != 0x2D { return nil }
         }
-        guard let day = digits(2) else { throw invalid }
-        return try checked(year, month, day)
+        guard let day = digits(2) else { return nil }
+        return (year, month, day)
     }
 }
 
