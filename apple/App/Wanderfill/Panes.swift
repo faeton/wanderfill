@@ -139,7 +139,7 @@ struct AvatarButton: View {
     @Environment(AppModel.self) private var model
 
     /// The first letters of the first and the last word: "Ada Lovelace Byron" is "AB".
-    static func initials(_ name: String) -> String {
+    nonisolated static func initials(_ name: String) -> String {
         let words = name.split(whereSeparator: { $0.isWhitespace || $0 == "-" })
         guard let first = words.first?.first else { return "?" }
         guard words.count > 1, let last = words.last?.first else { return String(first).uppercased() }
