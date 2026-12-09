@@ -54,15 +54,20 @@ let package = Package(
         .target(name: "WanderUndo", dependencies: ["WanderModel", "WanderRead", "WanderWrite"],
                 swiftSettings: strict),
         .executableTarget(name: "WanderCLI",
-                          dependencies: ["WanderModel", "WanderRead", "WanderPlan", "WanderWrite",
-                                         "WanderUndo",
+                          // Geo for `series-objects`, which reads the public tiles.
+                          dependencies: ["WanderModel", "WanderGeo", "WanderRead", "WanderPlan",
+                                         "WanderWrite", "WanderUndo",
                                          .product(name: "ArgumentParser",
                                                   package: "swift-argument-parser")],
                           swiftSettings: strict),
 
         .testTarget(name: "WanderModelTests", dependencies: ["WanderModel"],
                     swiftSettings: strict),
-        .testTarget(name: "WanderGeoTests", dependencies: ["WanderGeo"], swiftSettings: strict),
+        // SwiftProtobuf to draw the tiles a harvest is tested on.
+        .testTarget(name: "WanderGeoTests",
+                    dependencies: ["WanderGeo",
+                                   .product(name: "SwiftProtobuf", package: "swift-protobuf")],
+                    swiftSettings: strict),
         .testTarget(name: "WanderReadTests", dependencies: ["WanderRead"],
                     swiftSettings: strict),
         // Every fixture the Python suite recorded (tests/conformance.py), run in Swift.
@@ -74,7 +79,8 @@ let package = Package(
                     swiftSettings: strict),
         .testTarget(name: "WanderWriteTests", dependencies: ["WanderWrite"],
                     swiftSettings: strict),
-        .testTarget(name: "WanderCLITests", dependencies: ["WanderCLI", "WanderRead", "WanderModel"],
+        .testTarget(name: "WanderCLITests",
+                    dependencies: ["WanderCLI", "WanderRead", "WanderModel", "WanderGeo"],
                     swiftSettings: strict),
     ]
 )

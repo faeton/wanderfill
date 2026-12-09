@@ -263,11 +263,34 @@ of requests — 4,090 tiles instead of 8,959, for identical results.
 
 **That does not extend to arbitrarily coarse zooms, and reading it as "use the
 coarsest zoom you like" is wrong.** A global sweep at **z4** returned **31** of
-the 211 World Capitals; the same series harvested at **z6** returned **113**.
-Somewhere below z9 the layer starts dropping points. z7 and z8 were never
-measured, and neither was any series other than World Capitals, so **z9 is the
-only zoom demonstrated to be complete** — treat anything coarser as unproven
-rather than as a saving.
+the 211 World Capitals. Below z6 the layer drops objects, lone ones included: one
+remote tile held 3 objects at z6, 2 at z5 and 1 at z4, so a coarse tile with
+nothing in it is not an area with nothing in it.
+
+**z6 shows what z9 shows.** Measured over the whole map on 2026-12-09
+(`wanderfill series-objects harvest`, Swift): all 4,096 z6 tiles were read, 1,066
+held objects, and z9 was then read in the 12,875 tiles where z6 showed one. Every
+one of the 72,933 objects found at z9 had been shown at z6, and every object z6
+showed was found at z9, compared by id. That is 16,971 requests for the globe.
+All 211 World Capitals were among them. This page used to say that a z6 harvest
+of that series returned 113: either that harvest did not read all of z6, or the
+layer has changed since. z9 remains the zoom to take coordinates from (a z6 tile places an object
+to about 150 m, a z9 tile to about 20 m), and a harvest should repeat the
+comparison by id, not trust this paragraph: it is one day's measurement.
+
+**A tile also holds the objects just past its edges**, about 80 of its 4,096
+units on each side, so an object near an edge is in two tiles, or in four at a
+corner. Count ids, not features. An area with no object answers 204.
+
+**The tiles and the lists do not count the same things.** That harvest found
+objects of 70 series, and `series/get-list` has 69 rows. World Heritage Sites has
+1,352 objects on the map under 1,272 names, against a `count` of 1273: a site of
+several countries is drawn once in each, every one with an id of its own (Struve
+Geodetic Arc ten times). World Capitals has 211 on the map and 211 in the list.
+The map's total, 72,933, is below the 75,449 ids the lists held on 2026-11-24.
+Which ids are on one side only, and whether an id that is only on the map can be
+ticked, was not established: `wanderfill series-objects check FILE --ids` prints
+them and needs the token.
 
 The cheaper trick is not a coarser zoom but **fewer tiles**: harvest at z9 but
 only the tiles the user's own track passes through. For one profile that was 195 tiles at

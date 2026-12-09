@@ -1,5 +1,6 @@
 import ArgumentParser
 import Foundation
+import WanderGeo
 import WanderModel
 import WanderRead
 
@@ -18,9 +19,10 @@ struct Wanderfill: ParsableCommand {
         abstract: "Import your location history into NomadMania. Unofficial, unaffiliated.",
         discussion: "Token comes from NM_TOKEN, or from a .env file here or above. This is "
             + "the Swift port, in progress: whoami, export and state. Every other command "
-            + "is still the Python package's.",
+            + "is still the Python package's. series-objects is Swift's alone, for building "
+            + "the app.",
         version: "wanderfill \(version)",
-        subcommands: [Whoami.self, Export.self, State.self])
+        subcommands: [Whoami.self, Export.self, State.self, SeriesObjects.self])
 
     struct Whoami: ParsableCommand {
         static let configuration = CommandConfiguration(
@@ -40,13 +42,42 @@ struct Wanderfill: ParsableCommand {
 
         @Option(help: "one series id, e.g. 1 for World Capitals") var series: Int?
     }
+
+    /// Not in the Python package: the app's bundled file of where every series object is.
+    struct SeriesObjects: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            commandName: "series-objects",
+            abstract: "for building the app: where every series object is, as one file",
+            subcommands: [Harvest.self, Check.self])
+
+        struct Harvest: ParsableCommand {
+            static let configuration = CommandConfiguration(
+                abstract: "read-only, no token: read the public series2 tiles and write the file")
+
+            @Option(help: "the file to write") var out: String
+            @Option(help: "keep the tiles here (default: ~/.cache/wanderfill/series-harvest/<today>)")
+            var cache: String?
+            @Option(help: "the zoom read whole to find where objects are") var guideZoom = 6
+            @Option(help: "tiles asked for at a time") var jobs = 4
+        }
+
+        struct Check: ParsableCommand {
+            static let configuration = CommandConfiguration(
+                abstract: "read-only: each series' count in the file against series/get-list")
+
+            @Argument(help: "the file `harvest` wrote") var file: String
+            @Flag(help: "also read every series' own list and print the ids that differ")
+            var ids = false
+        }
+    }
 }
 
 enum CLI {
     /// One run: the arguments in, the exit status out.
     ///
-    /// 0 done; 1 no token; 2 an error that ended the run, and a command line that cannot
-    /// be read (as argparse); 130 interrupted.
+    /// 0 done; 1 no token, and a `series-objects check` that found a difference; 2 an error
+    /// that ended the run, and a command line that cannot be read (as argparse); 3 a
+    /// harvest that could not read every tile; 130 interrupted.
     static func run(_ arguments: [String], console: Console, environment: [String: String],
                     cwd: String) async -> Int32
     {
@@ -67,8 +98,25 @@ enum CLI {
             console.err(Wanderfill.helpMessage())
             return 2
         }
+        if command is Wanderfill.SeriesObjects {
+            console.err(Wanderfill.helpMessage(for: Wanderfill.SeriesObjects.self))
+            return 2
+        }
+        if let harvest = command as? Wanderfill.SeriesObjects.Harvest {
+            // The tiles are public: no token is looked for, and none is sent.
+            guard (1...16).contains(harvest.jobs) else {
+                console.err("error: --jobs is 1 to 16")
+                return 2
+            }
+            let made = SeriesObjectsRun.today()
+            let cache = harvest.cache.map(Account.normalised)
+                ?? SeriesObjectsRun.cacheDirectory(made: made)
+            return await SeriesObjectsRun.harvest(
+                console, out: harvest.out, guideZoom: harvest.guideZoom, jobs: harvest.jobs,
+                cache: cache, made: made)
+        }
         guard command is Wanderfill.Whoami || command is Wanderfill.Export
-            || command is Wanderfill.State
+            || command is Wanderfill.State || command is Wanderfill.SeriesObjects.Check
         else {
             // ArgumentParser's own: `help`, and `--help` on a command.
             do {
@@ -125,6 +173,9 @@ enum CLI {
         }
         if let state = command as? Wanderfill.State {
             return try await Account.state(reads, console, series: state.series)
+        }
+        if let check = command as? Wanderfill.SeriesObjects.Check {
+            return try await SeriesObjectsRun.check(reads, console, file: check.file, ids: check.ids)
         }
         return 2
     }

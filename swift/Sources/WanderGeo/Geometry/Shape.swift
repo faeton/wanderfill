@@ -190,30 +190,56 @@ extension MVTTile {
         return out
     }
 
+    /// Every series object of the tile, as the tile has it: in tile units, with no place
+    /// on the map yet. What `seriesPoints` is made from, and what a harvest reads to know
+    /// which tile an object belongs to.
+    public func seriesFeatures() throws(GeoError) -> [SeriesFeature] {
+        var out: [SeriesFeature] = []
+        for layer in layers {
+            for f in layer.features {
+                guard case .point(let p) = f.geometry, let idValue = f.properties["id"] else { continue }
+                guard let id = Convert.int(idValue),
+                      let series = Convert.int(f.properties["series_id"] ?? .int(0))
+                else { throw GeoError("a series object whose id is not a number") }
+                out.append(SeriesFeature(id: id, seriesID: series,
+                                         name: f.properties["name"].map(Py.str) ?? "",
+                                         x: p[0], y: p[1], extent: layer.extent))
+            }
+        }
+        return out
+    }
+
     /// `TileReader.series_points`: every series object of the tile.
     ///
     /// The latitude is the exact inverse of the projection: a straight line from edge to
     /// edge is up to 60 m off in the middle of a tile at z9, and these points are what the
     /// radius of an offer is measured from.
     public func seriesPoints(x: Int, y: Int, z: Int) throws(GeoError) -> [SeriesPoint] {
-        let b = TileMath.bounds(x: x, y: y, z: z)
-        var out: [SeriesPoint] = []
-        for layer in layers {
-            let extent = Double(layer.extent)
-            for f in layer.features {
-                guard case .point(let p) = f.geometry, let idValue = f.properties["id"] else { continue }
-                guard let id = Convert.int(idValue),
-                      let series = Convert.int(f.properties["series_id"] ?? .int(0))
-                else { throw GeoError("a series object whose id is not a number") }
-                out.append(SeriesPoint(
-                    id: id, seriesID: series,
-                    name: f.properties["name"].map(Py.str) ?? "",
-                    // The decoder counts up from the south edge, and tiles down.
-                    lat: TileMath.rowLat(Double(y + 1) - Double(p[1]) / extent, z: z),
-                    lon: b.west + (b.east - b.west) * (Double(p[0]) / extent)))
-            }
+        try seriesFeatures().map { f in
+            let at = f.place(x: x, y: y, z: z)
+            return SeriesPoint(id: f.id, seriesID: f.seriesID, name: f.name, lat: at.lat, lon: at.lon)
         }
-        return out
+    }
+
+    /// One object of one series inside its tile.
+    public struct SeriesFeature: Sendable, Equatable {
+        public let id: Int
+        public let seriesID: Int
+        public let name: String
+        /// Tile units, `y` counted up from the south edge. Either can lie outside
+        /// 0...extent: a tile also carries the objects just past its edges.
+        public let x: Int
+        public let y: Int
+        public let extent: Int
+
+        /// Where it is, given which tile it was read from.
+        public func place(x tileX: Int, y tileY: Int, z: Int) -> (lat: Double, lon: Double) {
+            let b = TileMath.bounds(x: tileX, y: tileY, z: z)
+            let extent = Double(extent)
+            // The decoder counts up from the south edge, and tiles down.
+            return (TileMath.rowLat(Double(tileY + 1) - Double(y) / extent, z: z),
+                    b.west + (b.east - b.west) * (Double(x) / extent))
+        }
     }
 }
 

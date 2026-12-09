@@ -50,3 +50,8 @@ workspace/
 
 # `history` writes a dated movement history: where you were, day by day.
 history/
+
+# `wanderfill series-objects harvest` (Swift) writes where every series object is, for the
+# app to bundle. The places are NomadMania's, read from its public tiles: made locally, as
+# the bundled base map is, and not committed.
+series-objects.bin
