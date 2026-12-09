@@ -71,8 +71,12 @@ struct XMLTree {
         let parser = XMLParser(stream: InputStream(data: Data(text)))
         parser.delegate = builder
         parser.shouldProcessNamespaces = true
+        parser.shouldReportNamespacePrefixes = true
         parser.shouldResolveExternalEntities = false
         let finished = parser.parse()
+        // expat's own words for it. Asked before the parser's errors: on Linux libxml2
+        // reports it too (201), on a Mac `XMLParser` reads such a document without a word.
+        if builder.unbound { throw NotWellFormed(message: "unbound prefix") }
         var codes = builder.errors
         if let error = parser.parserError { codes.append((error as NSError).code) }
         if let code = codes.first(where: { !warnings.contains($0) }) {
@@ -97,10 +101,48 @@ struct XMLTree {
         var gathering: Int?
         var closed = false
         var errors: [Int] = []
+        /// A name used a prefix that no element around it declares (`<g:gpx/>`,
+        /// `<trkpt a:lat="1"/>`). expat refuses the document; `XMLParser` on a Mac does
+        /// not (found by the macOS job, 2026-12-09), so the prefixes are followed here.
+        var unbound = false
+        /// How many open elements declare each prefix, as the parser reports them.
+        private var mapped: [String: Int] = ["xml": 1]
+        /// The prefixes each open element declares in attributes the parser hands over as
+        /// they are (`xmlns:g`), for a parser that reports none.
+        private var declared: [[String]] = []
+
+        func parser(_ parser: XMLParser, didStartMappingPrefix prefix: String, toURI namespaceURI: String) {
+            mapped[prefix, default: 0] += 1
+        }
+
+        func parser(_ parser: XMLParser, didEndMappingPrefix prefix: String) {
+            mapped[prefix, default: 0] -= 1
+        }
+
+        /// The prefix of a name as written, if it has one.
+        private static func prefix(of name: String) -> String? {
+            guard let colon = name.firstIndex(of: ":") else { return nil }
+            return String(name[..<colon])
+        }
+
+        private func noteUnbound(_ qName: String?, _ attributes: [String: String]) {
+            var here: [String] = []
+            for key in attributes.keys where key.hasPrefix("xmlns:") {
+                here.append(String(key.dropFirst(6)))
+            }
+            declared.append(here)
+            for prefix in here { mapped[prefix, default: 0] += 1 }
+            var names = attributes.keys.filter { $0 != "xmlns" && !$0.hasPrefix("xmlns:") }
+            if let qName { names.append(qName) }
+            for name in names {
+                if let prefix = Self.prefix(of: name), mapped[prefix, default: 0] <= 0 { unbound = true }
+            }
+        }
 
         func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?,
                     qualifiedName qName: String?, attributes attributeDict: [String: String])
         {
+            noteUnbound(qName, attributeDict)
             let index = elements.count
             elements.append(XMLElement(tag: elementName, attributes: attributeDict))
             if let parent = open.last { elements[parent].children.append(index) }
@@ -112,6 +154,7 @@ struct XMLTree {
                     qualifiedName qName: String?)
         {
             if !open.isEmpty { open.removeLast() }
+            for prefix in declared.popLast() ?? [] { mapped[prefix, default: 0] -= 1 }
             gathering = nil  // what follows is the tail of this element, which nobody reads
             if open.isEmpty { closed = true }
         }

@@ -2408,7 +2408,11 @@ Progress (2026-12-09, on dev, Linux): the first of the core, so that the Mac can
     (the sort's known gap, phase 1);
   - `fold` uses Foundation's decomposition, whose Unicode tables may be newer than
     Python's 15.1.
-  - The Mac's `XMLParser` is other code: the macOS job is what holds it to the fixtures.
+  - The Mac's `XMLParser` is other code, and the macOS job is what holds it to the
+    fixtures. It found one difference at once (2026-12-09): a name whose prefix nothing
+    declares (`<g:gpx/>`) is read on a Mac without a word, where expat and libxml2 on
+    Linux refuse the document. The reader follows the prefixes itself now, under
+    whichever parser.
 - **A file cannot end the process** (found by the macOS job on 2026-12-09, as a bus
   error; Linux saw nothing). A thread that is not the main one has half a megabyte of
   stack on a Mac or a phone, and eight megabytes on Linux. A GeoJSON file nested three

@@ -187,6 +187,27 @@ private func point(_ lat: String, _ lon: String, _ time: String? = "2024-05-01T0
     #expect(every.skipped == 1)
 }
 
+/// Found by the macOS job on 2026-12-09: `XMLParser` on a Mac reads a name whose prefix
+/// nothing declares, where expat, and so Python, refuses the document. The prefixes are
+/// followed here, whichever parser is underneath.
+@Test func aPrefixThatNothingDeclaresIsRefusedAndOneThatIsDeclaredIsRead() throws {
+    for doc in ["<g:gpx/>", "<gpx><trkpt a:lat=\"1\"/></gpx>", "<gpx xmlns:g=\"u\"><g:trk/><h:trk/></gpx>",
+                "<gpx><trk xmlns:g=\"u\"/><g:trkpt/></gpx>"]
+    {
+        for read in readers {
+            #expect(refusal { try read(bytes(doc), "t.gpx") } == "ParseError: unbound prefix", "\(doc)")
+        }
+    }
+    let time = "<g:time>2024-05-01T10:00:00Z</g:time>"
+    for doc in [
+        "<g:gpx xmlns:g=\"http://www.topografix.com/GPX/1/1\"><g:trkpt lat=\"1.5\" lon=\"2\">\(time)</g:trkpt></g:gpx>",
+        "<gpx xmlns:g=\"u\" xmlns:x=\"v\"><g:trkpt lat=\"1.5\" lon=\"2\" x:note=\"n\" xml:lang=\"en\">\(time)</g:trkpt></gpx>",
+        "<gpx><trk xmlns:g=\"u\"><g:trkpt lat=\"1.5\" lon=\"2\">\(time)</g:trkpt></trk></gpx>",
+    ] {
+        #expect(rows(try TrackFiles.loadEvery(bytes(doc), path: "t.gpx")) == ["2024-05-01 1.5 2.0"], "\(doc)")
+    }
+}
+
 @Test func whatIsNotXMLIsRefusedAndSoIsADocumentThatStops() {
     for doc in ["", " ", "not xml", "<gpx>", "<gpx><trkpt>", "<gpx></gpy>", "<gpx/><gpx/>", "<gpx/>x",
                 "<g:gpx/>", "<gpx a='1' a='2'/>", "<gpx>&nbsp;</gpx>", "<gpx><trk></gpx>"]
