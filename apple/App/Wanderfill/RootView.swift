@@ -173,23 +173,20 @@ struct CornerControl<Control: View>: View {
 private struct MediumRoot: View {
     @Environment(AppModel.self) private var model
 
+    /// The system's tab bar, as in `compact`: the system puts it where the window has room
+    /// (the owner, 2026-12-09, liked it in the folded Duo's side column better than a
+    /// segmented control along the top).
     var body: some View {
         @Bindable var model = model
-        VStack(spacing: 0) {
-            HStack {
-                Picker("Section", selection: $model.tab) {
-                    ForEach(Tab.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented).frame(maxWidth: 280)
-                Spacer()
-                AvatarButton()
-            }
-            .padding(.horizontal, 16).padding(.vertical, 8)
-            .background(Brand.sheet)
-            Divider()
+        TabView(selection: $model.tab) {
             PrimaryAndDetail()
+                .tabItem { Label(Tab.map.title, systemImage: Tab.map.symbol) }
+                .tag(Tab.map)
+            PrimaryAndDetail()
+                .tabItem { Label(Tab.fromPhotos.title, systemImage: Tab.fromPhotos.symbol) }
+                .tag(Tab.fromPhotos)
         }
-        .tint(Brand.river)
+        .tint(Brand.parcel)
     }
 }
 
@@ -208,7 +205,7 @@ private struct PrimaryAndDetail: View {
                         .ignoresSafeArea(edges: model.pick == nil ? [.bottom, .trailing]
                                                                     : [.bottom])
                         .overlay { CornerControl { LocateButton() } }
-                    MapChrome(showsAvatar: false).frame(maxWidth: 480).padding(.top, 8)
+                    MapChrome().frame(maxWidth: 520).padding(.top, 8)
                 }
                 if let pick = model.pick {
                     Divider()

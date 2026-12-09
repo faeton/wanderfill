@@ -1,0 +1,47 @@
+// Series objects grouped when the map is zoomed out (the owner, 2026-12-09). The `series2`
+// tiles thin out below z9 (a z4 view showed 31 of the 211 capitals), so their dots are
+// shown from z9 only, and below it every object comes from the bundled
+// `series-objects.bin` (swift/Sources/WanderGeo/Series/SeriesObjects.swift): its places,
+// grouped by MapLibre, with a count and, once the profile's ticks are read, how many of
+// them are ticked. The file has no names: a tap on a group zooms in, to where the tiles
+// name each object.
+import Foundation
+import WanderGeo
+
+enum ObjectGroups {
+    /// When the file was made and how many objects it holds, for the map's attribution.
+    struct Info: Sendable, Equatable {
+        let made: String
+        let count: Int
+    }
+
+    /// The bundled file, read once; nil when the build has none or it does not decode.
+    static func load() async -> (info: Info, points: [Point])? {
+        await Task.detached(priority: .utility) { () -> (Info, [Point])? in
+            guard let url = Bundle.main.url(forResource: "series-objects", withExtension: "bin"),
+                  let data = try? Data(contentsOf: url),
+                  let file = try? SeriesObjects(decoding: [UInt8](data)) else { return nil }
+            let points = file.objects.map { Point(id: $0.id, lat: $0.lat, lon: $0.lon) }
+            return (Info(made: file.made, count: points.count), points)
+        }.value
+    }
+
+    struct Point: Sendable { let id: Int; let lat: Double; let lon: Double }
+
+    /// GeoJSON of every point, each with `ticked` 1 or 0, and `known` 1 when the ticks have
+    /// been read (0 makes every count of ticks unknown, not zero).
+    static func geoJSON(_ points: [Point], ticked: Set<Int>?) async -> Data {
+        await Task.detached(priority: .utility) { () -> Data in
+            var out = #"{"type":"FeatureCollection","features":["#
+            out.reserveCapacity(points.count * 90)
+            let known = ticked == nil ? 0 : 1
+            for (i, p) in points.enumerated() {
+                if i > 0 { out += "," }
+                let t = ticked?.contains(p.id) == true ? 1 : 0
+                out += #"{"type":"Feature","id":\#(p.id),"properties":{"ticked":\#(t),"known":\#(known)},"geometry":{"type":"Point","coordinates":[\#(p.lon),\#(p.lat)]}}"#
+            }
+            out += "]}"
+            return Data(out.utf8)
+        }.value
+    }
+}

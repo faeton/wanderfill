@@ -74,6 +74,7 @@ struct MapPane: UIViewRepresentable {
         c.parent = self
         c.highlight(map, pick)
         c.paint(map, marks)
+        c.group(map, marks)
         if pick == nil { c.picked = nil }
         if map.showsUserLocation != showsUser { map.showsUserLocation = showsUser }
         if flyRequest != c.flown, let here {
@@ -131,10 +132,12 @@ struct MapPane: UIViewRepresentable {
             visited.predicate = Self.none
             style.insertLayer(visited, below: line)
             addSeries(style)
+            addGroups(style)
             shown = .none
             painted = .none
             highlight(mapView, parent.pick)
             paint(mapView, parent.marks)
+            group(mapView, parent.marks)
         }
 
         /// Every series object, from `series2`. Below z9 the layer is decimated (a z4 sweep
@@ -168,6 +171,97 @@ struct MapPane: UIViewRepresentable {
             picked.predicate = Self.none
             for l in [open, ticked, unread, picked] { style.addLayer(l) }
         }
+
+        // -- groups below z9, from the bundled file ------------------------------------------
+
+        private static var groupPoints: [ObjectGroups.Point]?
+        private var groupsTicked: Set<Int>?? = .none
+        private var groupsBuilding = false
+
+        private func addGroups(_ style: MLNStyle) {
+            let options: [MLNShapeSourceOption: Any] = [
+                .clustered: true,
+                .clusterRadius: 44,
+                .maximumZoomLevelForClustering: 8,
+                .clusterProperties: [
+                    "ticked": [NSExpression(format: "sum:({$featureAccumulated, ticked})"),
+                               NSExpression(forKeyPath: "ticked")],
+                    "known": [NSExpression(format: "min:({$featureAccumulated, known})"),
+                              NSExpression(forKeyPath: "known")],
+                ],
+            ]
+            let source = MLNShapeSource(identifier: "nm-groups", shape: nil, options: options)
+            style.addSource(source)
+            let ink = Brand.onMap(Brand.ink), sheet = Brand.onMap(Brand.sheet)
+            let grey = Brand.onMap(Brand.unread)
+
+            let circle = MLNCircleStyleLayer(identifier: "nm-groups-circle", source: source)
+            circle.maximumZoomLevel = 9
+            circle.predicate = NSPredicate(format: "cluster == YES")
+            circle.circleRadius = NSExpression(
+                format: "mgl_step:from:stops:(point_count, 13, %@)",
+                [20: 16, 100: 20, 500: 25, 2000: 31])
+            circle.circleColor = NSExpression(forConstantValue: sheet.withAlphaComponent(0.92))
+            circle.circleStrokeColor = NSExpression(forConstantValue: ink)
+            circle.circleStrokeWidth = NSExpression(forConstantValue: 1.5)
+            style.addLayer(circle)
+
+            let label = MLNSymbolStyleLayer(identifier: "nm-groups-count", source: source)
+            label.maximumZoomLevel = 9
+            label.predicate = NSPredicate(format: "cluster == YES")
+            // "214", and under it "12 ticked" once the ticks are read and some are.
+            label.text = NSExpression(
+                format: "TERNARY(known == 1 AND ticked > 0, "
+                    + "mgl_join({CAST(point_count_abbreviated, 'NSString'), %@, "
+                    + "CAST(ticked, 'NSString'), %@}), "
+                    + "CAST(point_count_abbreviated, 'NSString'))",
+                "\n", " ticked")
+            label.textFontNames = NSExpression(forConstantValue: ["Noto Sans Bold"])
+            label.textFontSize = NSExpression(forConstantValue: 11)
+            label.textColor = NSExpression(forConstantValue: ink)
+            label.textAllowsOverlap = NSExpression(forConstantValue: true)
+            label.textIgnoresPlacement = NSExpression(forConstantValue: true)
+            style.addLayer(label)
+
+            let single = MLNCircleStyleLayer(identifier: "nm-groups-point", source: source)
+            single.maximumZoomLevel = 9
+            single.predicate = NSPredicate(format: "cluster != YES")
+            single.circleRadius = NSExpression(forConstantValue: 4)
+            single.circleColor = NSExpression(
+                format: "TERNARY(known == 0, %@, TERNARY(ticked == 1, %@, %@))",
+                Brand.onMap(Brand.atlas), ink, sheet)
+            single.circleStrokeColor = NSExpression(
+                format: "TERNARY(known == 0, %@, TERNARY(ticked == 1, %@, %@))", grey, sheet, ink)
+            single.circleStrokeWidth = NSExpression(forConstantValue: 1.5)
+            style.addLayer(single)
+            groupsTicked = .none
+        }
+
+        /// Fills the group source, and fills it again when the ticks change.
+        func group(_ map: MLNMapView, _ marks: ProfileMarks?) {
+            let ticked = marks?.ticked
+            guard groupsTicked != .some(ticked), !groupsBuilding,
+                  map.style?.source(withIdentifier: "nm-groups") is MLNShapeSource else { return }
+            groupsBuilding = true
+            Task { @MainActor [weak self, weak map] in
+                if Self.groupPoints == nil {
+                    Self.groupPoints = await ObjectGroups.load()?.points ?? []
+                }
+                let data = await ObjectGroups.geoJSON(Self.groupPoints ?? [], ticked: ticked)
+                guard let self else { return }
+                groupsBuilding = false
+                guard let map, let source = map.style?.source(withIdentifier: "nm-groups")
+                        as? MLNShapeSource,
+                      let shape = try? MLNShape(data: data, encoding: String.Encoding.utf8.rawValue)
+                else { return }
+                source.shape = shape
+                groupsTicked = .some(ticked)
+                // The marks may have changed while it was built.
+                group(map, parent.marks)
+            }
+        }
+
+        static let groupLayers: Set<String> = ["nm-groups-circle", "nm-groups-point"]
 
         static let objectLayers = ["nm-series-open", "nm-series-ticked", "nm-series-unread"]
         /// MapLibre takes no constant predicate, so "none" is an id no feature has.
@@ -228,6 +322,17 @@ struct MapPane: UIViewRepresentable {
         @objc func tapped(_ g: UITapGestureRecognizer) {
             guard let map = g.view as? MLNMapView else { return }
             let point = g.location(in: map)
+            // Below z9 a group or a lone object zooms in, to where the tiles name objects.
+            if map.zoomLevel < 9 {
+                let box = CGRect(x: point.x - 22, y: point.y - 22, width: 44, height: 44)
+                if let hit = map.visibleFeatures(in: box, styleLayerIdentifiers: Self.groupLayers)
+                    .min(by: { distance(map.convert($0.coordinate, toPointTo: map), point)
+                        < distance(map.convert($1.coordinate, toPointTo: map), point) }) {
+                    let into = hit is MLNPointFeatureCluster ? min(map.zoomLevel + 2.5, 9.5) : 10
+                    map.setCenter(hit.coordinate, zoomLevel: into, animated: true)
+                    return
+                }
+            }
             if let object = object(at: point, in: map) {
                 picked = nil
                 parent.pick = .object(object)
