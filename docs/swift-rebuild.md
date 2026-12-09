@@ -405,7 +405,7 @@ struct SyncHeaderCoordinator  // the only holder of `trips/update-trip`
 ```swift
 enum Placement { case region(RegionID, method: Method, distance: Double, stale: Bool)
                  case unresolved, tileError }
-enum Origin { case ownCamera, glasses, airdrop, other, unknown }
+enum Origin { case ownCamera, glasses, airdrop, other, unknown, addedWhenTaken }
 struct Coverage { let spans: [ClosedRange<Day>]; let holes: CoverageHoles }
 enum ReadBack<T> { case proven(T), mismatch(T, expected: T), unproven(String) }
 ```
@@ -415,6 +415,8 @@ enum ReadBack<T> { case proven(T), mismatch(T, expected: T), unproven(String) }
 - `tileError` has no region, is never cached, and blocks a plan near it.
 - `CoverageHoles` says when a source can't vouch for every photo in its spans. Limited
   library access is the main case.
+- `addedWhenTaken` is the phone's origin (section 9.3's rule: added within a minute of
+  being taken, the camera's file name, not a shared album). Python has the first five only.
 
 ### 5.7 Concurrency on the write path
 
@@ -812,22 +814,45 @@ Every device still writes either way.
 
 ```swift
 protocol PhotoSource: Sendable {
-    var description: SourceDescription { get }
-    func points(in window: DateInterval?, origins: Set<Origin>?) async throws -> [PhotoPoint]
-    func assets(in window: DateInterval?, origins: Set<Origin>?) async throws -> [PhotoAsset]
+    func describe() async throws(PhotoSourceError) -> SourceDescription
+    func points(in window: PhotoWindow, origins: Set<Origin>?) async throws(PhotoSourceError) -> [PhotoPoint]
+    func assets(in window: PhotoWindow, origins: Set<Origin>?) async throws(PhotoSourceError) -> [PhotoAsset]
+    func withoutLocation(in window: PhotoWindow, origins: Set<Origin>?) async throws(PhotoSourceError) -> [DatedPhoto]
 }
 struct SourceDescription {
+    let name: String
     let coverage: Coverage                 // spans and holes
-    let tellsOrigin: OriginResolution      // .full, .captureSourceOnly, .none
+    let tellsOrigin: OriginResolution      // .full, .captureSourceOnly, .arrivalOnly, .none
     let localClock: ClockResolution        // .recorded, .estimated, .none
     let excludesReceived: Bool
     let excludesScreenshots: Bool
     let writeEligible: Bool                // R12
 }
+struct PhotoWindow { let since: Day?; let until: Day? }   // days on each photo's own clock
 ```
 
 `PhotoPoint` and `PhotoAsset` are our own value types. A `PHAsset` is not `Sendable`, so
 the PhotoKit adapter converts each asset on PhotoKit's side and returns our own structs.
+
+As written in `swift/Sources/WanderReview/Sources/` (2026-12-09), with three changes from
+the first sketch of this section:
+- **The window is days on the photo's own clock, not a `DateInterval`.** A review's days
+  are labelled in the clock where each photo was taken, so the cut is drawn in it too.
+  Cutting the absolute time at this device's midnight trims or pads the edge days by the
+  gap between the two zones, which is the bug `WINDOW` in `photos_app.py` was written to
+  end. An adapter filters on `PhotoAsset.date`, after reading a day more at each end.
+- **`describe()` is a call that can fail**, not a property: the days a library covers are
+  known only by reading it, and "may not be read" (`accessDenied`) must never look like a
+  library with nothing in it.
+- **`withoutLocation`** is Python's `without_location()`: the dated photos with no
+  coordinate, which prove no place and whose days still stand between two stays.
+
+`origins: nil` reads every origin; an empty set is refused, as Python refuses it, and so
+is an origin the source cannot tell (`OriginResolution.origins`), because both would read
+as an empty library. `PhotoAsset` holds two moments, the clock where it was taken and UTC,
+and the seconds between them, each to the microsecond as Python's `datetime` (`Moment`);
+`PhotoClock.zoneFits` and `Origin.of(importer:captured:)` are Python's `zone_fits` and
+`origin_of`, held to the recorded fixtures.
 
 ### 9.2 Sources
 
@@ -2318,6 +2343,36 @@ Exit:
 - one real review answered on the phone from its own photos (`ownModel`, with the models
   declared by the owner). During this phase it is planned by the Python CLI, and the
   phone's answers file has to be read by Python without error.
+
+Progress (2026-12-09, on dev, Linux): the first of the core, so that the Mac can write
+`PhotoKitSource` and the SQLite reader against it.
+- **The source types** (section 9.1): `PhotoSource`, `PhotoWindow`, `PhotoAsset`,
+  `PhotoPoint`, `DatedPhoto`, `SourceDescription`, `Coverage`, `Origin`,
+  `OriginResolution`, `ClockResolution`, `PhotoSourceError`, and `DayPoint` and `Track`
+  for the day-by-day tracks. `PhotoAsset(id:utcSeconds:zone:lat:lon:importer:captured:...)`
+  makes one as `PhotosAppSource.assets` does, both clocks and the origin included;
+  `PhotoPoint.aggregate` is for a source with no query of its own to group by day and
+  rounded coordinate (the Photos database rounds in SQL, which is not quite `round(x, 3)`,
+  so its points come from its query). `Tests/WanderReviewTests` holds a source that
+  answers from memory, written against the public API only.
+- **`grade.py`** is `Grade` (`grade`, `looksAirborne`, `km`), with Python's reasons word
+  for word.
+- **Recorded and replayed:** `tests/conformance_review.py` records phase 3, so far one
+  kind, `review_fn`: 299 calls of `grade`, 302 of `looks_airborne`, and the helpers `km`,
+  `_decimals`, `zone_fits` and `origin_of` (1,630 fixtures). All pass in Swift, floats
+  exactly on Linux. `tests/test_grade.py` is new in the Python suite: `grade.py` had six
+  tests, all incidents, and `zone_fits` and `origin_of` only what the trips tests
+  happened to pass through them. The helpers' inputs are named for the tests that are
+  about them and for no others, so that a trips test does not count as reached in Swift
+  for having passed a photo's clock through `zone_fits`.
+- One deliberate difference: `_decimals` of a coordinate that is not finite is 0 in
+  Swift, where Python's `Decimal` arithmetic raises. No input reaches it: two equal
+  infinite coordinates in a row.
+- **Still to do, in this order:** the track files (`sources/files.py`: CSV with Python's
+  `csv` and `strptime`, GPX, GeoJSON), `normalize.py`, evidence grading, then
+  `plan/trips.py` (runs, holds, flight days, boundaries), `plan/trip_list.py`,
+  `plan/review.py` (series candidates and marks), ask and answer, and the two DOM
+  harnesses on HTML that Swift writes. Each gets its kind in the recorder first.
 
 ### Phase 4: the write path, trips first
 

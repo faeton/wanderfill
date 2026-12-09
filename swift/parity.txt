@@ -1,4 +1,4 @@
-# Python tests nothing in Swift covers yet: 605
+# Python tests nothing in Swift covers yet: 588
 # Written by swift/Tools/parity.py --write. The number only goes down.
 tests/test_cache.py::test_a_header_claiming_gzip_over_plain_json_is_not_inflated
 tests/test_cache.py::test_writes_never_use_the_kept_alive_connection
@@ -16,6 +16,7 @@ tests/test_evidence.py::test_photos_outside_every_polygon_cannot_earn_a_grade
 tests/test_evidence.py::test_photos_that_could_not_be_placed_are_not_called_open_water
 tests/test_evidence.py::test_the_equator_is_not_a_missing_location
 tests/test_evidence.py::test_the_source_excludes_photos_you_did_not_take
+tests/test_grade.py::test_km_is_a_great_circle
 tests/test_history.py::test_a_crossing_day_edge_blocks_the_bridge
 tests/test_history.py::test_a_fully_read_run_prints_what_it_always_printed
 tests/test_history.py::test_a_home_day_stays_a_home_day_with_an_unread_point_on_it
@@ -99,9 +100,7 @@ tests/test_history.py::test_year_only_and_undated_visits_are_claims_not_days
 tests/test_history.py::test_year_only_visit_outside_window_is_left_out
 tests/test_history.py::test_year_range_visit_overlaps_a_later_window
 tests/test_quirks.py::test_a_500_on_a_write_is_an_unknown_outcome
-tests/test_quirks.py::test_a_burst_in_one_spot_does_not_hold_a_day_that_moves
 tests/test_quirks.py::test_a_clock_fits_the_place_or_dates_nothing
-tests/test_quirks.py::test_a_coordinate_that_comes_back_is_not_a_run
 tests/test_quirks.py::test_a_delete_that_ends_unforeseen_says_how_to_close_its_entry
 tests/test_quirks.py::test_a_delete_whose_done_line_will_not_go_in_says_so
 tests/test_quirks.py::test_a_directory_that_cannot_be_listed_or_locked_is_a_refusal
@@ -117,7 +116,6 @@ tests/test_quirks.py::test_a_rejected_token_on_a_write_is_still_definite
 tests/test_quirks.py::test_a_write_answered_with_html_is_an_unknown_outcome
 tests/test_quirks.py::test_an_error_under_the_lock_is_not_taken_for_the_lock_failing
 tests/test_quirks.py::test_an_unknown_origin_name_is_refused
-tests/test_quirks.py::test_an_untimed_row_neither_joins_nor_breaks_a_run
 tests/test_quirks.py::test_any_open_entry_blocks_every_further_deletion
 tests/test_quirks.py::test_apply_points_at_the_series_near_the_days_it_wrote
 tests/test_quirks.py::test_auto_enables_jump_cutting_on_a_detailed_track
@@ -136,19 +134,6 @@ tests/test_quirks.py::test_empty_home_list_is_rejected_rather_than_guessed
 tests/test_quirks.py::test_empty_home_window_is_rejected
 tests/test_quirks.py::test_execution_reads_one_spelling_per_date
 tests/test_quirks.py::test_fold_matches_across_alphabets
-tests/test_quirks.py::test_grade_accepts_a_stay_that_moves_a_little
-tests/test_quirks.py::test_grade_accepts_one_dense_day_at_ground_speed
-tests/test_quirks.py::test_grade_accepts_two_distinct_days
-tests/test_quirks.py::test_grade_collapses_past_four_decimals_however_the_float_prints
-tests/test_quirks.py::test_grade_does_not_collapse_rounded_or_untimed_points
-tests/test_quirks.py::test_grade_holds_a_frozen_fix
-tests/test_quirks.py::test_grade_holds_one_coordinate_on_two_dates
-tests/test_quirks.py::test_grade_holds_rather_than_rejects
-tests/test_quirks.py::test_grade_never_infers_speed_between_untimed_rows
-tests/test_quirks.py::test_grade_rejects_a_flight
-tests/test_quirks.py::test_grade_rejects_an_airport_layover_on_time_not_speed
-tests/test_quirks.py::test_grade_sees_the_jump_after_a_frozen_fix
-tests/test_quirks.py::test_grade_survives_a_jump_in_the_second_a_frozen_fix_ended
 tests/test_quirks.py::test_home_windows_describe_a_home_that_started_and_stopped
 tests/test_quirks.py::test_journal_unresolved_is_chronological
 tests/test_quirks.py::test_jump_cuts_a_dense_track_the_cap_would_glue
@@ -170,7 +155,6 @@ tests/test_quirks.py::test_rule_2_names_the_sync_header_exception_and_its_limits
 tests/test_quirks.py::test_since_is_the_photos_date_not_the_macs
 tests/test_quirks.py::test_split_first_and_repeat_avoids_double_counting
 tests/test_quirks.py::test_split_on_jump_rejects_nonsense
-tests/test_quirks.py::test_standing_still_at_a_rounded_coordinate_does_not_outvote_a_flight
 tests/test_quirks.py::test_stated_home_is_used_verbatim
 tests/test_quirks.py::test_sync_header_takes_exactly_one_trip_id
 tests/test_quirks.py::test_sync_trip_header_has_no_caller_but_the_sync_header_command
@@ -179,7 +163,6 @@ tests/test_quirks.py::test_the_canonical_spellings_still_parse
 tests/test_quirks.py::test_the_reviews_name_the_models_they_take_by_capture_source
 tests/test_quirks.py::test_the_undo_methods_are_exactly_these_five
 tests/test_quirks.py::test_track_dedupes_coordinates_before_geocoding
-tests/test_quirks.py::test_two_photos_of_one_place_in_one_second_are_no_leg
 tests/test_quirks.py::test_unknown_is_never_own_camera
 tests/test_quirks.py::test_unset_bounds_are_open
 tests/test_quirks.py::test_update_trip_is_a_single_attempt_write

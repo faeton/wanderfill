@@ -40,6 +40,8 @@ let replayedKinds: Set<String> = [
     "resolver", "geocoder_reply", "coord_map",
     // phase 2: whoami, export, state
     "cli",
+    // phase 3: sources, grading and reviews
+    "review_fn",
 ]
 
 /// Recorded, and not replayed yet: `Fixtures/conformance/pending.json`, each kind with

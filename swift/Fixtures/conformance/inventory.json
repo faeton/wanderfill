@@ -16,6 +16,7 @@
   "read_request": 882,
   "regions_touched": 109,
   "resolver": 82,
+  "review_fn": 1630,
   "series_points": 3,
   "strict_list": 252,
   "tile_fetch": 33,

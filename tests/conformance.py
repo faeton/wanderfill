@@ -38,6 +38,10 @@ What is recorded (phase 1, WanderModel):
 - ``regions_touched``: a list of ops as their fields, and ``sorted(regions_touched(ops))``;
 - ``journal_name``: a plan's account and basis, and ``apply.journal_name(plan)``.
 
+Phase 2 (the reads, the tiles, the resolver, the command line) is ``conformance_reads.py``
+and phase 3 (sources, grading, reviews) ``conformance_review.py``; each says what it
+records.
+
 Beside them, ``tests.json`` names, for each kind, the tests whose inputs it holds. The
 parity report (``swift/Tools/parity.py``) reads it: a Python test none of whose inputs
 reach a Swift fixture is not yet covered in Swift.
@@ -148,6 +152,7 @@ class Recorder:
 
     def finish(self) -> None:
         import conformance_reads as reads
+        import conformance_review as review
 
         from wanderfill.plan import manifest
         from wanderfill.plan import model as m
@@ -241,6 +246,12 @@ class Recorder:
                         given, out = reads.run(name, self.scrub(raw), tmp, n)
                         out = self.scrub(out)
                     except (reads.Diverged, reads.Unrecordable):
+                        dropped[name] = dropped.get(name, 0) + 1
+                        continue
+                elif name in review.KINDS:
+                    try:
+                        given, out = review.run(name, raw)  # pure inputs: nothing to normalise
+                    except reads.Unrecordable:
                         dropped[name] = dropped.get(name, 0) + 1
                         continue
                 else:
@@ -368,8 +379,10 @@ def _install(rec: Recorder) -> None:
     _replace_everywhere(update, answers_update)
 
     import conformance_reads
+    import conformance_review
 
     conformance_reads.install(rec, wrap)
+    conformance_review.install(rec, wrap)
 
 
 _recorder: Recorder | None = None
