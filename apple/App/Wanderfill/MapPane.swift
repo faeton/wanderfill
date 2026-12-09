@@ -181,7 +181,7 @@ struct MapPane: UIViewRepresentable {
         private func addGroups(_ style: MLNStyle) {
             let options: [MLNShapeSourceOption: Any] = [
                 .clustered: true,
-                .clusterRadius: 44,
+                .clusterRadius: 60,
                 .maximumZoomLevelForClustering: 8,
                 .clusterProperties: [
                     "ticked": [NSExpression(format: "sum:({$featureAccumulated, ticked})"),
@@ -198,9 +198,13 @@ struct MapPane: UIViewRepresentable {
             let circle = MLNCircleStyleLayer(identifier: "nm-groups-circle", source: source)
             circle.maximumZoomLevel = 9
             circle.predicate = NSPredicate(format: "cluster == YES")
+            // Sized for its label: "87" alone, or "101/123" with ticks, at most twice the
+            // digits of the total and a slash (ticked is never more than the total).
             circle.circleRadius = NSExpression(
-                format: "mgl_step:from:stops:(point_count, 13, %@)",
-                [20: 17, 100: 21, 500: 26, 2000: 32])
+                format: "TERNARY(known == 1 AND ticked > 0, "
+                    + "mgl_step:from:stops:(point_count, 16, %@), "
+                    + "mgl_step:from:stops:(point_count, 14, %@))",
+                [10: 20, 100: 26, 1000: 32], [10: 16, 100: 19, 1000: 23])
             circle.circleColor = NSExpression(forConstantValue: sheet.withAlphaComponent(0.92))
             circle.circleStrokeColor = NSExpression(forConstantValue: ink)
             circle.circleStrokeWidth = NSExpression(
@@ -210,16 +214,19 @@ struct MapPane: UIViewRepresentable {
             let label = MLNSymbolStyleLayer(identifier: "nm-groups-count", source: source)
             label.maximumZoomLevel = 9
             label.predicate = NSPredicate(format: "cluster == YES")
-            // "87", or "2/87" once the ticks are read and some are: ticked of all. A word
+            // "87", or "2/87" once the ticks are read and some are: ticked of all, both
+            // shortened past a thousand ("1.1k/2.6k"). A word
             // under the number did not fit the circle (the owner's Duo, 2026-12-09).
             label.text = NSExpression(
                 format: "TERNARY(known == 1 AND ticked > 0, "
-                    + "mgl_join({CAST(ticked, 'NSString'), %@, "
+                    + "mgl_join({TERNARY(ticked >= 1000, "
+                    + "mgl_join({CAST(floor:(ticked / 100) / 10, 'NSString'), 'k'}), "
+                    + "CAST(ticked, 'NSString')), %@, "
                     + "CAST(point_count_abbreviated, 'NSString')}), "
                     + "CAST(point_count_abbreviated, 'NSString'))",
                 "/")
             label.textFontNames = NSExpression(forConstantValue: ["Noto Sans Bold"])
-            label.textFontSize = NSExpression(forConstantValue: 11)
+            label.textFontSize = NSExpression(forConstantValue: 10.5)
             label.textColor = NSExpression(forConstantValue: ink)
             label.textAllowsOverlap = NSExpression(forConstantValue: true)
             label.textIgnoresPlacement = NSExpression(forConstantValue: true)
@@ -249,6 +256,13 @@ struct MapPane: UIViewRepresentable {
                 if Self.groupPoints == nil {
                     Self.groupPoints = await ObjectGroups.load()?.points ?? []
                 }
+                var ticked = ticked
+                #if DEBUG
+                // `-fakeTicks YES`: four objects in five ticked, to see the longest labels.
+                if UserDefaults.standard.bool(forKey: "fakeTicks") {
+                    ticked = Set((Self.groupPoints ?? []).map(\.id).filter { $0 % 5 != 0 })
+                }
+                #endif
                 let data = await ObjectGroups.geoJSON(Self.groupPoints ?? [], ticked: ticked)
                 guard let self else { return }
                 groupsBuilding = false
