@@ -33,12 +33,14 @@ def cmd_export(args) -> int:
     c = common._client(args)
     print("reading catalogue and profile state...", file=sys.stderr)
     regions = c.regions()
-    visited = sorted(c.visited_region_ids())
+    # Strict: an export is what the profile is compared with later. A reply without its
+    # list, read as empty, would be saved as a profile with nothing marked on it.
+    visited = sorted(c.visited_region_ids(strict=True))
     data = {
         "account": c.account_id(),
         "regions_in_catalogue": len(regions),
         "visited_regions": visited,
-        "visited_dare": sorted(c.visited_dare_ids()),
+        "visited_dare": sorted(c.visited_dare_ids(strict=True)),
         "countries": c.countries(),
     }
     if args.full:

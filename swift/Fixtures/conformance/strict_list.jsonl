@@ -32,6 +32,7 @@
 {"in": {"fn": "series_ticks", "args": ["V2/ series 1", {"title": "Capitals", "visited": [570, "571", 5, 6], "items2": [{"id": 0, "name": "Thing 0"}, {"id": 1, "name": "Thing 1"}, {"id": 2, "name": "Thing 2"}, {"id": 3, "name": "Thing 3"}, {"id": 4, "name": "Thing 4"}, {"id": 5, "name": "Thing 5"}, {"id": 6, "name": "Thing 6"}, {"id": 7, "name": "Thing 7"}, {"id": 8, "name": "Thing 8"}, {"id": 9, "name": "Thing 9"}, {"id": 570, "name": "Thing 570"}, {"id": "571", "name": "Thing 571"}]}]}, "out": {"value": [5, 6, 570, 571]}}
 {"in": {"fn": "series_ticks", "args": ["V2/ series 1", {"title": "Capitals", "visited": [570, "571"], "items2": null}]}, "out": {"value": [570, 571]}}
 {"in": {"fn": "series_ticks", "args": ["V2/ series 22", {"title": "Series 22", "items2": [{"id": 1, "name": "Glass Hall"}, {"id": 2, "name": "Tin Bridge"}, {"id": 3, "name": "Paper Mill"}, {"id": 4, "name": "Salt Tower"}], "visited": [2]}]}, "out": {"value": [2]}}
+{"in": {"fn": "strict_ids", "args": ["maps/get-visited-regions-ids-simple", [181, "Iceland"]]}, "out": {"error": "VerificationFailed", "message": "maps/get-visited-regions-ids-simple: the list holds 'Iceland', which is not an id"}}
 {"in": {"fn": "series_ticks", "args": ["V2/ series 1", {"title": "Capitals", "visited": [570, "571"], "items2": [7]}]}, "out": {"value": [570, 571]}}
 {"in": {"fn": "strict_ids", "args": ["visited_dare", "570"]}, "out": {"error": "VerificationFailed", "message": "visited_dare: '570' is not a list of ids"}}
 {"in": {"fn": "strict_ids", "args": ["maps/get-visited-regions-ids-simple", [11, 12, 13, 14, 15]]}, "out": {"value": [11, 12, 13, 14, 15]}}
@@ -80,6 +81,7 @@
 {"in": {"fn": "strict_ids", "args": ["maps/get-visited-regions-ids-simple", [1, 2, 3, 5]]}, "out": {"value": [1, 2, 3, 5]}}
 {"in": {"fn": "strict_ids", "args": ["maps/get-visited-dare-ids-simple", []]}, "out": {"value": []}}
 {"in": {"fn": "series_ticks", "args": ["V2/ series 1", {"result": "OK", "visited": [true]}]}, "out": {"error": "VerificationFailed", "message": "V2/ series 1: visited[0] is not an id"}}
+{"in": {"fn": "strict_ids", "args": ["maps/get-visited-regions-ids-simple", ["570", 181, 181]]}, "out": {"value": [181, 570]}}
 {"in": {"fn": "series_items", "args": ["V2/ series 1", {"visited": [], "items2": [{"id": 1, "name": "Thing 1"}]}]}, "out": {"value": [1]}}
 {"in": {"fn": "series_ticks", "args": ["V2/ series 1", {"title": "Capitals", "visited": [570, "571"], "items2": [{"id": 5.0}]}]}, "out": {"value": [570, 571]}}
 {"in": {"fn": "series_items", "args": ["V2/ series 2", {"title": "Capitals", "visited": [570, "571"], "items2": [{"id": 0, "name": "Lead Gate"}, {"id": 1, "name": "Thing 1"}, {"id": 2, "name": "Thing 2"}, {"id": 3, "name": "Thing 3"}, {"id": 4, "name": "Thing 4"}, {"id": 5, "name": "Thing 5"}, {"id": 6, "name": "Thing 6"}, {"id": 7, "name": "Thing 7"}, {"id": 8, "name": "Thing 8"}, {"id": 9, "name": "Thing 9"}, {"id": 570, "name": "Thing 570"}, {"id": "571", "name": "Thing 571"}]}]}, "out": {"value": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 570, 571]}}
@@ -104,11 +106,13 @@
 {"in": {"fn": "series_ticks", "args": ["V2/ series 22", {"title": "Series 22", "items2": [{"id": 1, "name": "Glass Hall"}, {"id": 2, "name": "Tin Bridge"}, {"id": 3, "name": "Paper Mill"}, {"id": 4, "name": "Salt Tower"}], "visited": ["2"]}]}, "out": {"value": [2]}}
 {"in": {"fn": "series_ticks", "args": ["V2/ series 1", {"result": "OK", "visited": [null]}]}, "out": {"error": "VerificationFailed", "message": "V2/ series 1: visited[0] is not an id"}}
 {"in": {"fn": "strict_ids", "args": ["maps/get-visited-regions-ids-simple", [true]]}, "out": {"error": "VerificationFailed", "message": "maps/get-visited-regions-ids-simple: the list holds 'True', which is not an id"}}
+{"in": {"fn": "strict_ids", "args": ["maps/get-visited-dare-ids-simple", [1142, 3]]}, "out": {"value": [3, 1142]}}
 {"in": {"fn": "series_ticks", "args": ["V2/ series 22", {"visited": "Secret Cave"}]}, "out": {"error": "VerificationFailed", "message": "V2/ series 22: the answer has no 'visited' list of what is ticked"}}
 {"in": {"fn": "series_ticks", "args": ["V2/ series 2", {"title": "Capitals", "visited": [570, "571"], "items2": [{"id": 0, "name": "Lead Gate"}, {"id": 1, "name": "Thing 1"}, {"id": 2, "name": "Thing 2"}, {"id": 3, "name": "Thing 3"}, {"id": 4, "name": "Thing 4"}, {"id": 5, "name": "Thing 5"}, {"id": 6, "name": "Thing 6"}, {"id": 7, "name": "Thing 7"}, {"id": 8, "name": "Thing 8"}, {"id": 9, "name": "Thing 9"}, {"id": 570, "name": "Thing 570"}, {"id": "571", "name": "Thing 571"}]}]}, "out": {"value": [570, 571]}}
 {"in": {"fn": "series_ticks", "args": ["V2/ series 1", {"result": "OK", "visited": {}}]}, "out": {"error": "VerificationFailed", "message": "V2/ series 1: the answer has no 'visited' list of what is ticked"}}
 {"in": {"fn": "strict_ids", "args": ["kye/get-kye", [570, "571", 2]]}, "out": {"value": [2, 570, 571]}}
 {"in": {"fn": "strict_ids", "args": ["quickEnter/get-regions", [64, 325]]}, "out": {"value": [64, 325]}}
+{"in": {"fn": "strict_ids", "args": ["maps/get-visited-dare-ids-simple", [181, "Iceland"]]}, "out": {"error": "VerificationFailed", "message": "maps/get-visited-dare-ids-simple: the list holds 'Iceland', which is not an id"}}
 {"in": {"fn": "strict_ids", "args": ["trips/get-trips-for-year-app", [3, 8, 9]]}, "out": {"value": [3, 8, 9]}}
 {"in": {"fn": "strict_ids", "args": ["kye/get-kye", ["x"]]}, "out": {"error": "VerificationFailed", "message": "kye/get-kye: the list holds 'x', which is not an id"}}
 {"in": {"fn": "series_items", "args": ["V2/ series 3", {"visited": [], "items2": [{"id": 2, "name": "Thing 2"}, {"id": 3, "name": "Thing 3"}]}]}, "out": {"value": [2, 3]}}
@@ -117,6 +121,7 @@
 {"in": {"fn": "series_ticks", "args": ["V2/ series 22", null]}, "out": {"error": "VerificationFailed", "message": "V2/ series 22: the answer has no 'visited' list of what is ticked"}}
 {"in": {"fn": "series_ticks", "args": ["V2/ series 22", {"visited": [{"id": 1, "name": "Secret Cave"}]}]}, "out": {"error": "VerificationFailed", "message": "V2/ series 22: visited[0] is not an id"}}
 {"in": {"fn": "strict_ids", "args": ["trips/get-trips-for-year-app", []]}, "out": {"value": []}}
+{"in": {"fn": "strict_ids", "args": ["maps/get-visited-regions-ids-simple", [570, 181]]}, "out": {"value": [181, 570]}}
 {"in": {"fn": "series_ticks", "args": ["V2/ series 1", {"title": "Capitals", "visited": [77], "items2": [{"id": 5, "name": "Thing 5"}]}]}, "out": {"value": [77]}}
 {"in": {"fn": "series_ticks", "args": ["V2/ series 22", {"title": "Series 22", "items2": [{"id": 1, "name": "Glass Hall"}, {"id": 2, "name": "Tin Bridge"}, {"id": 3, "name": "Paper Mill"}, {"id": 4, "name": "Salt Tower"}], "visited": [1]}]}, "out": {"value": [1]}}
 {"in": {"fn": "strict_ids", "args": ["trips/get-trips-for-year-app", [7, 9]]}, "out": {"value": [7, 9]}}

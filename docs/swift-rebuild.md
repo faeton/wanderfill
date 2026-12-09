@@ -2131,6 +2131,13 @@ Progress (2026-12-08, on dev, Linux):
 - Where the Swift command line differs: a usage error is in ArgumentParser's words, not
   argparse's (the status is 2 in both); and where Python ends in a traceback over a reply
   of another shape, Swift prints `error:` and ends with 2.
+- A Python bug found by the port, fixed in Python first (R1, 2026-12-09, the owner's
+  call): `export` read the visited regions and the DARE areas leniently, so a reply
+  without its list was exported as an empty profile. It reads them strictly now
+  (`visited_dare_ids(strict=True)` is new), with tests in `tests/test_account.py`, a row
+  in the README's trap table and a changelog entry; the fixtures were recorded again and
+  Swift's `export` follows. Python's lenient reads still have callers (`share`, the
+  reports, `delete dare`), so they stay recorded and ported.
 - Still to do for the phase's exit, and not doable on dev: `whoami`, `export` and `state`
   compared with Python on the owner's account, by the owner on their Mac
   (`cd swift && swift run wanderfill whoami`, with the same `.env`).
@@ -2149,6 +2156,36 @@ Progress (2026-12-08, on dev, Linux):
   phase 4 is named in the tool, in that commit); and no source file of the read kit holds
   the path of a write. `--binary FILE` looks for those paths in a built binary: that half
   of the exit criterion is run on the Mac, against the built apps.
+
+#### Phase 2 on the Mac and the iPhone: what dev leaves
+
+Written 2026-12-09, after the dev half was pushed and green in CI (python, swift-linux,
+swift-macos).
+
+- **Before anything else:** `git pull --rebase`, then `cd swift && swift test` (it needs
+  `.venv/bin/python` at the repository root, or `WANDERFILL_PYTHON`).
+- **The exit criterion only the owner can meet:** in the clone with the owner's `.env`,
+  run each of `whoami`, `export --full --out workspace/swift-export.json` and
+  `state --series 1` with `swift run wanderfill` from `swift/`, and the same three with
+  `.venv/bin/wanderfill`, and compare. `export` should be byte-identical; `state` and
+  `whoami` line for line. A difference is a Swift bug unless Python is wrong (R1). These
+  are reads only.
+- **Linking the package in the app:** in `apple/App/project.yml`, as the Map spike does:
+  `packages: Wanderfill: path: ../../swift` and, on the target, `- package: Wanderfill`
+  with `product: WanderReadKit`. `python3 swift/Tools/check-graph.py` then counts the
+  target, and fails on any other product.
+- **What the app is handed:** `LiveReadClient(token:)` conforms to `ReadClient`; a preview
+  or a test uses a client that answers from memory (`Tests/WanderReadTests/
+  ReadClientTests.swift` has one). Every read throws `ReadError`; `kind == .auth` is a
+  refused token, `.unproven` a list that did not arrive. Tiles and placing a coordinate
+  are `TileReader` and `RegionResolver` in `WanderGeo`, with no token in them.
+- **The token on Apple's side** is the Keychain store and the sign-in sheet of section 12:
+  not written yet, and Apple-only, so it belongs in `apple/`. `LiveReadClient` takes the
+  token as a string and keeps it; nothing gives it back.
+- **`series/get-list` needs one answer recorded** before `SeriesIndex` can be typed: the
+  names of the keys of one row, never the values, into docs/nomadmania-api.md.
+- **Once an app is built:** `python3 swift/Tools/check-graph.py --binary <the app's
+  executable>` for the other half of "no write path string is in either binary".
 
 Exit:
 - zero pending in the read request fixtures and the geo and resolver fixtures;

@@ -34,20 +34,17 @@ enum Account {
     {
         console.err("reading catalogue and profile state...")
         let regions = try await reads.regions()
-        let visited = try sorted(try await reads.visitedRegionIDsLoose(), "visited regions")
+        // Strict: an export is what the profile is compared with later. A reply without
+        // its list, read as empty, would be saved as a profile with nothing marked on it.
+        let ids = try await reads.visitedRegionIDs().sorted()
         var data = JSONObject()
         data["account"] = .int(try await reads.accountID())
         data["regions_in_catalogue"] = .int(regions.count)
-        data["visited_regions"] = .array(visited)
-        data["visited_dare"] = .array(try sorted(try await reads.visitedDareIDsLoose(), "DARE areas"))
+        data["visited_regions"] = .array(ids.map(JSONValue.int))
+        data["visited_dare"] = .array(try await reads.visitedDareIDs().sorted().map(JSONValue.int))
         data["countries"] = .array(try await reads.countries())
         if full {
-            console.err("reading visits for \(visited.count) regions...")
-            var ids: [Int] = []
-            for v in visited {
-                guard case .int(let id) = v else { throw malformed("a visited region is not a number") }
-                ids.append(id)
-            }
+            console.err("reading visits for \(ids.count) regions...")
             // Live: an export is the rollback reference, and never comes from a cache.
             var visits = JSONObject()
             for (region, rows) in try await reads.visitsForRegions(ids) {
@@ -186,15 +183,6 @@ enum Account {
         let bytes = (try? JSONWriter.encode(value, JSONDialect(indent: 1, ensureASCII: false)))
             ?? (try? JSONWriter.encode(value, JSONDialect(indent: 1))) ?? []
         return String(decoding: bytes, as: UTF8.self)
-    }
-
-    /// `sorted(values)`, or an error where Python cannot order them.
-    static func sorted(_ values: [JSONValue], _ what: String) throws(ReadError) -> [JSONValue] {
-        do {
-            return try PySort.sorted(values, by: Py.lt)
-        } catch {
-            throw malformed("the \(what) cannot be put in order: \(error.message)")
-        }
     }
 
     /// The countries' names, sorted as Python sorts text.

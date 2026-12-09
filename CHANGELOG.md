@@ -3,6 +3,15 @@
 What changed for somebody driving a profile with this package. The commit
 history has the rest.
 
+## 2026-12-09
+
+- **`export` stops when a list of what is marked did not arrive.** The visited regions
+  and the DARE areas were read leniently: an answer with no `ids` list was an empty list,
+  and the export said nothing was marked. That file is what a profile is compared with
+  when something later looks wrong. Both are read strictly now, as a snapshot reads them:
+  no list, or an id that is not a number, is an error, exit status 2, and no file is
+  written.
+
 ## 2026-12-07
 
 - **A failed `trips review` or `series review` no longer removes a file that is not

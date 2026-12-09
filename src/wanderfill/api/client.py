@@ -627,8 +627,14 @@ class NomadMania:
             return self._strict_ids("maps/get-visited-regions-ids-simple", "ids")
         return set(self.t.webapi("maps/get-visited-regions-ids-simple").get("ids", []))
 
-    def visited_dare_ids(self) -> set[int]:
-        """Trust this over ``get-regions-mqp``, whose ``visited`` field is not a boolean."""
+    def visited_dare_ids(self, *, strict: bool = False) -> set[int]:
+        """Trust this over ``get-regions-mqp``, whose ``visited`` field is not a boolean.
+
+        ``strict=True`` as for :meth:`visited_region_ids`: a response with no ``ids``
+        list raises instead of reading as "no area marked".
+        """
+        if strict:
+            return self._dare_strict()
         return set(self.t.webapi("maps/get-visited-dare-ids-simple").get("ids", []))
 
     def visited_country_ids(self) -> set[int]:

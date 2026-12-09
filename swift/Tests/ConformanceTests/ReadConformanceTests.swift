@@ -186,7 +186,9 @@ func call(_ method: String, _ args: JSONObject, _ reads: Reads, _ cached: Cached
     case "visited_region_ids":
         if args["strict"] == .bool(true) { return ids(try await reads.visitedRegionIDs()) }
         return .set(try await reads.visitedRegionIDsLoose())
-    case "visited_dare_ids": return .set(try await reads.visitedDareIDsLoose())
+    case "visited_dare_ids":
+        if args["strict"] == .bool(true) { return ids(try await reads.visitedDareIDs()) }
+        return .set(try await reads.visitedDareIDsLoose())
     case "visited_country_ids": return .set(try await reads.visitedCountryIDsLoose())
     case "region_years": return .value(byID(try await reads.regionYears()))
     case "visits_for_region":

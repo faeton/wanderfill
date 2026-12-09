@@ -318,8 +318,9 @@ package struct Reads: Sendable {
     // -- my state -------------------------------------------------------------------------
 
     /// `set(reply.get("ids", []))`: a list read leniently. A reply without the list is an
-    /// empty one, **which is why nothing that draws a conclusion uses this**: `export`
-    /// does, as Python's does, and the strict reads below are for everything else.
+    /// empty one, **which is why nothing that draws a conclusion uses this**. No command
+    /// of this port does: `export` reads strictly, as Python's does since 2026-12-09. It
+    /// is here because Python's lenient reads still have callers there, and are recorded.
     func looseIDs(_ endpoint: ReadEndpoint) async throws(ReadError) -> [JSONValue] {
         let action = endpoint.action
         guard case .object(let o) = try await t.send(endpoint) else {

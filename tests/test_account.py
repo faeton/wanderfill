@@ -141,6 +141,34 @@ def test_export_full_stops_on_a_region_whose_visits_were_not_read(monkeypatch, c
                         "{'result': 'OK'}\n")
 
 
+@pytest.mark.parametrize("lost, action", [
+    ("maps/get-visited-regions-ids-simple", "maps/get-visited-regions-ids-simple"),
+    ("maps/get-visited-dare-ids-simple", "maps/get-visited-dare-ids-simple"),
+])
+@pytest.mark.parametrize("reply, shown", [
+    ({"result": "OK"}, "the answer has no 'ids' list to check against: {'result': 'OK'}"),
+    ({"ids": "none"}, "the answer has no 'ids' list to check against: {'ids': 'none'}"),
+    ({"ids": [181, "Iceland"]}, "the list holds 'Iceland', which is not an id"),
+])
+def test_export_stops_on_a_list_that_was_not_read(monkeypatch, capsys, tmp_path, lost, action,
+                                                  reply, shown):
+    """A reply without its list was exported as a profile with nothing marked on it, and
+    that file is what the profile is compared with when something later looks wrong."""
+    out_file = tmp_path / "profile.json"
+    status, out, err, _ = run(monkeypatch, capsys, PROFILE | {lost: reply}, "export", "--out",
+                              str(out_file))
+    assert (status, out) == (2, "")
+    assert err.endswith(f"error: {action}: {shown}\n")
+    assert not out_file.exists(), "and nothing is written"
+
+
+def test_export_takes_ids_as_digits_too(monkeypatch, capsys):
+    """One series answers its ids as strings; a list that does is read as numbers."""
+    replies = PROFILE | {"maps/get-visited-regions-ids-simple": {"ids": ["570", 181, 181]}}
+    status, out, _, _ = run(monkeypatch, capsys, replies, "export")
+    assert status == 0 and json.loads(out)["visited_regions"] == [181, 570]
+
+
 def test_export_of_an_empty_profile(monkeypatch, capsys):
     empty = {"user/status-quick": {"uid": 5}, "regions/get-regions-list-2": {"data": {}},
              "maps/get-visited-regions-ids-simple": {"ids": []},
