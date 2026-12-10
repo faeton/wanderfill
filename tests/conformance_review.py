@@ -64,7 +64,8 @@ from pathlib import Path
 
 from conformance_reads import Unrecordable, error_of, plain
 
-KINDS = ("review_fn", "track_file", "evidence", "review_shots", "trips")
+KINDS = ("review_fn", "track_file", "evidence", "review_shots", "trips",
+         "series_candidates")
 PER_FN = 400
 # A kind whose inputs are whole libraries of photos: a test about it keeps its first
 # `PER_TEST` inputs to each function, any other test adds up to `PER_FN_BOUNDED` of them,
@@ -104,6 +105,8 @@ ABOUT = {
     **{f"review_shots:{fn}": _SHOTS for fn in (
         "grade_shots", "grade_by_origin", "left_out", "carry_frozen", "nearest_in_time",
         "too_fast")},
+    **{f"series_candidates:{fn}": _SHOTS for fn in (
+        "harvest", "find_candidates", "count_skipped", "recall")},
     **{f"trips:{fn}": _TRIPS for fn in (
         "place", "against_camera_in", "find_runs", "judge", "boundaries", "group", "stretches",
         "in_focus", "sweep", "regions_to_read")},
@@ -665,6 +668,130 @@ def _trips(value: dict):
         return value, error_of(exc)
 
 
+def _whole(n) -> int:
+    if type(n) is not int:
+        raise Unrecordable
+    return n
+
+
+def _point(p) -> dict:
+    if not (math.isfinite(p.lat) and math.isfinite(p.lon)) or type(p.name) is not str:
+        raise Unrecordable
+    return {"id": _whole(p.id), "series_id": _whole(p.series_id), "name": p.name,
+            "lat": p.lat, "lon": p.lon}
+
+
+def _objects(objects) -> list:
+    """``(series, item) -> SeriesPoint`` in the dict's order."""
+    return [[_whole(series), _whole(item), _point(p)] for (series, item), p in objects.items()]
+
+
+def _catalogue(catalogue) -> list:
+    return [[_whole(series), info.name if type(info.name) is str else _unrecordable(),
+             [[_whole(i), n if type(n) is str else _unrecordable()] for i, n in info.items.items()]]
+            for series, info in catalogue.items()]
+
+
+def _ticked(ticked) -> list:
+    """The lists as given, text ids and all: ``_ids`` reads them. A set in one order."""
+    from conformance_reads import in_order
+
+    def one(v):
+        if type(v) not in (int, str, bool) and not (type(v) is float and math.isfinite(v)):
+            raise Unrecordable
+        return v
+
+    out = []
+    for series, items in ticked.items():
+        if not isinstance(items, (list, tuple, set, frozenset)):
+            raise Unrecordable
+        out.append([one(series), in_order(one(i) for i in items)])
+    return out
+
+
+def _graded_list(shots) -> list:
+    if not isinstance(shots, (list, tuple)):
+        raise Unrecordable
+    _one_kind(s.taken_utc for s in shots)
+    return [_graded(s) for s in shots]
+
+
+def _rebuilt_objects(rows: list) -> dict:
+    from wanderfill.geo.tiles import SeriesPoint
+
+    return {(series, item): SeriesPoint(p["id"], p["series_id"], p["name"], p["lat"], p["lon"])
+            for series, item, p in rows}
+
+
+def _rebuilt_catalogue(rows: list) -> dict:
+    from wanderfill.plan.review import SeriesInfo
+
+    return {series: SeriesInfo(name, {i: n for i, n in items}) for series, name, items in rows}
+
+
+def _candidate(c) -> dict:
+    return {"series": c.series, "item": c.item, "series_name": c.series_name, "name": c.name,
+            "lat": c.lat, "lon": c.lon, "km": c.km, "at": c.at.isoformat(), "photos": c.photos,
+            "days": c.days, "origins": list(c.origins), "fast_near": c.fast_near,
+            "conflict": c.conflict, "thin": c.thin, "one_spot": c.one_spot}
+
+
+class _Tiles:
+    """A reader that answers what was recorded, and says which tiles were asked for."""
+
+    def __init__(self, tiles: list):
+        self.answers = {(x, y): (points, failed) for x, y, points, failed in tiles}
+        self.failed: set = set()
+        self.asked: list = []
+
+    def series_points(self, z, x, y):
+        from wanderfill.geo.tiles import SeriesPoint
+
+        self.asked.append([x, y])
+        if (x, y) not in self.answers:
+            raise Unrecordable  # it asks for what the recording never saw
+        points, failed = self.answers[x, y]
+        if failed:
+            self.failed.add(("series2", z, x, y))
+        else:
+            self.failed.discard(("series2", z, x, y))
+        return [SeriesPoint(p["id"], p["series_id"], p["name"], p["lat"], p["lon"])
+                for p in points]
+
+
+def _series_candidates(value: dict):
+    from wanderfill.plan import review as rv
+
+    fn = value["fn"]
+    try:
+        if fn == "harvest":
+            reader = _Tiles(value["tiles"])
+            objects, unread = rv.harvest(_rebuilt_graded(value["shots"]), reader,
+                                         radius_km=value["radius_km"], zoom=value["zoom"])
+            out = {"objects": _objects(objects), "unread": unread, "asked": reader.asked}
+        else:
+            shots = _rebuilt_graded(value["shots"])
+            objects = _rebuilt_objects(value["objects"])
+            ticked = {series: set(items) for series, items in value["ticked"]}
+            if fn == "find_candidates":
+                out = [_candidate(c) for c in rv.find_candidates(
+                    shots, objects, _rebuilt_catalogue(value["catalogue"]), ticked,
+                    radius_km=value["radius_km"], skip=frozenset(value["skip"]))]
+            elif fn == "count_skipped":
+                out = rv.count_skipped(shots, objects, ticked, radius_km=value["radius_km"],
+                                       skip=frozenset(value["skip"]))
+            elif fn == "recall":
+                out = rv.recall(shots, objects, ticked, value["radii"],
+                                catalogue=_rebuilt_catalogue(value["catalogue"]))
+            else:
+                raise KeyError(fn)
+        return value, {"value": plain(out)}
+    except Unrecordable:
+        raise
+    except Exception as exc:
+        return value, error_of(exc)
+
+
 def run(name: str, value: dict, tmp: Path):
     """``(given, out)`` for one captured input. ``tmp`` is where a file can be put."""
     from wanderfill import grade as g
@@ -677,6 +804,8 @@ def run(name: str, value: dict, tmp: Path):
         return _evidence(value)
     if name == "review_shots":
         return _review_shots(value, tmp)
+    if name == "series_candidates":
+        return _series_candidates(value)
     if name == "trips":
         return _trips(value)
     fn, a = value["fn"], value["args"]
@@ -837,6 +966,79 @@ def install(rec, wrap) -> None:
     wrap(rv.left_out, lambda shots: shots_in("left_out", {
         "shots": [_graded(s) for s in shots] if isinstance(shots, (list, tuple))
         else _unrecordable()}))
+    def candidates_in(fn: str, value) -> None:
+        try:
+            value = plain({"fn": fn, **value()})
+        except Unrecordable:
+            return
+        keep("series_candidates", f"series_candidates:{fn}", value)
+
+    wrap(rv.find_candidates, lambda shots, objects, catalogue, ticked, *,
+         radius_km=rv.RADIUS_KM, skip=rv.SKIP_SERIES: candidates_in("find_candidates", lambda: {
+             "shots": _graded_list(shots), "objects": _objects(objects),
+             "catalogue": _catalogue(catalogue), "ticked": _ticked(ticked),
+             "radius_km": radius_km, "skip": sorted(skip)}))
+    wrap(rv.count_skipped, lambda shots, objects, ticked, *, radius_km=rv.RADIUS_KM,
+         skip=rv.SKIP_SERIES: candidates_in("count_skipped", lambda: {
+             "shots": _graded_list(shots), "objects": _objects(objects),
+             "ticked": _ticked(ticked), "radius_km": radius_km, "skip": sorted(skip)}))
+    wrap(rv.recall, lambda shots, objects, ticked, radii=(0.2, 0.5, 1.0, 2.0), *, catalogue:
+         candidates_in("recall", lambda: {
+             "shots": _graded_list(shots), "objects": _objects(objects),
+             "ticked": _ticked(ticked),
+             "radii": list(radii) if isinstance(radii, (list, tuple)) else _unrecordable(),
+             "catalogue": _catalogue(catalogue)}))
+
+    # `harvest` is recorded with what its reader answered: each tile it asked for, the
+    # objects that tile gave and whether it was then in `failed`. Replayed, a reader answers
+    # from those, and the objects, the count and the tiles asked for are compared.
+    from conformance import _replace_everywhere
+
+    harvest = rv.harvest
+
+    class Answers:
+        def __init__(self, reader):
+            self.reader, self.tiles, self.asked = reader, [], False
+            self.failed = self
+
+        def series_points(self, z, x, y):
+            self.asked = True  # a reader that then raises has given nothing to replay
+            points = list(self.reader.series_points(z, x, y))
+            self.tiles.append([x, y, points])
+            return points
+
+        def __contains__(self, key):
+            failed = key in self.reader.failed
+            if self.tiles and len(self.tiles[-1]) == 3 and key[2:] == tuple(self.tiles[-1][:2]):
+                self.tiles[-1].append(failed)
+            return failed
+
+    def harvested(shots, reader, **kw):
+        shots = shots if isinstance(shots, (list, tuple)) else list(shots)
+        answers = Answers(reader)
+
+        def record():
+            candidates_in("harvest", lambda: {
+                "shots": _graded_list(shots), "radius_km": kw["radius_km"],
+                "zoom": kw.get("zoom", 9),
+                "tiles": [[x, y, [_point(p) for p in points], *rest]
+                          for x, y, points, *rest in answers.tiles]
+                if all(len(t) == 4 for t in answers.tiles) else _unrecordable()})
+
+        done = False
+        try:
+            out = harvest(shots, answers, **kw)
+            done = True
+            return out
+        finally:
+            if done or not answers.asked:
+                try:
+                    record()
+                except Exception:  # recording never changes what a test sees
+                    pass
+
+    harvested.__wrapped__ = harvest
+    _replace_everywhere(harvest, harvested)
     wrap(rv.carry_frozen, lambda shots: _one_kind(s.taken_utc for s in shots) or shots_in(
         "carry_frozen", {
         "shots": [_graded(s) for s in shots]}))

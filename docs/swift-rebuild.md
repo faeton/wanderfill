@@ -2458,11 +2458,30 @@ Progress (2026-12-09, on dev, Linux): the first of the core, so that the Mac can
   the glasses held against the camera, `carry_frozen`, `left_out`. Recorded as
   `review_shots` (390), `load_spans`' refusals word for word. A UTC time with a zone is
   recorded as the same instant without one.
-- **Still to do, in this order:** `plan/trips.py` (runs, holds, flight days, boundaries),
-  `plan/trip_list.py`, the rest of `plan/review.py` (series candidates and marks, the
+- **The series candidates** (2026-12-10): `plan/review.py` from `harvest` to `recall`, in
+  `WanderReview/SeriesCandidates.swift`: the harvest around the photos (through a
+  `SeriesTileSource`, which `TileReader` is; a tile in `failed` is counted), `_Near`, the
+  proof rule, the candidates with `thin`, `conflict`, `one spot` and `fast` and `_rank`'s
+  order, the ticked ids read as Python's `int()`, `count_skipped` and `recall`. Recorded
+  as `series_candidates` (209); `harvest` with what its reader answered for each tile it
+  asked, replayed against those answers, the tiles asked for compared too.
+- **The trips** (2026-12-10): `plan/trips.py` whole, in `WanderReview/Trips.swift`:
+  `place` and the eight points around, `observe`, the glasses by region, `find_runs` with
+  the flight days and the days of jump, the index, judging against the visits (`there`,
+  `overlap`, `undated`, `continuation`, the halves, the own reasons and the flags, home),
+  `boundaries`, `group` with `_check`'s refusals, `stretches`, `in_focus`, `sweep`,
+  `regions_to_read`. Recorded as `trips` (1,450): `place` with every answer its resolver
+  gave (found again by the nearest point, for the eight around come from libm), the rest
+  with their whole input. A test about trips keeps four inputs of each function and any
+  other test adds up to a hundred, and an input over 20,000 characters is not kept: the
+  generated tests of `test_trips.py` made 43,000 inputs and 290 MB without it. Two
+  deliberate faults in the port failed 95 and 8 cases. The parity report went to 276.
+- The dossier's `generated` is the time of the recording, so the recorder writes one fixed
+  time in its place: CI records again and failed on `77d0878` over that alone.
+- **Still to do, in this order:** `plan/trip_list.py`, the rest of `plan/review.py` (the
   list, the plan), ask and answer, the two DOM harnesses on HTML that Swift writes, and
   the `evidence` command. Each gets its kind in the recorder first. `Track.places()`
-  waits for the series candidates.
+  waited for the series candidates, which are now there.
 
 ### Phase 4: the write path, trips first
 
