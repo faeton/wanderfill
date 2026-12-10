@@ -8,7 +8,15 @@ struct WanderfillApp: App {
 
     var body: some Scene {
         WindowGroup {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-nearbyProbe") {
+                NearbyProbe()
+            } else {
+                RootView().environment(model)
+            }
+            #else
             RootView().environment(model)
+            #endif
         }
     }
 }

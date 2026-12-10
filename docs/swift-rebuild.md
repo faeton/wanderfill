@@ -1248,7 +1248,7 @@ on the map.
    This is the review, plan and apply flow of 11.3 and 11.4.
 2. **Explore:** the map around the owner, or anywhere they search. Regions and series objects
    that are near, what each one is, and whether it is on their profile.
-3. **Routes, later:** sketching a trip, with advice from an agent the owner opts into, and
+3. **Routes, starting with the phase 2 field trial:** sketching a trip, with advice from an agent the owner opts into, and
    then tickets from wanderfind (11.6). Nothing here writes to the profile.
 
 **Tabs (phone):** Map and From photos. Routes is a third tab and stays hidden until it
@@ -1505,10 +1505,10 @@ incomplete, as rule 6 requires.
 
 All three live behind the avatar, in the profile.
 
-### 11.6 Routes (later, after phase 6)
+### 11.6 Routes
 
-The third direction, recorded here so the earlier phases leave room for it. It is not
-scheduled.
+The island field trial is the next iPhone milestone (§13, phase 2a). Direct agent
+connections, embedded turn-by-turn guidance and ticket search follow field testing.
 
 - **A route is a sketch.** Places and days on the route view's own hatched layer, labelled
   "sketch — not on your profile". It has no apply and can never become a plan, an answer or
@@ -2331,6 +2331,43 @@ Exit:
 - screenshots of every screen on iPhone Pro, Pro Max, the Duo folded and unfolded, and
   iPad, portrait and landscape, with nothing clipped, overlapping or letterboxed;
 - two weeks on the owner's phone without a crash.
+
+### Phase 2a: island field trial (next on the Mac)
+
+**First device session.** A Debug launch argument, `-nearbyProbe`, opens a foreground
+GPS test. On the Mac, in `apple/App`, run `xcodegen generate`, open
+`Wanderfill.xcodeproj`, select the Wanderfill scheme, signing team and connected iPhone.
+Add the argument under Edit Scheme → Run → Arguments Passed On Launch and run.
+Outdoors, allow precise location, wait for a fix and tap “Use my position as test point”.
+Keep the screen awake. Walk until the screen says “Armed” (100 m), then return
+within 50 m. Expect one nearby alert **on screen**. Stay nearby: the count should
+remain one. Repeat the walk: expect two. Record the device, iOS version, accuracy
+and counts. Remove the launch argument to reopen the ordinary map. This test takes
+no account or destination file. Core Location errors are visible on the screen.
+
+**Next build for the road**, in this order:
+
+1. Import the owner's whole island list and the agent's ordered days. Show a
+   preview, unresolved points, guide requirements and places saved for tomorrow.
+   Keep stable IDs, local progress and attached photos across a revised import.
+2. “Start trip” opens today's stops on MapLibre. Include unscheduled nearby
+   places; mute deferred and completed stops. Drive to the parking or entrance,
+   then walk to the object. Show coordinate precision, compass and visit conditions.
+   Cache the day's data. Show park boundaries, paths and sourced access restrictions
+   where available, including the date of closure reports.
+3. Move the proximity test into an explicit trip session with local notifications.
+   On the phone check a pass beside an unplanned stop while another navigator is
+   open and while locked. Record whether the signal precedes the turn, duplicate
+   alerts, GPS loss and battery use. The foreground probe alone cannot pass this gate.
+4. Take or attach a photo, confirm the object's conditions and show “proof ready”
+   locally. Relaunch offline and check the photo and tomorrow's remaining stops.
+   Sketches and GPS proximity never create profile visits (§11.6).
+5. Replan from the current stops through paste/file first. Preview an agent's
+   changes before merging them. Trial a direct agent connection and Ferrostar
+   with a routing provider after the end-to-end drive.
+
+Exit when the owner completes the import → alert → approach → proof → resume
+sequence on the connected phone. The Debug probe is the first test in this phase.
 
 ### Phase 3: sources, grading and reviews
 
