@@ -12,7 +12,14 @@ public enum CoordMap {
     /// The flat `{"lat,lon": id}` form is what `sweep` has always read. The richer form
     /// also keeps how each point was resolved: the difference between "you were in this
     /// region" and "you were within 12 km of it and the tile said so".
+    ///
+    /// A file can nest a value deeper than a thread's stack can let go of: it is read and
+    /// let go of on `DeepStack`.
     public static func load(_ data: [UInt8]) throws(GeoError) -> [Resolution] {
+        try DeepStack.run { () throws(GeoError) in try loadHere(data) }
+    }
+
+    private static func loadHere(_ data: [UInt8]) throws(GeoError) -> [Resolution] {
         guard let raw = try? JSONParser.parse(data) else {
             throw GeoError("the coordinate cache is not JSON")
         }
@@ -81,10 +88,12 @@ public enum CoordMap {
     }
 
     /// `coord_map_params`: the resolver settings a cache was built with, empty if it
-    /// never said.
+    /// never said. Read on `DeepStack`, as `load` is; what it gives back is the holder's.
     public static func params(_ data: [UInt8]) -> JSONValue {
-        guard case .object(let top)? = try? JSONParser.parse(data) else { return .object(JSONObject()) }
-        return top["params"] ?? .object(JSONObject())
+        DeepStack.run { () in
+            guard case .object(let top)? = try? JSONParser.parse(data) else { return .object(JSONObject()) }
+            return top["params"] ?? .object(JSONObject())
+        }
     }
 
     /// `valid_only`: drop region ids the live catalogue no longer has, so that the caller

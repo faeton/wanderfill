@@ -130,9 +130,15 @@ package final class ReadCache: @unchecked Sendable {
 
     private func path(_ name: String) -> String { root + "/" + name }
 
-    func load(_ name: String) -> JSONValue? {
-        guard let data = FileManager.default.contents(atPath: path(name)) else { return nil }
-        return try? JSONParser.parse([UInt8](data))
+    /// What `use` makes of a file, or of `nil` when it is not there or not JSON. A file can
+    /// nest a value deeper than a thread's stack can let go of: the file is read, used and
+    /// let go of on `DeepStack`, and only what `use` keeps comes back.
+    func load<T: Sendable>(_ name: String, _ use: @escaping @Sendable (JSONValue?) -> T) -> T {
+        let file = path(name)
+        return DeepStack.run { () in
+            guard let data = FileManager.default.contents(atPath: file) else { return use(nil) }
+            return use(try? JSONParser.parse([UInt8](data)))
+        }
     }
 
     /// Whole or not at all, and private from the moment it exists: a new file of mode
@@ -142,8 +148,11 @@ package final class ReadCache: @unchecked Sendable {
         do {
             try FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true)
         } catch { throw failed }
-        guard let bytes = try? JSONWriter.encode(payload, JSONDialect(separators: (",", ":")))
-        else { throw failed }
+        // The writer calls itself for each level of a value: a deep one is written on
+        // `DeepStack`.
+        guard let bytes = DeepStack.run({ () in
+            try? JSONWriter.encode(payload, JSONDialect(separators: (",", ":")))
+        }) else { throw failed }
         let tmp = path(".\(name).\(UInt64.random(in: 0...UInt64.max))")
         let fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL, 0o600)
         guard fd >= 0 else { throw failed }
@@ -170,11 +179,15 @@ package final class ReadCache: @unchecked Sendable {
     func catalogue() -> JSONObject? {
         if refresh { return nil }
         // A damaged file is a miss, not a crash.
-        guard case .object(let got)? = load("catalogue.json"),
-              case .string(let savedText)? = got["saved"], let text = savedText.string,
-              let saved = Stamp.parse(text),
-              case .object(let data)? = got["data"], data.count > 0
-        else { return nil }
+        let found = load("catalogue.json") { file -> (data: JSONObject, saved: Stamp)? in
+            guard case .object(let got)? = file,
+                  case .string(let savedText)? = got["saved"], let text = savedText.string,
+                  let saved = Stamp.parse(text),
+                  case .object(let data)? = got["data"], data.count > 0
+            else { return nil }
+            return (data, saved)
+        }
+        guard let (data, saved) = found else { return nil }
         let now = now()
         if now.micros - saved.micros > Self.catalogueMaxAge * 1_000_000 { return nil }
         lock.withLock {
@@ -203,14 +216,15 @@ package final class ReadCache: @unchecked Sendable {
     /// Region ids seen in tiles that a live catalogue also lacked, remembered so that they
     /// do not mark every later cached catalogue as stale.
     package func tileOnlyIDs() -> Set<Int> {
-        guard case .object(let got)? = load("tile-only.json") else { return [] }
-        guard case .array(let ids)? = got["ids"] else { return [] }
-        var out = Set<Int>()
-        for v in ids {
-            guard let n = PyInt.int(v) else { return [] }
-            out.insert(n)
+        load("tile-only.json") { file in
+            guard case .object(let got)? = file, case .array(let ids)? = got["ids"] else { return [] }
+            var out = Set<Int>()
+            for v in ids {
+                guard let n = PyInt.int(v) else { return [] }
+                out.insert(n)
+            }
+            return out
         }
-        return out
     }
 
     package func noteTileOnly(_ ids: Set<Int>) throws(ReadError) {
@@ -241,27 +255,29 @@ package final class ReadCache: @unchecked Sendable {
 
     /// The account's file, keeping only the entries whose every field parses.
     private func entries(_ account: Int) -> [(region: Int, entry: Entry)] {
-        guard case .object(let got)? = load("visits-\(account).json") else { return [] }
-        var out: [(region: Int, entry: Entry)] = []
-        var at: [Int: Int] = [:]
-        for e in got.entries {
-            // A damaged entry: the region is read live.
-            guard case .object(let entry) = e.value, case .array(let rows)? = entry["rows"],
-                  rows.allSatisfy({ if case .object = $0 { return true } else { return false } }),
-                  let key = e.key.string, let region = PyInt.parse(key),
-                  let summary = entry["summary"],
-                  case .string(let savedText)? = entry["saved"], let text = savedText.string,
-                  let saved = Stamp.parse(text)
-            else { continue }
-            let made = Entry(summary: summary, saved: saved, rows: rows)
-            if let i = at[region] {
-                out[i].entry = made
-            } else {
-                at[region] = out.count
-                out.append((region, made))
+        load("visits-\(account).json") { file in
+            guard case .object(let got)? = file else { return [] }
+            var out: [(region: Int, entry: Entry)] = []
+            var at: [Int: Int] = [:]
+            for e in got.entries {
+                // A damaged entry: the region is read live.
+                guard case .object(let entry) = e.value, case .array(let rows)? = entry["rows"],
+                      rows.allSatisfy({ if case .object = $0 { return true } else { return false } }),
+                      let key = e.key.string, let region = PyInt.parse(key),
+                      let summary = entry["summary"],
+                      case .string(let savedText)? = entry["saved"], let text = savedText.string,
+                      let saved = Stamp.parse(text)
+                else { continue }
+                let made = Entry(summary: summary, saved: saved, rows: rows)
+                if let i = at[region] {
+                    out[i].entry = made
+                } else {
+                    at[region] = out.count
+                    out.append((region, made))
+                }
             }
+            return out
         }
-        return out
     }
 
     /// The saved rows of every region whose summary still matches. The others are absent.

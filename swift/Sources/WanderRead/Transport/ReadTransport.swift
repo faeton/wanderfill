@@ -197,7 +197,18 @@ final class ReadTransport: ReadTransporting, @unchecked Sendable {
     }
 
     func send(_ endpoint: ReadEndpoint) async throws(ReadError) -> JSONValue {
-        let raw = try await post(endpoint)
+        try decoded(try await post(endpoint), for: endpoint)
+    }
+
+    /// The body of an answer as JSON, the token taken out, or the refusal it holds.
+    ///
+    /// An answer can nest a value deeper than a thread's stack can let go of or walk: it is
+    /// read, cleaned and, when refused, let go of on `DeepStack`.
+    func decoded(_ raw: [UInt8], for endpoint: ReadEndpoint) throws(ReadError) -> JSONValue {
+        try DeepStack.run { () throws(ReadError) in try self.decodedHere(raw, for: endpoint) }
+    }
+
+    private func decodedHere(_ raw: [UInt8], for endpoint: ReadEndpoint) throws(ReadError) -> JSONValue {
         let action = endpoint.action
         var data: JSONValue
         do {

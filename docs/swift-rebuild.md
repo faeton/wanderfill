@@ -2421,10 +2421,18 @@ Progress (2026-12-09, on dev, Linux): the first of the core, so that the Mac can
   which calls itself for each level whatever we write. So `TrackFiles` reads a file on a
   thread of its own with sixteen megabytes (`DeepStack`, in WanderModel), and a test
   reads such files from a thread as small as a Mac's. Running the suite under
-  `ulimit -s 512` shows the same on Linux. **Still open:** the readers of phase 1 (plans,
-  lists, answers files) let go of a parsed value on the caller's thread. No fixture
-  holds a file nested deeply enough to show it, and Python reads one nearly ten thousand
-  deep, so they need the same before an app reads a file somebody else made.
+  `ulimit -s 512` shows the same on Linux. The other readers do the same since
+  2026-12-10: a plan (`WirePlan.load`), a list or answers file (`Manifest.jsonOf`), the
+  coordinate cache (`CoordMap.load`, `params`), the read cache's files (and its writer,
+  which calls itself for each level), and every answer of the server
+  (`ReadTransport.decoded`, where the token is taken out by a walk of the whole value).
+  Each crashed on a half-megabyte thread at three and nine thousand levels before
+  (`DeepFileTests`, `DeepCoordMapTests`, `DeepReplyTests`). The parser itself never did:
+  it keeps its own stack, and refuses the 9,999th level as Python does. **Still open:**
+  a deep value a reader keeps and hands back (a plan's `basis`, a list, a reply's
+  `data`, a cached visit row) is let go of, and walked by `==`, the writer or a hash, on
+  whatever thread holds it. Whoever keeps one does that on `DeepStack` too, or an app runs
+  its command on it.
 - Found in `files.py` on the way and ported as they are; whether any is fixed in Python
   first is the owner's call (R1): `load` of a bare list of features raises
   `AttributeError` where `load_every` reads it; a feature with `"name": null` is the

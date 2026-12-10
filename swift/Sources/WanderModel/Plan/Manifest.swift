@@ -5,13 +5,18 @@ public enum Manifest {
     /// `json_of(data, path, what)`: a list or answers file, or `PlanInvalid` in Python's
     /// words. Stricter than `json.loads`: a key given twice is refused (json keeps the last,
     /// and the owner may have read the first), and so are `NaN` and the infinities.
+    ///
+    /// Read on `DeepStack`, so that a deep value it refuses is let go of there. One it reads
+    /// comes back as it is: whoever keeps it lets go of it, or walks it, on `DeepStack` too.
     public static func jsonOf(_ data: [UInt8], path: String, what: String)
         throws(PlanLoadError) -> JSONValue
     {
-        do {
-            return try JSONParser.parse(data, .strict)
-        } catch {
-            throw .invalid("\(path): not a readable \(what) (\(error))")
+        try DeepStack.run { () throws(PlanLoadError) in
+            do {
+                return try JSONParser.parse(data, .strict)
+            } catch {
+                throw .invalid("\(path): not a readable \(what) (\(error))")
+            }
         }
     }
 

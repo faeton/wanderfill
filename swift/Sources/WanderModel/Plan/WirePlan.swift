@@ -187,9 +187,19 @@ extension WirePlan {
     ///
     /// Only the shape is checked, as in Python: a file that is not JSON, has a field this
     /// version does not know, or lacks its account.
+    ///
+    /// Read on `DeepStack`: a file can nest a value deeper than a thread's stack can let go
+    /// of, and what is refused or left out of the plan is let go of there. A deep value the
+    /// plan keeps (in `basis`, say) is the holder's to let go of on `DeepStack` too.
     public static func load(_ bytes: [UInt8], path: String,
                             now: @escaping @Sendable () -> String = PythonClock.utcNowISO)
         throws(PlanLoadError) -> WirePlan
+    {
+        try DeepStack.run { () throws(PlanLoadError) in try loadHere(bytes, path: path, now: now) }
+    }
+
+    private static func loadHere(_ bytes: [UInt8], path: String,
+                                 now: @escaping @Sendable () -> String) throws(PlanLoadError) -> WirePlan
     {
         let cps: [UInt32]
         do {
