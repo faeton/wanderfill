@@ -2530,7 +2530,19 @@ Progress (2026-12-09, on dev, Linux): the first of the core, so that the Mac can
   without its `ids` list makes a dossier in which nothing is claimed. Ported as it is;
   whether `evidence` reads them strictly, as `export` does since 2026-12-09, is the
   owner's call (R1).
-- **Still to do:** the two DOM harnesses on HTML that Swift writes (in progress). Each gets its kind in the recorder first.
+- **The page harnesses on Swift's pages** (2026-12-10): every run of
+  `tests/trips_page_dom.js` and `tests/review_page_dom.js` by the Python suite goes through
+  `tests/page_dom.py`, where the recorder keeps the list the page was rendered from (its
+  `created` the fixed instant), the body and what node printed, as `page_dom` (183: 102 of
+  the trips page, 81 of the series page, from 113 tests, at most 3 a test). A run is kept
+  only if node prints the same on the page Python renders from the recorded list.
+  `PageDOMConformanceTests` renders each page in Swift from that list and runs the same
+  harness on it with node from PATH: stdout and exit status are Python's in all 183. No
+  node fails the test, unless `WANDERFILL_SKIP_NODE=1` off CI; CI sets up node 24.11.0 in
+  all three jobs.
+- **Still to do on dev for phase 3:** nothing. What is left of the phase is the Mac's:
+  `PhotosLibrarySource` and `PhotoKitSource` (and `evidence` through them), the review
+  cards, and the runs on the owner's account.
   `Track.places()` waited for the series candidates, which are now there.
 
 ### Phase 4: the write path, trips first

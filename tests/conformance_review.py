@@ -68,6 +68,13 @@ What is recorded so far:
   null, and what was given), ``pairs`` and ``days_of``. A record comes back as the answers
   it returns and the file it leaves, or the refusal with the file shown under the
   conformance root.
+- ``page_dom``: a run of ``tests/trips_page_dom.js`` or ``tests/review_page_dom.js`` by a
+  test, as ``{"fn": "trips" or "review", "list", "body"}``: the list the page was rendered
+  from, as the bytes its file holds with ``created`` the fixed instant, and the body exactly
+  as written to its file. Out is ``{"stdout", "status"}`` of node on the page Python renders
+  from the recorded list; a run whose output is not what the test saw, its instants the fixed
+  one as the list's are, is not recorded.
+  Replayed, Swift renders the page from the same list and node runs the same harness on it.
 
 Two kinds of input are left out. A list of fixes that is not a list (a generator would be
 used up by being looked at). And fixes whose clocks are some with a zone and some without:
@@ -91,7 +98,7 @@ from pathlib import Path
 from conformance_reads import Unrecordable, error_of, plain
 
 KINDS = ("review_fn", "track_file", "evidence", "review_shots", "trips",
-         "series_candidates", "trip_list", "series_list", "ask")
+         "series_candidates", "trip_list", "series_list", "ask", "page_dom")
 PER_FN = 400
 # A kind whose inputs are whole libraries of photos: a test about it keeps its first
 # `PER_TEST` inputs to each function, any other test adds up to `PER_FN_BOUNDED` of them,
@@ -106,6 +113,8 @@ MAX_INPUT = 20_000
 # find that out, for a test of fifty thousand photos is timed.
 MAX_ITEMS = 300
 MAX_LIST_INPUT = 100_000
+# Harness runs kept of each test: a test of the page runs it a few times on one list.
+PER_TEST_DOM = 3
 ROOT = "/conformance-root"
 LIBRARY = ROOT + "/library"
 GENERATED = "2026-01-01T00:00:00"
@@ -147,6 +156,7 @@ ABOUT = {
         "left_out")},
     **{f"series_list:{fn}": _SHOTS for fn in (
         "make", "load", "page", "answers", "plan_series", "plan_named")},
+    "page_dom:trips": _TRIPS, "page_dom:review": _SHOTS,
     **{f"trips:{fn}": _TRIPS for fn in (
         "place", "against_camera_in", "find_runs", "judge", "boundaries", "group", "stretches",
         "in_focus", "sweep", "regions_to_read")},
@@ -1151,6 +1161,69 @@ def _ask(value: dict, tmp: Path):
     finally:
         for p in made:
             p.unlink(missing_ok=True)
+def _page_dom(value: dict, tmp: Path):
+    """Node's run of the body on the page Python renders from the recorded list, which has to
+    be what the test saw."""
+    import page_dom
+    from conformance import unpack
+
+    from wanderfill.plan import review as rv
+    from wanderfill.plan import trip_list as tl
+
+    kind = value["fn"]
+    path = tmp / "list.json"
+    path.write_bytes(unpack(value["list"]))
+    try:
+        if kind == "trips":
+            m = tl.TripList.load(path)
+            page = tl.render_page(m)
+        else:
+            m = rv.Manifest.load(path)
+            page = rv.render_page(m)
+    except Exception:
+        raise Unrecordable from None
+    finally:
+        path.unlink()
+    hooks, page_dom.HOOKS[:] = page_dom.HOOKS[:], []
+    try:
+        done = page_dom.run_page(kind, tmp, m, page, value["body"])
+    finally:
+        page_dom.HOOKS[:] = hooks
+        for name in ("page.html", "body.js"):
+            (tmp / name).unlink(missing_ok=True)
+    out = {"stdout": done.stdout, "status": done.returncode}
+    if out != value["seen"]:
+        raise Unrecordable
+    return {k: value[k] for k in ("fn", "list", "body")}, out
+
+
+def install_page_dom(rec, keep, trips_list, series_list) -> None:
+    """``page_dom``: each run of a page harness by a test, with the list and the body."""
+    import page_dom
+
+    per_test: dict[tuple[str, str | None], int] = {}
+
+    def heard(kind, m, body, done) -> None:
+        if not rec.recording or page_dom.NODE is None:
+            return
+        try:
+            value = plain({"fn": kind,
+                           "list": trips_list(m) if kind == "trips" else series_list(m),
+                           "body": body,
+                           # The list's time is the recording's, and so is the page's.
+                           "seen": {"stdout": rec.scrub_text(done.stdout),
+                                    "status": done.returncode}})
+        except Exception:  # recording never changes what a test sees
+            return
+        if len(json.dumps(value)) > MAX_LIST_INPUT:
+            return
+        mine = (kind, rec.test)
+        if per_test.get(mine, 0) >= PER_TEST_DOM:
+            return
+        per_test[mine] = per_test.get(mine, 0) + 1
+        keep("page_dom", f"page_dom:{kind}", value)
+
+    page_dom.HOOKS.append(heard)
 
 
 def run(name: str, value: dict, tmp: Path):
@@ -1175,6 +1248,8 @@ def run(name: str, value: dict, tmp: Path):
         return _ask(value, tmp)
     if name == "series_list":
         return _series_list(value, tmp)
+    if name == "page_dom":
+        return _page_dom(value, tmp)
     fn, a = value["fn"], value["args"]
     try:
         if fn == "grade":
@@ -1595,12 +1670,13 @@ def install(rec, wrap) -> None:
     # A file that cannot be read raises here, which `wrap` swallows: it is not recorded.
     wrap(files.load, lambda path: track("load", path))
     wrap(files.load_every, lambda path: track("load_every", path))
-    install_series_list(rec, wrap, keep)
+    listed = install_series_list(rec, wrap, keep)
+    install_page_dom(rec, keep, list_bytes, listed)
 
 
-def install_series_list(rec, wrap, keep) -> None:
+def install_series_list(rec, wrap, keep):
     """``series_list``: what a list is made of, loaded from, shown as and answered with, and
-    the plans made from it with what the client answered."""
+    the plans made from it with what the client answered. Returns how a list is kept."""
     import copy
 
     from conformance import _replace_everywhere, pack
@@ -1753,3 +1829,4 @@ def install_series_list(rec, wrap, keep) -> None:
     around(rv.plan_for_named, "plan_named", lambda series_id, name, said: {
         "series_id": whole(series_id), "name": name if type(name) is str else _unrecordable(),
         "said": said if type(said) is str else _unrecordable()})
+    return listed

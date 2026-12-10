@@ -15,12 +15,11 @@ import json
 import math
 import random
 import re
-import shutil
-import subprocess
 import time
 import unicodedata
 from pathlib import Path
 
+import page_dom
 import pytest
 
 from wanderfill.api.client import QUALITY, Visit, YearOnly, _date_parts
@@ -3006,19 +3005,14 @@ def test_the_trips_template_is_in_the_package_and_its_answers_are_never_committe
 
 # -- the page's own scripts, run
 
-NODE = shutil.which("node")
+NODE = page_dom.NODE
 needs_node = pytest.mark.skipif(NODE is None, reason="no node on this machine")
 
 
 def run(tmp_path, m, body, **names):
     """What `body` returns, run in node with the scripts of the rendered page itself."""
-    page, code = tmp_path / "page.html", tmp_path / "body.js"
-    page.write_text(render_page(m), encoding="utf-8")
-    code.write_text("".join(f"const {k} = {json.dumps(v)};\n" for k, v in names.items()) + body,
-                    encoding="utf-8")
-    done = subprocess.run([NODE, str(Path(__file__).with_name("trips_page_dom.js")),
-                           str(page), str(code)], capture_output=True, encoding="utf-8",
-                          timeout=60, check=False)
+    code = "".join(f"const {k} = {json.dumps(v)};\n" for k, v in names.items()) + body
+    done = page_dom.run_page("trips", tmp_path, m, render_page(m), code)
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)
 

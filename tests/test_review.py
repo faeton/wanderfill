@@ -16,12 +16,11 @@ import math
 import os
 import random
 import re
-import shutil
 import sqlite3
-import subprocess
 from pathlib import Path
 from typing import ClassVar
 
+import page_dom
 import pytest
 
 from wanderfill.api.client import NomadMania
@@ -1498,18 +1497,13 @@ def test_the_template_is_in_the_package():
 
 # -- the page's own scripts, run
 
-NODE = shutil.which("node")
+NODE = page_dom.NODE
 needs_node = pytest.mark.skipif(NODE is None, reason="no node on this machine")
 
 
 def run(tmp_path, m, body):
     """What `body` returns, run in node with the scripts of the rendered page itself."""
-    page, code = tmp_path / "page.html", tmp_path / "body.js"
-    page.write_text(render_page(m), encoding="utf-8")
-    code.write_text(body, encoding="utf-8")
-    done = subprocess.run([NODE, str(Path(__file__).with_name("review_page_dom.js")),
-                           str(page), str(code)], capture_output=True, encoding="utf-8",
-                          timeout=60, check=False)
+    done = page_dom.run_page("review", tmp_path, m, render_page(m), body)
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)
 
