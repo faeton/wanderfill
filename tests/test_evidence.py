@@ -441,3 +441,73 @@ def test_a_second_untold_visit_shows_up_as_days_outside():
     text = render_markdown(d)
     assert "1 of 2" in text
     assert "No region's photos contradict its recorded dates outright." in text
+
+
+def test_every_part_of_the_dossier_is_written(tmp_path):
+    """One dossier with a region for each thing the Markdown says, rendered all three ways.
+
+    It is also what the Swift port replays: a section that no test reaches is a section
+    whose words nothing holds it to.
+    """
+    library = tmp_path / "library"
+    (library / "originals" / "0").mkdir(parents=True)
+    (library / "originals" / "0" / "x.heic").write_bytes(b"")
+    serial = [
+        shot("2024-05-01", 50.00, 14.00, uuid="s1", place="Old Town"),
+        shot("2024-05-02", 50.05, 14.05, uuid="s2", place="Old Town"),
+        shot("2024-05-03", 50.10, 14.10, uuid="s3", place="Castle", video=True),
+    ]
+    regions = {
+        # Serial, and every photo day outside the one visit on file: counted toward neither.
+        1: serial,
+        # Serial, some days outside: a later return that was never entered.
+        2: [shot(d, 48.0 + i / 10, 2.0, uuid=f"p{i}") for i, d in
+            enumerate(["2024-06-01", "2024-06-02", "2024-07-09"])],
+        # Thin for each reason the table gives.
+        3: [shot("2024-05-01", 1.0, 1.0, uuid="few")],
+        4: [shot("2024-05-01", 1.0, 1.0, uuid=f"tiny{i}") for i in range(3)],
+        5: [shot("2024-05-01", 43.7300, 7.4200, uuid="m1", at="09:00:00"),
+            shot("2024-05-01", 43.7320, 7.4230, uuid="m2", at="15:00:00"),
+            shot("2024-05-01", 43.7340, 7.4250, uuid="m3", at="16:00:00")],
+        6: [shot("2024-05-01", 40.00, 20.00, uuid="d1", at="10:00:00"),
+            shot("2024-05-01", 40.00, 20.00, uuid="d2", at="10:20:00"),
+            shot("2024-05-01", 40.00, 20.04, uuid="d3", at="10:40:00")],
+        7: [shot("2024-05-01", 30.00, 30.00, uuid="t1", at="10:00:00"),
+            shot("2024-05-01", 30.05, 30.05, uuid="t2", at="10:20:00"),
+            shot("2024-05-01", 30.10, 30.10, uuid="t3", at="10:40:00")],
+        # A photo outside every polygon, given to the nearest.
+        8: [Shot(asset("2024-05-04", 10.0, 10.0, uuid="edge", selfie=True), 8, True, 0.0125)],
+    }
+    d = build(
+        regions,
+        {1: {"name": "Prague"}, 2: {"name": "paris"}, 3: {"name": "Few"},
+         4: {"name": "Balcony"}, 5: {"name": "Monaco"}, 6: {"name": "Drive"},
+         7: {"name": "Transit"}, 8: {"name": "Edge"}, 9: {"name": "Filed Only"}},
+        {1, 2, 3, 4, 5, 6, 7, 9},
+        account=7,
+        library=library,
+        visits={1: [(dt.date(2019, 1, 1), dt.date(2019, 1, 8))],
+                2: [(dt.date(2024, 6, 1), dt.date(2024, 6, 2))]},
+        documents={9: ["0009-filed/hotel.pdf"]},
+        small={5},
+        assets_seen=12345,
+        assets_unplaced=40,
+        assets_unread=3,
+    )
+    md = render_markdown(d)
+    assert "12,345 photos read, 37 in no region" in md
+    assert "1 region with serial photos counted toward neither number" in md
+    assert "| Prague (1) | 2019-01-01→2019-01-08 | 2024-05-01 → 2024-05-03 |" in md
+    assert "| paris (2) | 1 of 3 |" in md
+    assert "too few photos" in md and "one day, barely moved" in md
+    assert "reads as transit" in md and "too small to cross, and only one day" in md
+    assert "Places: Old Town, Castle" in md
+    assert "⚠ OUTSIDE every polygon, nearest by 0.013°" in md
+    assert "**front camera**" in md and " · video · " in md
+    assert "on disk" in md and "in iCloud" not in md
+    assert "Measured against the polygons, Monaco (5) are too small" in md
+    assert "- `0009-filed/hotel.pdf`" in md
+    j = render_json(d)
+    assert [r["name"] for r in j["regions"]][:3] == ["Balcony", "Drive", "Edge"]
+    assert all(e["on_disk"] for r in j["regions"] for e in r["exhibits"])
+    assert "-- Nothing to do" in render_applescript(d, tmp_path / "files")

@@ -24,13 +24,13 @@ public enum Validate {
         init(_ text: String) { self.text = text }
     }
 
-    enum When: Equatable {
+    package enum When: Equatable {
         case date(Day)
         case year(Int)
     }
 
     /// `parse_when`: nil for None, or the `ValueError` message.
-    static func parseWhen(_ v: JSONValue) -> Result<When?, PyError> {
+    package static func parseWhen(_ v: JSONValue) -> Result<When?, PyError> {
         if case .null = v { return .success(nil) }
         guard case .string(let text) = v else {
             return .failure(PyError("ValueError", "\(Py.r(v)) is not text"))
