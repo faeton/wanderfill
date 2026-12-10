@@ -18,7 +18,7 @@
   "regions_touched": 109,
   "resolver": 82,
   "review_fn": 4739,
-  "review_shots": 390,
+  "review_shots": 319,
   "series_points": 3,
   "strict_list": 252,
   "tile_fetch": 33,
@@ -28,6 +28,7 @@
   "tile_shapes": 23,
   "track_file": 582,
   "transport_read": 59,
+  "trips": 1450,
   "validate": 1871,
   "visit_row": 165
  }

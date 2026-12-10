@@ -18,7 +18,7 @@ private func photos(_ v: JSONValue?) -> [PhotoAsset] {
     }
 }
 
-private func graded(_ v: JSONValue?) -> [Shot] {
+func graded(_ v: JSONValue?) -> [Shot] {
     array(v).map { row in
         let r = obj(row)
         return Shot(taken: moment(r["taken"])!, takenUTC: moment(r["taken_utc"]), lat: number(r["lat"])!,
@@ -28,7 +28,7 @@ private func graded(_ v: JSONValue?) -> [Shot] {
     }
 }
 
-private func gradedJSON(_ shots: [Shot]) -> JSONValue {
+func gradedJSON(_ shots: [Shot]) -> JSONValue {
     .array(shots.map { s in
         .object(JSONObject([
             ("taken", str(s.taken.description)), ("taken_utc", s.takenUTC.map { str($0.description) } ?? .null),

@@ -38,6 +38,13 @@ What is recorded so far:
   bytes. A photo is ``{uuid, taken, taken_utc, zone, lat, lon, importer, captured}``, its
   origin worked out from the last two as Python does; a shot is its fields.
 
+- ``trips``: ``wanderfill.plan.trips``, as ``{"fn", ...}``: ``place`` (with every answer
+  its resolver gave), ``against_camera_in``, ``find_runs``, ``judge``, ``boundaries``,
+  ``group``, ``stretches``, ``in_focus``, ``sweep`` and ``regions_to_read``. An
+  observation is ``{"shot", "place": [region, state]}``; a run is all its fields, its
+  shots observations; a run as ``group`` sees one (``AnyRun``) only what that protocol
+  has. A UTC time is written without its zone and read back as UTC.
+
 Two kinds of input are left out. A list of fixes that is not a list (a generator would be
 used up by being looked at). And fixes whose clocks are some with a zone and some without:
 Python cannot order those and raises, and Swift's moments have no such difference to
@@ -47,6 +54,7 @@ orders and times them identically.
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import hashlib
 import json
@@ -56,10 +64,20 @@ from pathlib import Path
 
 from conformance_reads import Unrecordable, error_of, plain
 
-KINDS = ("review_fn", "track_file", "evidence", "review_shots")
+KINDS = ("review_fn", "track_file", "evidence", "review_shots", "trips")
 PER_FN = 400
+# A kind whose inputs are whole libraries of photos: a test about it keeps its first
+# `PER_TEST` inputs to each function, any other test adds up to `PER_FN_BOUNDED` of them,
+# and an input over `MAX_INPUT` characters is not kept.
+# Without this the generated tests of trips made 43,000 inputs and 290 MB, and the
+# photo grading 18 MB.
+BOUNDED = frozenset({"trips", "review_shots"})
+PER_TEST = 4
+PER_FN_BOUNDED = 100
+MAX_INPUT = 20_000
 ROOT = "/conformance-root"
 LIBRARY = ROOT + "/library"
+GENERATED = "2026-01-01T00:00:00"
 
 # What nearly every review calls on the way to something else. A test that reaches one of
 # these has not been covered by it: the parity report counts a Python test as reached when
@@ -71,6 +89,7 @@ _GRADE = ("tests/test_grade.py",)
 _TRACKS = ("tests/test_tracks.py",)
 _EVIDENCE = ("tests/test_evidence.py",)
 _SHOTS = ("tests/test_review.py",)
+_TRIPS = ("tests/test_trips.py",)
 _NAMES = (*_TRACKS, "tests/test_quirks.py::test_fold_", "tests/test_quirks.py::test_components_")
 ABOUT = {
     "zone_fits": _GRADE, "origin_of": _GRADE, "km": _GRADE, "decimals": _GRADE,
@@ -85,6 +104,9 @@ ABOUT = {
     **{f"review_shots:{fn}": _SHOTS for fn in (
         "grade_shots", "grade_by_origin", "left_out", "carry_frozen", "nearest_in_time",
         "too_fast")},
+    **{f"trips:{fn}": _TRIPS for fn in (
+        "place", "against_camera_in", "find_runs", "judge", "boundaries", "group", "stretches",
+        "in_focus", "sweep", "regions_to_read")},
 }
 
 
@@ -201,7 +223,8 @@ def _dossier(d) -> dict:
             "rules": _rules(r.rules), "small": bool(r.small), "documents": list(r.documents)})
     shots = [s for r in d.regions for s in r.shots]
     return {"account": d.account, "library": _shown(str(d.library)), "regions": regions,
-            "rules": _rules(d.rules), "generated": d.generated, "params": plain(d.params),
+            # When it was made is the time of the recording: one time, or no two agree.
+            "rules": _rules(d.rules), "generated": GENERATED, "params": plain(d.params),
             "assets_seen": d.assets_seen, "assets_unplaced": d.assets_unplaced,
             "assets_unread": d.assets_unread, "tiles_unread": d.tiles_unread,
             "on_disk": _on_disk(shots, d.library)}
@@ -403,6 +426,245 @@ def _review_shots(value: dict, tmp: Path):
         return value, error_of(exc)
 
 
+def _iso(d) -> str | None:
+    return None if d is None else d.isoformat()
+
+
+def _day_of(text):
+    return None if text is None else dt.date.fromisoformat(text)
+
+
+def _aware(text):
+    """A recorded UTC time as Python's photo source gives one: with its zone."""
+    if text is None:
+        return None
+    return dt.datetime.fromisoformat(text).replace(tzinfo=dt.timezone.utc)
+
+
+def _obs(o) -> dict:
+    if o.place.region is not None and type(o.place.region) is not int:
+        raise Unrecordable
+    return {"shot": _graded(o.shot), "place": [o.place.region, o.place.state]}
+
+
+def _obs_list(obs) -> list:
+    if not isinstance(obs, (list, tuple)):
+        raise Unrecordable
+    _one_kind(o.shot.taken_utc for o in obs)
+    return [_obs(o) for o in obs]
+
+
+def _run(r) -> dict:
+    return {"region": r.region, "first": r.first.isoformat(), "last": r.last.isoformat(),
+            "days": [d.isoformat() for d in r.days], "silent": [d.isoformat() for d in r.silent],
+            "shots": [_obs(o) for o in r.shots], "reasons": list(r.reasons),
+            "flags": list(r.flags), "status": r.status,
+            "flight": [d.isoformat() for d in r.flight],
+            "flight_photos": [list(n) for n in r.flight_photos],
+            "jump": [d.isoformat() for d in r.jump], "jump_photos": list(r.jump_photos),
+            "includable": [d.isoformat() for d in r.includable]}
+
+
+def _any_run(r) -> dict:
+    return {"region": r.region, "first": r.first.isoformat(), "last": r.last.isoformat(),
+            "days": [d.isoformat() for d in r.days], "flight": [d.isoformat() for d in r.flight],
+            "includable": [d.isoformat() for d in r.includable], "reasons": list(r.reasons),
+            "status": r.status, "id": r.id, "start": _utc_text(r.start),
+            "end": _utc_text(r.end)}
+
+
+def _runs(runs) -> list:
+    from wanderfill.plan.trips import Run
+
+    if not isinstance(runs, (list, tuple)) or not all(isinstance(r, Run) for r in runs):
+        raise Unrecordable
+    _one_kind(o.shot.taken_utc for r in runs for o in r.shots)
+    return [_run(r) for r in runs]
+
+
+def _any_runs(runs) -> list:
+    if not isinstance(runs, (list, tuple)):
+        raise Unrecordable
+    _one_kind(t for r in runs for t in (r.start, r.end))
+    return [_any_run(r) for r in runs]
+
+
+def _visit(v) -> dict:
+    return {"id": v.id, "region": v.region, "date_from": _iso(v.date_from),
+            "date_to": _iso(v.date_to), "quality": v.quality, "trip_id": v.trip_id}
+
+
+def _visits(visits) -> list:
+    return [[region, [_visit(v) for v in rows]] for region, rows in visits.items()]
+
+
+def _home(h) -> list:
+    return [h.region, _iso(h.first), _iso(h.last)]
+
+
+def _track_rows(track) -> list:
+    if not isinstance(track, (list, tuple, set, frozenset)):
+        raise Unrecordable
+    return [[d.isoformat(), r] for d, r in track]
+
+
+def _gaps(gaps) -> list:
+    if not isinstance(gaps, (list, tuple, range)):
+        raise Unrecordable  # it would be used up by being looked at
+    return list(gaps)
+
+
+def _bound(b) -> dict:
+    return {"before": b.before, "after": b.after, "suggestions": list(b.suggestions),
+            "forced": b.forced}
+
+
+def _rebuilt_shot(r: dict):
+    from wanderfill.plan.review import Shot
+
+    return Shot(dt.datetime.fromisoformat(r["taken"]), _aware(r["taken_utc"]), r["lat"],
+                r["lon"], r["origin"], r["kind"], r["use"], r["late"], r["uuid"], r["zone"])
+
+
+def _rebuilt_obs(rows: list):
+    from wanderfill.plan.trips import Obs, Place
+
+    return [Obs(_rebuilt_shot(r["shot"]), Place(*r["place"])) for r in rows]
+
+
+def _rebuilt_run(r: dict):
+    from wanderfill.plan.trips import Run
+
+    days = lambda xs: tuple(dt.date.fromisoformat(d) for d in xs)  # noqa: E731
+    return Run(r["region"], dt.date.fromisoformat(r["first"]), dt.date.fromisoformat(r["last"]),
+               days(r["days"]), days(r["silent"]), tuple(_rebuilt_obs(r["shots"])),
+               tuple(r["reasons"]), tuple(r["flags"]), r["status"], days(r["flight"]),
+               tuple(tuple(n) for n in r["flight_photos"]), days(r["jump"]),
+               tuple(r["jump_photos"]), days(r["includable"]))
+
+
+@dataclasses.dataclass(frozen=True)
+class _AnyRun:
+    region: int
+    first: dt.date
+    last: dt.date
+    days: tuple
+    flight: tuple
+    includable: tuple
+    reasons: tuple
+    status: str
+    id: str
+    start: dt.datetime
+    end: dt.datetime
+
+
+def _rebuilt_any(r: dict):
+    days = lambda xs: tuple(dt.date.fromisoformat(d) for d in xs)  # noqa: E731
+    return _AnyRun(r["region"], dt.date.fromisoformat(r["first"]),
+                   dt.date.fromisoformat(r["last"]), days(r["days"]), days(r["flight"]),
+                   days(r["includable"]), tuple(r["reasons"]), r["status"], r["id"],
+                   _aware(r["start"]), _aware(r["end"]))
+
+
+def _rebuilt_visits(rows: list):
+    from wanderfill.api.client import Visit, YearOnly
+
+    def when(text):
+        if text is None:
+            return None
+        return YearOnly(int(text)) if len(text) == 4 else dt.date.fromisoformat(text)
+
+    return {region: [Visit(v["id"], v["region"], when(v["date_from"]), when(v["date_to"]),
+                           v["quality"], v["trip_id"]) for v in vs] for region, vs in rows}
+
+
+def _rebuilt_homes(rows: list):
+    from wanderfill.plan.trips import Home
+
+    return [Home(r, _day_of(a), _day_of(b)) for r, a, b in rows]
+
+
+def _rebuilt_bounds(rows: list):
+    from wanderfill.plan.trips import Boundary
+
+    return [Boundary(b["before"], b["after"], tuple(b["suggestions"]), b["forced"])
+            for b in rows]
+
+
+def _draft(d) -> dict:
+    return {"rows": [{"run": r.run.id, "quality": r.quality, "words": r.words,
+                      "first": r.first.isoformat(), "last": r.last.isoformat()} for r in d.rows],
+            "date_from": d.date_from.isoformat(), "date_to": d.date_to.isoformat(),
+            "members": list(d.members)}
+
+
+def _trips(value: dict):
+    from wanderfill.geo.resolve import Resolution
+    from wanderfill.plan import trips as tr
+
+    fn = value["fn"]
+    track = [(dt.date.fromisoformat(d), r) for d, r in value.get("track", [])]
+    unplaced = [dt.date.fromisoformat(d) for d in value.get("unplaced", [])]
+    try:
+        if fn == "place":
+            answers = {(y, x): Resolution(y, x, a["region"], a["method"], a["distance_deg"],
+                                          a["stale"]) for y, x, a in value["answers"]}
+            p = tr.place(lambda y, x: answers[y, x], value["lat"], value["lon"])
+            out = [p.region, p.state]
+        elif fn == "against_camera_in":
+            out = [_obs(o) for o in tr.against_camera_in(_rebuilt_obs(value["obs"]),
+                                                         value["fast_kmh"])]
+        elif fn == "find_runs":
+            out = [_run(r) for r in tr.find_runs(
+                _rebuilt_obs(value["obs"]), gap_days=value["gap_days"], track=track,
+                flight_days=value["flight_days"], unplaced=unplaced)]
+        elif fn == "judge":
+            out = [_run(r) for r in tr.judge(
+                [_rebuilt_run(r) for r in value["runs"]], _rebuilt_obs(value["obs"]),
+                _rebuilt_visits(value["visits"]), since=_day_of(value["since"]),
+                until=_day_of(value["until"]), track=track,
+                assets=None if value["assets"] is None else
+                {r["uuid"]: s.asset for r, s in zip(value["assets"], _rebuilt_shots(
+                    [{**a, "region": 0, "near_boundary": False, "distance_deg": 0.0}
+                     for a in value["assets"]]), strict=True)},
+                home=_rebuilt_homes(value["home"]))]
+        elif fn == "boundaries":
+            out = [_bound(b) for b in tr.boundaries(
+                [_rebuilt_run(r) for r in value["runs"]], gap_days=value["gap_days"],
+                obs=_rebuilt_obs(value["obs"]), fast_kmh=value["fast_kmh"])]
+        elif fn == "group":
+            drafts, not_made = tr.group([_rebuilt_any(r) for r in value["runs"]],
+                                        _rebuilt_bounds(value["boundaries"]), value["answers"])
+            out = {"drafts": [_draft(d) for d in drafts],
+                   "not_made": [{"runs": list(n.runs), "reasons": list(n.reasons)}
+                                for n in not_made]}
+        elif fn == "stretches":
+            out = tr.stretches([_rebuilt_any(r) for r in value["runs"]],
+                               _rebuilt_bounds(value["boundaries"]))
+        elif fn == "in_focus":
+            out = tr.in_focus([_rebuilt_any(r) for r in value["runs"]],
+                              _rebuilt_bounds(value["boundaries"]), value["focus"])
+        elif fn == "sweep":
+            out = [[r.gap_days, r.runs, r.suggested, r.held] for r in tr.sweep(
+                _rebuilt_obs(value["obs"]), _rebuilt_visits(value["visits"]),
+                since=_day_of(value["since"]), until=_day_of(value["until"]), track=track,
+                gaps=value["gaps"], fast_kmh=value["fast_kmh"],
+                flight_days=value["flight_days"], unplaced=unplaced,
+                home=_rebuilt_homes(value["home"]))]
+        elif fn == "regions_to_read":
+            out = sorted(tr.regions_to_read(
+                _rebuilt_obs(value["obs"]), since=_day_of(value["since"]),
+                until=_day_of(value["until"]), track=track, gaps=value["gaps"],
+                flight_days=value["flight_days"], unplaced=unplaced))
+        else:
+            raise KeyError(fn)
+        return value, {"value": plain(out)}
+    except Unrecordable:
+        raise
+    except Exception as exc:
+        return value, error_of(exc)
+
+
 def run(name: str, value: dict, tmp: Path):
     """``(given, out)`` for one captured input. ``tmp`` is where a file can be put."""
     from wanderfill import grade as g
@@ -415,6 +677,8 @@ def run(name: str, value: dict, tmp: Path):
         return _evidence(value)
     if name == "review_shots":
         return _review_shots(value, tmp)
+    if name == "trips":
+        return _trips(value)
     fn, a = value["fn"], value["args"]
     try:
         if fn == "grade":
@@ -458,16 +722,25 @@ def install(rec, wrap) -> None:
     from wanderfill.sources import photos_app as pa
 
     counts: dict[str, int] = {}
+    per_test: dict[tuple[str, str | None], int] = {}
 
     def keep(kind: str, fn: str, value) -> None:
         """Record one input of ``fn`` while fewer than ``PER_FN`` are held. For a function
         in ``ABOUT`` a test that is about it is past that limit, and the input is named for
         that test and for no other."""
         about = any((rec.test or "").startswith(t) for t in ABOUT.get(fn, ()))
-        digest = hashlib.sha256(json.dumps(value).encode()).hexdigest()
+        text = json.dumps(value)
+        if kind in BOUNDED and len(text) > MAX_INPUT:
+            return
+        digest = hashlib.sha256(text.encode()).hexdigest()
         if digest not in rec.inputs.get(kind, {}):
-            if counts.get(fn, 0) >= PER_FN and not about:
+            if counts.get(fn, 0) >= (PER_FN_BOUNDED if kind in BOUNDED else PER_FN) and not about:
                 return
+            if kind in BOUNDED and about:
+                mine = (fn, rec.test)
+                if per_test.get(mine, 0) >= PER_TEST:
+                    return
+                per_test[mine] = per_test.get(mine, 0) + 1
             counts[fn] = counts.get(fn, 0) + 1
         test = rec.test
         if fn in ABOUT and not about:
@@ -575,6 +848,78 @@ def install(rec, wrap) -> None:
             "km": km, "a": naive(a), "b": naive(b), "fast_kmh": fast_kmh})))
     wrap(rv.load_spans, lambda path: keep("review_shots", "review_shots:load_spans", {
         "fn": "load_spans", **pack(Path(path).read_bytes())}))
+    from conformance import _replace_everywhere
+
+    from wanderfill.plan import trips as tr
+
+    def trips_in(fn: str, value: dict) -> None:
+        try:
+            value = plain({"fn": fn, **value})
+        except Unrecordable:
+            return
+        keep("trips", f"trips:{fn}", value)
+
+    def days(xs) -> list:
+        if not isinstance(xs, (list, tuple, set, frozenset)):
+            raise Unrecordable
+        return sorted(d.isoformat() for d in xs)
+
+    def assets_of(assets):
+        if assets is None:
+            return None
+        return [_asset(a) for a in assets.values()]
+
+    place = tr.place
+
+    def placed(resolve, lat, lon):
+        """`place`, with what its resolver answered kept for the replay."""
+        seen = []
+
+        def asking(y, x):
+            r = resolve(y, x)
+            seen.append([y, x, {"region": r.region, "method": r.method,
+                                "distance_deg": r.distance_deg, "stale": r.stale}])
+            return r
+        out = place(asking, lat, lon)
+        if rec.recording and finite(lat, lon) and all(finite(y, x) for y, x, _ in seen):
+            trips_in("place", {"lat": lat, "lon": lon, "answers": seen})
+        return out
+    placed.__wrapped__ = place
+    _replace_everywhere(place, placed)
+
+    wrap(tr.against_camera_in, lambda obs, fast_kmh: trips_in("against_camera_in", {
+        "obs": _obs_list(obs), "fast_kmh": fast_kmh}))
+    wrap(tr.find_runs, lambda obs, *, gap_days=tr.GAP_DAYS, track=(), flight_days=True,
+         unplaced=(): trips_in("find_runs", {
+             "obs": _obs_list(obs), "gap_days": gap_days, "track": _track_rows(track),
+             "flight_days": flight_days, "unplaced": days(unplaced)}))
+    wrap(tr.judge, lambda runs, obs, visits, *, since, until, track=(), assets=None, home=():
+         trips_in("judge", {
+             "runs": _runs(runs), "obs": _obs_list(obs), "visits": _visits(visits),
+             "since": _iso(since), "until": _iso(until), "track": _track_rows(track),
+             "assets": assets_of(assets), "home": [_home(h) for h in home]}))
+    wrap(tr.boundaries, lambda runs, *, gap_days, obs, fast_kmh=None: trips_in("boundaries", {
+        "runs": _runs(runs), "gap_days": gap_days, "obs": _obs_list(obs),
+        "fast_kmh": fast_kmh}))
+    wrap(tr.group, lambda runs, boundaries, answers: trips_in("group", {
+        "runs": _any_runs(runs), "boundaries": [_bound(b) for b in boundaries],
+        "answers": answers}))
+    wrap(tr.stretches, lambda runs, boundaries: trips_in("stretches", {
+        "runs": _any_runs(runs), "boundaries": [_bound(b) for b in boundaries]}))
+    wrap(tr.in_focus, lambda runs, boundaries, focus: trips_in("in_focus", {
+        "runs": _any_runs(runs), "boundaries": [_bound(b) for b in boundaries],
+        "focus": sorted(focus)}))
+    wrap(tr.sweep, lambda obs, visits, *, since, until, track=(), gaps=tr.SWEEP_GAPS,
+         fast_kmh=None, flight_days=True, unplaced=(), home=(): trips_in("sweep", {
+             "obs": _obs_list(obs), "visits": _visits(visits), "since": _iso(since),
+             "until": _iso(until), "track": _track_rows(track), "gaps": _gaps(gaps),
+             "fast_kmh": fast_kmh, "flight_days": flight_days, "unplaced": days(unplaced),
+             "home": [_home(h) for h in home]}))
+    wrap(tr.regions_to_read, lambda obs, *, since, until, track=(), gaps=tr.SWEEP_GAPS,
+         flight_days=True, unplaced=(): trips_in("regions_to_read", {
+             "obs": _obs_list(obs), "since": _iso(since), "until": _iso(until),
+             "track": _track_rows(track), "gaps": _gaps(gaps), "flight_days": flight_days,
+             "unplaced": days(unplaced)}))
     # A file that cannot be read raises here, which `wrap` swallows: it is not recorded.
     wrap(files.load, lambda path: track("load", path))
     wrap(files.load_every, lambda path: track("load_every", path))
