@@ -250,7 +250,9 @@ def test_one_item_id_in_two_series_is_two_candidates():
 def test_a_skipped_series_is_not_offered_and_is_counted():
     assert frozenset({-2, 12, 17, 60}) == SKIP_SERIES
     objects = {}
-    for n, series in enumerate([*SKIP_SERIES, 22]):
+    # In order: a frozenset's order is not the same on every machine, and the conformance
+    # fixtures this test records must be.
+    for n, series in enumerate([*sorted(SKIP_SERIES), 22]):
         objects |= obj(10.0, 20.0, item=n, series=series)
         objects |= obj(50.0, 20.0, item=100 + n, series=series)  # no photo near
     objects |= obj(10.0, 20.0, item=50, series=12) | obj(10.0, 20.0, item=51, series=12)

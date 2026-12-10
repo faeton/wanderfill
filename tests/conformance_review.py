@@ -62,6 +62,13 @@ What is recorded so far:
   and the replies, the plan as ``to_json`` writes it, or the error. ``created`` and the
   snapshot's time are the fixed instant of the recording; a plan's ``created`` is too.
 
+- ``ask``: ``wanderfill.plan.trip_ask`` and ``series_ask``, as ``{"fn", ...}``:
+  ``trip_questions`` and ``series_questions`` (the list's bytes and the answers so far),
+  ``trip_record`` and ``series_record`` (the list's bytes, the answers file as it was or
+  null, and what was given), ``pairs`` and ``days_of``. A record comes back as the answers
+  it returns and the file it leaves, or the refusal with the file shown under the
+  conformance root.
+
 Two kinds of input are left out. A list of fixes that is not a list (a generator would be
 used up by being looked at). And fixes whose clocks are some with a zone and some without:
 Python cannot order those and raises, and Swift's moments have no such difference to
@@ -78,19 +85,20 @@ import json
 import math
 import re
 import traceback
+from collections.abc import Mapping
 from pathlib import Path
 
 from conformance_reads import Unrecordable, error_of, plain
 
 KINDS = ("review_fn", "track_file", "evidence", "review_shots", "trips",
-         "series_candidates", "trip_list", "series_list")
+         "series_candidates", "trip_list", "series_list", "ask")
 PER_FN = 400
 # A kind whose inputs are whole libraries of photos: a test about it keeps its first
 # `PER_TEST` inputs to each function, any other test adds up to `PER_FN_BOUNDED` of them,
 # and an input over `MAX_INPUT` characters is not kept.
 # Without this the generated tests of trips made 43,000 inputs and 290 MB, and the
 # photo grading 18 MB.
-BOUNDED = frozenset({"trips", "review_shots", "trip_list"})
+BOUNDED = frozenset({"trips", "review_shots", "trip_list", "ask"})
 PER_TEST = 4
 PER_FN_BOUNDED = 100
 MAX_INPUT = 20_000
@@ -131,6 +139,9 @@ ABOUT = {
         "too_fast")},
     **{f"series_candidates:{fn}": _SHOTS for fn in (
         "harvest", "find_candidates", "count_skipped", "recall")},
+    **{f"ask:{fn}": _LIST + _SHOTS for fn in (
+        "trip_questions", "series_questions", "trip_record", "series_record", "pairs",
+        "days_of")},
     **{f"trip_list:{fn}": _LIST for fn in (
         "load", "build_list", "render_page", "read_answers", "words_problem", "said_problem",
         "left_out")},
@@ -1072,6 +1083,76 @@ def _rebuilt_when(text):
     return YearOnly(int(text)) if len(text) == 4 else dt.date.fromisoformat(text)
 
 
+def _stored_bytes(listed) -> dict:
+    """A list or a manifest as ``to_json`` writes it, without calling it (phase 1 records
+    every list ``to_json`` makes), its ``created`` fixed. Unrecordable where it cannot be
+    written, also by a test that makes hashing fail with pytest's own exception."""
+    from conformance import pack
+
+    try:
+        data = json.dumps(listed._stored(), indent=1, ensure_ascii=False,
+                          allow_nan=False).encode("utf-8")
+    except (KeyboardInterrupt, SystemExit):
+        raise
+    except BaseException:
+        raise Unrecordable from None
+    return pack(_fixed_created(data))
+
+
+def _ask(value: dict, tmp: Path):
+    from conformance import unpack
+
+    from wanderfill.plan import review as rv
+    from wanderfill.plan import series_ask as sa
+    from wanderfill.plan import trip_ask as ta
+    from wanderfill.plan import trip_list as tl
+
+    fn = value["fn"]
+    made: list[Path] = []
+    answers_path = tmp / "answers.json"
+    try:
+        if fn in ("trip_questions", "trip_record"):
+            path = _list_file(value["list"], tmp)
+            made.append(path)
+            listed = tl.TripList.load(path)
+        elif fn in ("series_questions", "series_record"):
+            path = _list_file(value["list"], tmp)
+            made.append(path)
+            listed = rv.Manifest.load(path)
+        if fn == "trip_questions":
+            out = ta.questions(listed, value["answers"])
+        elif fn == "series_questions":
+            answers = {(s, i): a for s, i, a in value["answers"]} if value["answers"] is not None \
+                else None
+            out = sa.questions(listed, answers, value["series"])
+        elif fn in ("trip_record", "series_record"):
+            made += [answers_path, tmp / ".answers.json.lock"]
+            if value["before"] is not None:
+                answers_path.write_bytes(unpack(value["before"]))
+            if fn == "trip_record":
+                got = ta.record(answers_path, listed, value["said"], dict(value["runs"]),
+                                dict(value["cuts"]), replace=value["replace"])
+            else:
+                got = sa.record(answers_path, listed, value["said"], dict(value["items"]),
+                                replace=value["replace"])
+                got = sorted([s, i, a] for (s, i), a in got.items())
+            out = {"answers": got, "file": answers_path.read_text(encoding="utf-8")}
+        elif fn == "pairs":
+            out = list(ta.pairs(value["specs"], value["what"]).items())
+        elif fn == "days_of":
+            out = list(ta.days_of(value["specs"]).items())
+        else:
+            raise KeyError(fn)
+        return value, {"value": plain(out)}
+    except Unrecordable:
+        raise
+    except Exception as exc:
+        return value, _list_error(exc, tmp)
+    finally:
+        for p in made:
+            p.unlink(missing_ok=True)
+
+
 def run(name: str, value: dict, tmp: Path):
     """``(given, out)`` for one captured input. ``tmp`` is where a file can be put."""
     from wanderfill import grade as g
@@ -1090,6 +1171,8 @@ def run(name: str, value: dict, tmp: Path):
         return _trips(value)
     if name == "trip_list":
         return _trip_list(value, tmp)
+    if name == "ask":
+        return _ask(value, tmp)
     if name == "series_list":
         return _series_list(value, tmp)
     fn, a = value["fn"], value["args"]
@@ -1475,6 +1558,40 @@ def install(rec, wrap) -> None:
     wrap(tl.left_out, lambda obs, *, since, until, other_origin=0, no_place=0: list_in(
         "left_out", {"obs": _obs_list(obs), "since": _iso(since), "until": _iso(until),
                      "other_origin": other_origin, "no_place": no_place}))
+    from wanderfill.plan import series_ask as sa
+    from wanderfill.plan import trip_ask as ta
+
+    def ask_in(fn: str, value: dict) -> None:
+        try:
+            value = plain({"fn": fn, **value})
+        except Unrecordable:
+            return
+        keep("ask", f"ask:{fn}", value)
+
+    def before_of(path):
+        p = Path(path)
+        return pack(p.read_bytes()) if p.exists() else None
+
+    def pairs_of(mapping) -> list:
+        if not isinstance(mapping, Mapping):
+            raise Unrecordable
+        return [[k, v] for k, v in mapping.items()]
+
+    wrap(ta.questions, lambda trip_list, answers=None: ask_in("trip_questions", {
+        "list": _stored_bytes(trip_list), "answers": answers}))
+    wrap(sa.questions, lambda manifest, answers=None, series=None: ask_in("series_questions", {
+        "list": _stored_bytes(manifest),
+        "answers": None if answers is None else sorted([s, i, a] for (s, i), a in answers.items()),
+        "series": series}))
+    wrap(ta.record, lambda path, trip_list, said, runs={}, cuts={}, *, replace=False: ask_in(
+        "trip_record", {"list": _stored_bytes(trip_list), "before": before_of(path),
+                        "said": said, "runs": pairs_of(runs), "cuts": pairs_of(cuts),
+                        "replace": replace}))
+    wrap(sa.record, lambda path, manifest, said, items, *, replace=False: ask_in(
+        "series_record", {"list": _stored_bytes(manifest), "before": before_of(path),
+                          "said": said, "items": pairs_of(items), "replace": replace}))
+    wrap(ta.pairs, lambda specs, what: ask_in("pairs", {"specs": list(specs), "what": what}))
+    wrap(ta.days_of, lambda specs: ask_in("days_of", {"specs": list(specs)}))
     # A file that cannot be read raises here, which `wrap` swallows: it is not recorded.
     wrap(files.load, lambda path: track("load", path))
     wrap(files.load_every, lambda path: track("load_every", path))

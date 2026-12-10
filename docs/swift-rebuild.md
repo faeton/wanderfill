@@ -2508,8 +2508,16 @@ Progress (2026-12-09, on dev, Linux): the first of the core, so that the Mac can
   does not make, under any hash seed and with CI's own extras; on failure it now prints
   the diff and uploads what it recorded, to find out which inputs differ (a float of a
   test made with the C library's `cos` is the suspect).
-- **Still to do, in this order:** ask and answer, the two DOM harnesses on HTML that Swift
-  writes, and the `evidence` command. Each gets its kind in the recorder first.
+- **Ask and answer** (2026-12-10): `plan/trip_ask.py` and `plan/series_ask.py`, in
+  `WanderReview/Ask.swift`: the questions of each list, what an answer still lacks, the
+  owner's replies recorded into the answers file under a lock beside it and read back
+  before it replaces the file, `pairs` and `days_of`. Recorded as `ask` (79), a record as
+  the answers it returns and the file it leaves.
+- **What CI recorded differently** (2026-12-10): the artifact showed it. A test of
+  `test_review.py` numbered objects by iterating `SKIP_SERIES`, a frozenset, whose order
+  on CI is not this machine's; it iterates the set sorted now. Nothing in `src/` changed.
+- **Still to do, in this order:** the two DOM harnesses on HTML that Swift writes, and the
+  `evidence` command. Each gets its kind in the recorder first.
   `Track.places()` waited for the series candidates, which are now there.
 
 ### Phase 4: the write path, trips first
