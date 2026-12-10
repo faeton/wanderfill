@@ -46,6 +46,13 @@ jobs:
             git diff --word-diff=color -U0 -- swift/Fixtures | cut -c1-600 | head -60
             exit 1
           }
+      - name: what this machine recorded, to compare with the committed fixtures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recorded-fixtures
+          path: swift/Fixtures/conformance/*.jsonl
+          retention-days: 7
 
   swift-linux:
     runs-on: ubuntu-24.04

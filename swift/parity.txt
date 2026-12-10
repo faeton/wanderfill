@@ -1,4 +1,4 @@
-# Python tests nothing in Swift covers yet: 276
+# Python tests nothing in Swift covers yet: 275
 # Written by swift/Tools/parity.py --write. The number only goes down.
 tests/test_cache.py::test_a_header_claiming_gzip_over_plain_json_is_not_inflated
 tests/test_cache.py::test_writes_never_use_the_kept_alive_connection
@@ -263,7 +263,6 @@ tests/test_trips.py::test_the_shape_of_a_run
 tests/test_trips.py::test_the_trips_template_is_in_the_package_and_its_answers_are_never_committed
 tests/test_trips.py::test_what_says_something_does_not_depend_on_a_version_of_unicode
 tests/test_trips.py::test_what_words_may_not_hold_is_what_the_pages_take_out_and_the_line_breaks
-tests/test_trips.py::test_words_are_the_owners_and_one_line
 tests/test_trips_cli.py::test_a_home_range_that_makes_no_sense_is_exit_two
 tests/test_trips_cli.py::test_a_library_that_cannot_say_whose_a_photo_is_is_refused
 tests/test_trips_cli.py::test_a_library_that_is_not_there_is_a_plain_error

@@ -10,7 +10,7 @@ private func day(_ v: JSONValue?) -> Day? { text(v).map { try! Day.fromisoformat
 private func days(_ v: JSONValue?) -> [Day] { array(v).map { day($0)! } }
 private func dayJSON(_ d: Day) -> JSONValue { str(d.description) }
 
-private func obs(_ v: JSONValue?) -> [Obs] {
+func obs(_ v: JSONValue?) -> [Obs] {
     let rows = array(v)
     let shots = graded(.array(rows.map { obj($0)["shot"]! }))
     return zip(rows, shots).map { row, shot in
@@ -27,7 +27,7 @@ private func obsJSON(_ obs: [Obs]) -> JSONValue {
     })
 }
 
-private func run(_ v: JSONValue) -> Run {
+func run(_ v: JSONValue) -> Run {
     let r = obj(v)
     return Run(region: int(r["region"])!, first: day(r["first"])!, last: day(r["last"])!, days: days(r["days"]),
                silent: days(r["silent"]), shots: obs(r["shots"]), reasons: array(r["reasons"]).map { text($0)! },
@@ -95,7 +95,7 @@ private func track(_ v: JSONValue?) -> [TrackRow] {
     array(v).map { let r = array($0); return TrackRow(day(r[0])!, int(r[1])) }
 }
 
-private func bounds(_ v: JSONValue?) -> [Boundary] {
+func bounds(_ v: JSONValue?) -> [Boundary] {
     array(v).map { row in
         let b = obj(row)
         return Boundary(before: text(b["before"])!, after: text(b["after"])!,
@@ -110,7 +110,7 @@ private func boundsJSON(_ bs: [Boundary]) -> JSONValue {
     })
 }
 
-private func assets(_ v: JSONValue?) -> [String: PhotoAsset]? {
+func assets(_ v: JSONValue?) -> [String: PhotoAsset]? {
     guard case .array(let rows)? = v else { return nil }
     var out: [String: PhotoAsset] = [:]
     for row in rows {

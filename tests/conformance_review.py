@@ -67,6 +67,7 @@ import datetime as dt
 import hashlib
 import json
 import math
+import re
 import traceback
 from pathlib import Path
 
@@ -90,6 +91,7 @@ MAX_ITEMS = 300
 ROOT = "/conformance-root"
 LIBRARY = ROOT + "/library"
 GENERATED = "2026-01-01T00:00:00"
+CREATED = "2026-01-01T00:00:00+00:00"
 
 # What nearly every review calls on the way to something else. A test that reaches one of
 # these has not been covered by it: the parity report counts a Python test as reached when
@@ -809,6 +811,15 @@ def _series_candidates(value: dict):
         return value, error_of(exc)
 
 
+_CREATED = re.compile(rb'^ "created": "[^"\\]*",$', re.M)
+
+
+def _fixed_created(data: bytes) -> bytes:
+    """A list as it was written, with the time it was written fixed: it is not hashed, and
+    it is the time of the recording, which no two recordings agree on."""
+    return _CREATED.sub(b' "created": "' + CREATED.encode() + b'",', data, count=1)
+
+
 def _list_file(value: dict, tmp: Path, name: str = "list.json") -> Path:
     from conformance import unpack
 
@@ -1253,14 +1264,14 @@ def install(rec, wrap) -> None:
             raise
         except BaseException:
             raise Unrecordable from None
-        return pack(data)
+        return pack(_fixed_created(data))
 
     load = tl.TripList.load.__func__
 
     def loading(cls, path):
         try:
             if rec.recording:
-                list_in("load", {"list": pack(Path(path).read_bytes())})
+                list_in("load", {"list": pack(_fixed_created(Path(path).read_bytes()))})
         except OSError:
             pass
         return load(cls, path)
@@ -1281,7 +1292,7 @@ def install(rec, wrap) -> None:
             raise Unrecordable
         list_in("build_list", {
             "runs": _runs(runs), "boundaries": [_bound(b) for b in boundaries],
-            "account": account, "created": created, "names": list(names.items()),
+            "account": account, "created": CREATED, "names": list(names.items()),
             "visits": visit_rows(visits), "trips": list(trips), "params": params,
             "sources": list(sources), "no_track": no_track, "coverage": coverage,
             "left_out": left_out, "sweep": [[r.gap_days, r.runs, r.suggested, r.held]
