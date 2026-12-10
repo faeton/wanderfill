@@ -945,6 +945,9 @@ public struct TripList: Sendable {
         return halves[0] + (try pageDataText()) + halves[1]
     }
 
+    /// `render_page`: the page to answer, from `trips_page.html` as the package has it.
+    public func renderPage() throws -> String { try renderPage(template: PageTemplate.trips) }
+
     /// `words_problem`: why these words of the owner cannot be taken, or nil.
     public static func wordsProblem(_ text: JSONString) -> String? {
         let cps = text.codePointArray
@@ -957,16 +960,7 @@ public struct TripList: Sendable {
     }
 
     /// `said_problem`: why this reply of the owner cannot be kept, or nil.
-    public static func saidProblem(_ value: JSONValue) -> String? {
-        guard case .string(let text) = value else { return "it is not text" }
-        let cps = text.codePointArray
-        if cps.count > maxSaid { return "too long: \(cps.count) of \(maxSaid) characters" }
-        if cps.contains(where: { c in ![0x0A, 0x0D, 0x09].contains(c) && notInWords.contains { $0.contains(c) } }) {
-            return "it has a control character in it"
-        }
-        if !Trips.says(text) { return "there is nothing that can be read in it" }
-        return nil
-    }
+    public static func saidProblem(_ value: JSONValue) -> String? { Said.problem(value) }
 
     /// `in_view`: the runs and boundaries the page shows, and so can answer.
     public func inView() -> (runs: [ListedRun], boundaries: [Boundary]) {
@@ -1112,45 +1106,28 @@ public struct TripList: Sendable {
     }
 }
 
-/// The readers of `plan/manifest.py` that a list's every field goes through, in its words.
+/// The readers of `plan/manifest.py` (`Manifest`), with their refusal as this file's.
 enum L {
     static func fields(_ row: JSONValue, _ wanted: [String], _ what: String, optional: [String] = [])
         throws(ListProblem) -> JSONObject
     {
-        guard case .object(let o) = row else { throw ListProblem("\(what) must be an object, not \(Py.r(row))") }
-        for name in wanted where o[name] == nil { throw ListProblem("\(what) has no '\(name)'") }
-        for e in o.entries where !(wanted + optional).contains(where: { JSONString($0) == e.key }) {
-            throw ListProblem("\(what) has a field \(Py.r(.string(e.key))), which this version does not know")
-        }
-        return o
+        do { return try Manifest.fields(row, wanted, what, optional: optional) } catch { throw ListProblem(error.message) }
     }
 
     static func whole(_ v: JSONValue, _ what: String, low: Int? = nil) throws(ListProblem) -> Int {
-        if case .int(let n) = v, n.magnitude < (1 << 53), low.map({ n >= $0 }) ?? true { return n }
-        let least = low.map { " of \($0) or more" } ?? ""
-        throw ListProblem("\(what) must be a whole number\(least), not \(Py.r(v))")
+        do { return try Manifest.whole(v, what, low: low) } catch { throw ListProblem(error.message) }
     }
 
-    static func number(_ v: JSONValue, _ what: String, low: Double = 0, high: Double = .infinity)
-        throws(ListProblem) -> Double
-    {
-        var x: Double?
-        switch v {
-        case .int(let n): x = Double(n)
-        case .bigInt(let s): x = Double(s) ?? .infinity
-        case .double(let d): x = d
-        default: x = nil
-        }
-        if let x, x.isFinite, low <= x, x <= high { return x + 0.0 }
-        throw ListProblem("\(what) must be a number from \(general(low)) to \(general(high)), not \(Py.r(v))")
+    static func number(_ v: JSONValue, _ what: String) throws(ListProblem) -> Double {
+        do { return try Manifest.number(v, what) } catch { throw ListProblem(error.message) }
     }
 
-    /// `text`: what UTF-8 cannot hold, half a surrogate pair, replaced.
     static func text(_ v: JSONValue, _ what: String) throws(ListProblem) -> String {
-        guard case .string(let s) = v else { throw ListProblem("\(what) must be text, not \(Py.r(v))") }
-        var out = String.UnicodeScalarView()
-        for c in s.codePointArray { out.append(Unicode.Scalar(c) ?? "\u{FFFD}") }
-        return String(out)
+        do { return try Manifest.text(v, what) } catch { throw ListProblem(error.message) }
+    }
+
+    static func date(_ v: JSONValue, _ what: String) throws(ListProblem) -> Day {
+        do { return try Manifest.date(v, what) } catch { throw ListProblem(error.message) }
     }
 
     static func flag(_ v: JSONValue, _ what: String) throws(ListProblem) -> Bool {
@@ -1161,13 +1138,5 @@ enum L {
     static func listed(_ v: JSONValue, _ what: String) throws(ListProblem) -> [JSONValue] {
         guard case .array(let a) = v else { throw ListProblem("\(what) must be a list, not \(Py.r(v))") }
         return a
-    }
-
-    static func date(_ v: JSONValue, _ what: String) throws(ListProblem) -> Day {
-        switch Validate.parseWhen(v) {
-        case .failure(let e): throw ListProblem("\(what): \(e.message)")
-        case .success(.date(let d)?): return d
-        default: throw ListProblem("\(what): \(Py.r(v)) is not YYYY-MM-DD")
-        }
     }
 }

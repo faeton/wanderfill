@@ -52,6 +52,15 @@ What is recorded so far:
   it being checked to be ``trips_page.html`` as it is. A list is given as the bytes
   ``to_json`` writes, and comes back as the
   value ``_stored`` gives, or the refusal with the file shown under the conformance root.
+- ``series_list``: the rest of ``wanderfill.plan.review``, the list and the plan, as
+  ``{"fn", ...}``: ``make`` (the arguments of ``Manifest``, each candidate as ``_row_of``
+  gives it), ``load`` (the bytes of a file), ``page`` (``render_page`` of the list in a
+  file; the page by its SHA-256), ``answers`` (``read_answers_said`` on the bytes of an
+  answers file and of the list), ``plan_series`` and ``plan_named`` (the arguments, and what
+  the client answered: the account, the series as ``read_series`` gave it, the snapshot,
+  each null where it was not asked). Out is the list as ``to_json`` writes it, the answers
+  and the replies, the plan as ``to_json`` writes it, or the error. ``created`` and the
+  snapshot's time are the fixed instant of the recording; a plan's ``created`` is too.
 
 Two kinds of input are left out. A list of fixes that is not a list (a generator would be
 used up by being looked at). And fixes whose clocks are some with a zone and some without:
@@ -74,7 +83,7 @@ from pathlib import Path
 from conformance_reads import Unrecordable, error_of, plain
 
 KINDS = ("review_fn", "track_file", "evidence", "review_shots", "trips",
-         "series_candidates", "trip_list")
+         "series_candidates", "trip_list", "series_list")
 PER_FN = 400
 # A kind whose inputs are whole libraries of photos: a test about it keeps its first
 # `PER_TEST` inputs to each function, any other test adds up to `PER_FN_BOUNDED` of them,
@@ -88,6 +97,7 @@ MAX_INPUT = 20_000
 # Photos or observations past which an input is over `MAX_INPUT` anyway: not written out to
 # find that out, for a test of fifty thousand photos is timed.
 MAX_ITEMS = 300
+MAX_LIST_INPUT = 100_000
 ROOT = "/conformance-root"
 LIBRARY = ROOT + "/library"
 GENERATED = "2026-01-01T00:00:00"
@@ -124,6 +134,8 @@ ABOUT = {
     **{f"trip_list:{fn}": _LIST for fn in (
         "load", "build_list", "render_page", "read_answers", "words_problem", "said_problem",
         "left_out")},
+    **{f"series_list:{fn}": _SHOTS for fn in (
+        "make", "load", "page", "answers", "plan_series", "plan_named")},
     **{f"trips:{fn}": _TRIPS for fn in (
         "place", "against_camera_in", "find_runs", "judge", "boundaries", "group", "stretches",
         "in_focus", "sweep", "regions_to_read")},
@@ -810,6 +822,155 @@ def _series_candidates(value: dict):
     except Exception as exc:
         return value, error_of(exc)
 
+SERIES_LIST = ROOT + "/review.json"
+SERIES_ANSWERS = ROOT + "/series-answers.json"
+WHEN = "2026-01-01T00:00:00+00:00"
+
+
+def _list_text(m) -> str:
+    """``Stored.to_json`` without going through it, which records a ``list_file``."""
+    return json.dumps(m._stored(), indent=1, ensure_ascii=False, allow_nan=False)
+
+
+def _jsonable(v):
+    """A ``Manifest`` argument as JSON holds it; whether that changes anything is checked
+    where it is recorded."""
+    if isinstance(v, dt.date):
+        return v.isoformat()
+    if isinstance(v, dict):
+        return {k: _jsonable(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_jsonable(x) for x in v]
+    if isinstance(v, (set, frozenset)):
+        from conformance_reads import in_order
+        return in_order(_jsonable(x) for x in v)
+    return v
+
+
+def _made(args: dict):
+    """``Manifest(**args)`` with each candidate given as its row."""
+    from wanderfill.plan import review as rv
+
+    rows = args["candidates"]
+    candidates = ([rv.Candidate(**r) if isinstance(r, dict) and set(r) == {
+        f.name for f in dataclasses.fields(rv.Candidate)} else r for r in rows]
+        if isinstance(rows, list) else rows)
+    return rv.Manifest(**{**args, "candidates": candidates})
+
+
+def _outcome(make) -> dict:
+    try:
+        return {"value": _list_text(make())}
+    except Unrecordable:
+        raise
+    except Exception as exc:
+        return error_of(exc)
+
+
+def _loaded(packed: dict, tmp: Path):
+    """The list in a file, loaded; one Python cannot load was never shown to anybody."""
+    from conformance import unpack
+
+    from wanderfill.plan import review as rv
+
+    path = tmp / "review.json"
+    path.write_bytes(unpack(packed))
+    try:
+        return rv.Manifest.load(path)
+    except Exception:
+        raise Unrecordable from None
+    finally:
+        path.unlink()
+
+
+class _Live:
+    """A client that answers what the recorded one did, and nothing it was not asked."""
+
+    def __init__(self, value: dict):
+        self.value = value
+
+    def account_id(self):
+        if self.value["account"] is None:
+            raise Unrecordable
+        return self.value["account"]
+
+    def snapshot(self, regions=None, **kw):
+        if self.value["snapshot"] is None:
+            raise Unrecordable
+        return json.loads(json.dumps(self.value["snapshot"]))
+
+
+def _read_series_from(value: dict):
+    from wanderfill.plan.review import SeriesInfo
+
+    def read_series(client, series_id):
+        got = value["series"]
+        if got is None:
+            raise Unrecordable
+        return (SeriesInfo(got["name"], {i: n for i, n in got["items"]}), set(got["ticked"]))
+    return read_series
+
+
+def _series_list(value: dict, tmp: Path):
+    from unittest import mock
+
+    from conformance import unpack
+
+    from wanderfill.plan import review as rv
+
+    fn = value["fn"]
+    if fn == "make":
+        return value, _outcome(lambda: _made(value["args"]))
+    if fn == "load":
+        path = tmp / "review.json"
+        path.write_bytes(unpack(value))
+        try:
+            out = _outcome(lambda: rv.Manifest.load(path))
+        finally:
+            path.unlink()
+        if "message" in out:
+            out["message"] = out["message"].replace(str(path), SERIES_LIST)
+        return value, out
+    m = _loaded(value["manifest"], tmp) if "manifest" in value else None
+    try:
+        if fn == "page":
+            page = rv.render_page(m).encode("utf-8")
+            out = {"sha256": hashlib.sha256(page).hexdigest(), "size": len(page)}
+        elif fn == "answers":
+            path = tmp / "series-answers.json"
+            path.write_bytes(unpack(value))
+            try:
+                answers, sha256, said = rv.read_answers_said(path, m)
+            except Exception as exc:
+                out = error_of(exc)
+                out["message"] = out["message"].replace(str(path), SERIES_ANSWERS)
+                return value, out
+            finally:
+                path.unlink()
+            out = {"answers": [[s, i, a] for (s, i), a in answers.items()], "sha256": sha256,
+                   "said": [[s, i, texts] for (s, i), texts in said.items()]}
+        elif fn in ("plan_series", "plan_named"):
+            with mock.patch.object(rv, "read_series", _read_series_from(value)):
+                if fn == "plan_series":
+                    plan = rv.plan_for_series(
+                        m, {(s, i): a for s, i, a in value["answers"]}, value["series_id"],
+                        _Live(value), answers_sha256=value["answers_sha256"],
+                        said=None if value["said"] is None
+                        else {(s, i): texts for s, i, texts in value["said"]})
+                else:
+                    plan = rv.plan_for_named(value["series_id"], value["name"], value["said"],
+                                             _Live(value))
+            plan.created = WHEN
+            out = {"value": plan.to_json()}
+        else:
+            raise KeyError(fn)
+        return value, {"value": plain(out["value"] if "value" in out else out)}
+    except Unrecordable:
+        raise
+    except Exception as exc:
+        return value, error_of(exc)
+
+
 
 _CREATED = re.compile(rb'^ "created": "[^"\\]*",$', re.M)
 
@@ -929,6 +1090,8 @@ def run(name: str, value: dict, tmp: Path):
         return _trips(value)
     if name == "trip_list":
         return _trip_list(value, tmp)
+    if name == "series_list":
+        return _series_list(value, tmp)
     fn, a = value["fn"], value["args"]
     try:
         if fn == "grade":
@@ -1315,3 +1478,161 @@ def install(rec, wrap) -> None:
     # A file that cannot be read raises here, which `wrap` swallows: it is not recorded.
     wrap(files.load, lambda path: track("load", path))
     wrap(files.load_every, lambda path: track("load_every", path))
+    install_series_list(rec, wrap, keep)
+
+
+def install_series_list(rec, wrap, keep) -> None:
+    """``series_list``: what a list is made of, loaded from, shown as and answered with, and
+    the plans made from it with what the client answered."""
+    import copy
+
+    from conformance import _replace_everywhere, pack
+
+    from wanderfill.plan import review as rv
+
+    def list_in(fn: str, value) -> None:
+        try:
+            value = plain({"fn": fn, **value()})
+        except Unrecordable:
+            return
+        if len(json.dumps(value)) > MAX_LIST_INPUT:  # a list made big to time it
+            return
+        keep("series_list", f"series_list:{fn}", value)
+
+    def listed(m) -> dict:
+        """The list as its file, its time the recording's."""
+        twin = copy.copy(m)
+        object.__setattr__(twin, "created", rec.scrub_text(m.created))
+        return pack(_list_text(twin).encode("utf-8"))
+
+    busy: list[int] = []
+    post_init = rv.Manifest.__post_init__
+
+    def made_args(self) -> dict:
+        rows = self.candidates
+        if isinstance(rows, (list, tuple)):
+            rows = [rv._row_of(c) if isinstance(c, rv.Candidate) else _unrecordable()
+                    for c in rows]
+        raw = {"account": self.account,
+               "created": rec.scrub_text(self.created) if isinstance(self.created, str)
+               else self.created,
+               "params": self.params, "coverage": self.coverage, "left_out": self.left_out,
+               "candidates": rows, "format": self.format}
+        args = plain(_jsonable(raw))
+        # As JSON it must be the same question: a key or a type that JSON changes is not.
+        given = {**raw, "candidates": self.candidates}
+        if _outcome(lambda: rv.Manifest(**given)) != _outcome(lambda: _made(args)):
+            raise Unrecordable
+        return args
+
+    def made(self) -> None:
+        if rec.recording and not busy:
+            busy.append(1)
+            try:
+                list_in("make", lambda: {"args": made_args(self)})
+            except Exception:  # recording never changes what a test sees
+                pass
+            finally:
+                busy.pop()
+        post_init(self)
+
+    rv.Manifest.__post_init__ = made
+
+    load = rv.Manifest.load.__func__
+
+    def loading(cls, path):
+        try:
+            data = rec.scrub_bytes(Path(path).read_bytes())
+            list_in("load", lambda: pack(data))
+        except Exception:
+            pass
+        return load(cls, path)
+    rv.Manifest.load = classmethod(loading)
+
+    wrap(rv.render_page, lambda manifest: list_in("page", lambda: {"manifest": listed(manifest)}))
+
+    def answered(path, manifest) -> None:
+        data = rec.scrub_bytes(Path(path).read_bytes())
+        list_in("answers", lambda: {"manifest": listed(manifest), **pack(data)})
+    wrap(rv.read_answers_said, answered)
+
+    # The client: what it answered is kept beside the arguments, and replayed from there.
+    live: list[dict] = []
+    read_series = rv.read_series
+
+    def reading(client, series_id):
+        out = read_series(client, series_id)
+        if live:
+            info, ticked = out
+            live[-1]["series"] = {"name": info.name,
+                                  "items": [[i, n] for i, n in info.items.items()],
+                                  "ticked": sorted(ticked)}
+        return out
+    reading.__wrapped__ = read_series
+    _replace_everywhere(read_series, reading)
+
+    class Proxy:
+        def __init__(self, client, seen):
+            self._client, self._seen = client, seen
+
+        def __getattr__(self, name):
+            return getattr(self._client, name)
+
+        def account_id(self):
+            self._seen["account"] = out = self._client.account_id()
+            return out
+
+        def snapshot(self, *a, **kw):
+            out = self._client.snapshot(*a, **kw)
+            self._seen["snapshot"] = rec.scrub(copy.deepcopy(out))
+            return out
+
+    def whole(n) -> int:
+        if type(n) is not int:
+            raise Unrecordable
+        return n
+
+    def pairs(mapping, each) -> list:
+        if not isinstance(mapping, dict):
+            raise Unrecordable
+        out = []
+        for key, v in mapping.items():
+            if not (isinstance(key, tuple) and len(key) == 2):
+                raise Unrecordable
+            out.append([whole(key[0]), whole(key[1]), each(v)])
+        return out
+
+    def texts(v) -> list:
+        if not isinstance(v, list) or not all(type(t) is str for t in v):
+            raise Unrecordable
+        return v
+
+    def around(original, fn, inputs):
+        def wrapper(*a, **kw):
+            if not rec.recording:
+                return original(*a, **kw)
+            seen = {"account": None, "series": None, "snapshot": None}
+            a = list(a)
+            a[-1] = Proxy(a[-1], seen)  # the client is the last positional argument
+            live.append(seen)
+            try:
+                return original(*a, **kw)
+            finally:
+                live.pop()
+                try:
+                    list_in(fn, lambda: {**inputs(*a[:-1], **kw), **seen})
+                except Exception:
+                    pass
+        wrapper.__wrapped__ = original
+        _replace_everywhere(original, wrapper)
+
+    around(rv.plan_for_series, "plan_series",
+           lambda manifest, answers, series_id, *, answers_sha256=None, said=None: {
+               "manifest": listed(manifest), "answers": pairs(answers, lambda x: x),
+               "series_id": whole(series_id),
+               "answers_sha256": answers_sha256 if answers_sha256 is None
+               or type(answers_sha256) is str else _unrecordable(),
+               "said": None if said is None else pairs(said, texts)})
+    around(rv.plan_for_named, "plan_named", lambda series_id, name, said: {
+        "series_id": whole(series_id), "name": name if type(name) is str else _unrecordable(),
+        "said": said if type(said) is str else _unrecordable()})

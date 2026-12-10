@@ -2478,10 +2478,39 @@ Progress (2026-12-09, on dev, Linux): the first of the core, so that the Mac can
   deliberate faults in the port failed 95 and 8 cases. The parity report went to 276.
 - The dossier's `generated` is the time of the recording, so the recorder writes one fixed
   time in its place: CI records again and failed on `77d0878` over that alone.
-- **Still to do, in this order:** `plan/trip_list.py`, the rest of `plan/review.py` (the
-  list, the plan), ask and answer, the two DOM harnesses on HTML that Swift writes, and
-  the `evidence` command. Each gets its kind in the recorder first. `Track.places()`
-  waited for the series candidates, which are now there.
+- **The series list and its plan** (2026-12-10): `plan/review.py` from `FORMAT = 1` to the
+  end, in `WanderReview/SeriesList.swift` and `SeriesPlan.swift`: `Manifest` (made, put in
+  its one form, hashed, written, loaded, every refusal in Python's words), its page
+  (`render_page`, byte for byte), the answers and the replies (`read_answers_said`,
+  `said_problem` in `Said.swift`), `_photo_proof` and the plans of `plan_for_series` and
+  `plan_for_named`. What those two ask the server (the account, the series as
+  `read_series` gives it, the snapshot) comes through `SeriesPlanReads`; `read_series`
+  itself, which reads the reply, is not ported yet. `plan/manifest.py`'s checks are in
+  `WanderModel/Plan/Manifest.swift` for the trips list too; the two pages are
+  `PageTemplate`, written from the package's files by `Tools/embed-pages.py` and compared
+  with them by a test. Python's `int()` and `float()` of text, `round(x, n)`, `.2f` and
+  `g` are in `Python/PyParse.swift`. Recorded as `series_list` (667): `make`, `load`,
+  `page` (by its SHA-256), `answers`, `plan_series` and `plan_named` with what the client
+  answered; a list over 100,000 characters is not kept. Two deliberate faults failed 1 and
+  33 cases. The parity report went to 208.
+- **The trip list** (2026-12-10): `plan/trip_list.py` whole, in `WanderReview/TripList.swift`:
+  the list made from its fields with every check of `__post_init__` and `load` in Python's
+  words, `build_list` (with `visits_rows` and `trips_rows`), the hash, the file's bytes,
+  the page's data, `words_problem`, `said_problem`, `left_out`, `in_view` and the answers
+  read with every refusal. Recorded as `trip_list` (761): a list is given as the bytes it
+  was written in, its `created` fixed in the recording, for it is the time the test ran
+  and is not hashed; the page as the data between the halves of the template, which the
+  recorder checks are `trips_page.html` as it is. The first replay differed in one case:
+  a region name with half a surrogate pair, which the test had turned into text before
+  Swift saw it.
+- **CI and the recording** (2026-12-10): CI records again and refuses fixtures that are
+  not the committed ones. It failed on `series_candidates` with a difference this machine
+  does not make, under any hash seed and with CI's own extras; on failure it now prints
+  the diff and uploads what it recorded, to find out which inputs differ (a float of a
+  test made with the C library's `cos` is the suspect).
+- **Still to do, in this order:** ask and answer, the two DOM harnesses on HTML that Swift
+  writes, and the `evidence` command. Each gets its kind in the recorder first.
+  `Track.places()` waited for the series candidates, which are now there.
 
 ### Phase 4: the write path, trips first
 

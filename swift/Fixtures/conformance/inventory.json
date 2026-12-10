@@ -8,11 +8,11 @@
   "fingerprint": 86,
   "geocoder_reply": 5,
   "journal_name": 35,
-  "json_of": 1149,
-  "list_file": 167,
-  "op_key": 485,
-  "plan_file": 112,
-  "plan_load": 117,
+  "json_of": 1163,
+  "list_file": 174,
+  "op_key": 492,
+  "plan_file": 119,
+  "plan_load": 124,
   "read_fn": 11,
   "read_request": 895,
   "regions_touched": 109,
@@ -20,6 +20,7 @@
   "review_fn": 4739,
   "review_shots": 319,
   "series_candidates": 209,
+  "series_list": 667,
   "series_points": 3,
   "strict_list": 252,
   "tile_fetch": 33,
@@ -31,7 +32,7 @@
   "transport_read": 59,
   "trip_list": 708,
   "trips": 1450,
-  "validate": 1871,
+  "validate": 1878,
   "visit_row": 165
  }
 }

@@ -1227,6 +1227,36 @@ def test_a_manifest_of_another_shape_is_refused(change):
         manifest(**change)
 
 
+@pytest.mark.parametrize("key", [
+    " 22", "+22", "022", "٢٢", "2_2", "-0", "x", "", "9007199254740993", "1" * 5000])
+def test_an_id_has_one_spelling(key):
+    with pytest.raises(PlanInvalid, match=r"coverage\.recall"):
+        manifest(coverage=COVERAGE | {"recall": {key: RECALL[22]}})
+
+
+@pytest.mark.parametrize("radius", [
+    "1e3", " 1.0", "1_0.0", "١.٥", "inf", "-Infinity", "-1.0", "nan", "1", "x", ".5", "0x1p3",
+    "1e400", "2.0　"])
+def test_a_radius_has_one_spelling(radius):
+    with pytest.raises(PlanInvalid, match="found"):
+        manifest(coverage=COVERAGE | {"recall": {22: RECALL[22] | {"found": {radius: 1}}}})
+
+
+@pytest.mark.parametrize("at", ["2026-05-01T14:05:09.000001", "2026-12-31T23:59:59.999999",
+                                "0001-01-01T00:00:00"])
+def test_a_clock_to_the_microsecond_is_kept(at):
+    assert manifest([candidate(at=at)]).candidates[0].at.isoformat() == at
+
+
+@pytest.mark.parametrize("at", [
+    "2026-02-30T00:00:00", "2026-05-01T24:00:00", "2026-05-01T14:60:00", "2026-05-01T14:05:09.5",
+    "0000-05-01T00:00:00", "2026-05-01T14:05", "2026-W18-5T14:05:09", "2026-05-01T14:05:09.000000",
+    "２０２６-05-01T14:05:09"])
+def test_a_clock_spelt_another_way_is_refused(at):
+    with pytest.raises(PlanInvalid, match="at must be"):
+        manifest([candidate(at=at)])
+
+
 def test_one_object_cannot_be_asked_twice():
     """One answer would stand for two questions."""
     with pytest.raises(PlanInvalid, match="22:1"):
@@ -3441,6 +3471,16 @@ def test_proof_is_what_the_owner_was_shown_and_no_more(site):
         assert words in detail, words
     assert "one spot" in four.proof[0]["detail"]
     assert all(len(op.evidence) == 1 and "answered" in op.evidence[0] for op in (one, two, four))
+
+
+@pytest.mark.parametrize(("km", "text"), [
+    (0.0, "0 m"), (0.0005, " m"), (0.9994, "999 m"), (0.9995, " away"), (1.0, "1 km"),
+    (2.5, "2.5 km"), (12.345, "12.35 km"), (100.0, "100 km"),
+])
+def test_a_distance_is_said_in_metres_under_a_kilometre(site, km, text):
+    assert do_plan(manifest([candidate(1, name=ITEMS[1], km=km)]), i1="y") == 0
+    (op,) = Plan.load("plan-series-22.json").ops
+    assert text in op.proof[0]["detail"]
 
 
 def test_show_and_check_read_the_plan(site, capsys, tmp_path):

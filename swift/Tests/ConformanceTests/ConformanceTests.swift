@@ -42,6 +42,7 @@ let replayedKinds: Set<String> = [
     "cli",
     // phase 3: sources, grading and reviews
     "review_fn", "track_file", "evidence", "review_shots", "trips", "series_candidates", "trip_list",
+    "series_list",
 ]
 
 /// Recorded, and not replayed yet: `Fixtures/conformance/pending.json`, each kind with
