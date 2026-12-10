@@ -40,7 +40,12 @@ jobs:
       - name: no more Python tests uncovered in Swift than parity.txt says
         run: .venv/bin/python swift/Tools/parity.py --check
       - name: recorded fixtures are the committed ones
-        run: test -z "$(git status --porcelain -- swift/Fixtures)" || { git status --short -- swift/Fixtures; exit 1; }
+        run: |
+          test -z "$(git status --porcelain -- swift/Fixtures)" || {
+            git status --short -- swift/Fixtures
+            git diff --word-diff=color -U0 -- swift/Fixtures | cut -c1-600 | head -60
+            exit 1
+          }
 
   swift-linux:
     runs-on: ubuntu-24.04

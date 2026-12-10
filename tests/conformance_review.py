@@ -45,6 +45,14 @@ What is recorded so far:
   shots observations; a run as ``group`` sees one (``AnyRun``) only what that protocol
   has. A UTC time is written without its zone and read back as UTC.
 
+- ``trip_list``: ``wanderfill.plan.trip_list``, as ``{"fn", ...}``: ``load`` of a list's
+  bytes, ``build_list`` with all it is given, ``render_page`` of a list, ``read_answers``
+  of an answers file's bytes beside its list, ``words_problem``, ``said_problem`` and
+  ``left_out``. ``render_page`` keeps the data the page is filled with, the template around
+  it being checked to be ``trips_page.html`` as it is. A list is given as the bytes
+  ``to_json`` writes, and comes back as the
+  value ``_stored`` gives, or the refusal with the file shown under the conformance root.
+
 Two kinds of input are left out. A list of fixes that is not a list (a generator would be
 used up by being looked at). And fixes whose clocks are some with a zone and some without:
 Python cannot order those and raises, and Swift's moments have no such difference to
@@ -65,17 +73,20 @@ from pathlib import Path
 from conformance_reads import Unrecordable, error_of, plain
 
 KINDS = ("review_fn", "track_file", "evidence", "review_shots", "trips",
-         "series_candidates")
+         "series_candidates", "trip_list")
 PER_FN = 400
 # A kind whose inputs are whole libraries of photos: a test about it keeps its first
 # `PER_TEST` inputs to each function, any other test adds up to `PER_FN_BOUNDED` of them,
 # and an input over `MAX_INPUT` characters is not kept.
 # Without this the generated tests of trips made 43,000 inputs and 290 MB, and the
 # photo grading 18 MB.
-BOUNDED = frozenset({"trips", "review_shots"})
+BOUNDED = frozenset({"trips", "review_shots", "trip_list"})
 PER_TEST = 4
 PER_FN_BOUNDED = 100
 MAX_INPUT = 20_000
+# Photos or observations past which an input is over `MAX_INPUT` anyway: not written out to
+# find that out, for a test of fifty thousand photos is timed.
+MAX_ITEMS = 300
 ROOT = "/conformance-root"
 LIBRARY = ROOT + "/library"
 GENERATED = "2026-01-01T00:00:00"
@@ -91,6 +102,7 @@ _TRACKS = ("tests/test_tracks.py",)
 _EVIDENCE = ("tests/test_evidence.py",)
 _SHOTS = ("tests/test_review.py",)
 _TRIPS = ("tests/test_trips.py",)
+_LIST = ("tests/test_trips.py", "tests/test_trips_cli.py")
 _NAMES = (*_TRACKS, "tests/test_quirks.py::test_fold_", "tests/test_quirks.py::test_components_")
 ABOUT = {
     "zone_fits": _GRADE, "origin_of": _GRADE, "km": _GRADE, "decimals": _GRADE,
@@ -107,6 +119,9 @@ ABOUT = {
         "too_fast")},
     **{f"series_candidates:{fn}": _SHOTS for fn in (
         "harvest", "find_candidates", "count_skipped", "recall")},
+    **{f"trip_list:{fn}": _LIST for fn in (
+        "load", "build_list", "render_page", "read_answers", "words_problem", "said_problem",
+        "left_out")},
     **{f"trips:{fn}": _TRIPS for fn in (
         "place", "against_camera_in", "find_runs", "judge", "boundaries", "group", "stretches",
         "in_focus", "sweep", "regions_to_read")},
@@ -316,7 +331,7 @@ def _photo(a) -> dict:
 
 
 def _photos(assets) -> list:
-    if not isinstance(assets, (list, tuple)):
+    if not isinstance(assets, (list, tuple)) or len(assets) > MAX_ITEMS:
         raise Unrecordable
     _one_kind(a.taken_utc for a in assets)
     return [_photo(a) for a in assets]
@@ -451,7 +466,7 @@ def _obs(o) -> dict:
 
 
 def _obs_list(obs) -> list:
-    if not isinstance(obs, (list, tuple)):
+    if not isinstance(obs, (list, tuple)) or len(obs) > MAX_ITEMS:
         raise Unrecordable
     _one_kind(o.shot.taken_utc for o in obs)
     return [_obs(o) for o in obs]
@@ -480,6 +495,8 @@ def _runs(runs) -> list:
     from wanderfill.plan.trips import Run
 
     if not isinstance(runs, (list, tuple)) or not all(isinstance(r, Run) for r in runs):
+        raise Unrecordable
+    if sum(len(r.shots) for r in runs) > MAX_ITEMS:
         raise Unrecordable
     _one_kind(o.shot.taken_utc for r in runs for o in r.shots)
     return [_run(r) for r in runs]
@@ -792,6 +809,97 @@ def _series_candidates(value: dict):
         return value, error_of(exc)
 
 
+def _list_file(value: dict, tmp: Path, name: str = "list.json") -> Path:
+    from conformance import unpack
+
+    path = tmp / name
+    path.write_bytes(unpack(value))
+    return path
+
+
+def _list_error(exc: BaseException, tmp: Path) -> dict:
+    out = error_of(exc)
+    out["message"] = out["message"].replace(str(tmp), ROOT)
+    return out
+
+
+def _trip_list(value: dict, tmp: Path):
+    from wanderfill.api.client import Visit
+    from wanderfill.plan import trip_list as tl
+    from wanderfill.plan.trips import SweepRow
+
+    fn = value["fn"]
+    made: list[Path] = []
+    try:
+        if fn == "load":
+            path = _list_file(value["list"], tmp)
+            made.append(path)
+            out = tl.TripList.load(path)._stored()
+        elif fn == "build_list":
+            v = value
+            visits = {region: [Visit(**r["visit"]) if "visit" in r else r["row"] for r in rows]
+                      for region, rows in v["visits"]}
+            for rows in visits.values():
+                for i, r in enumerate(rows):
+                    if isinstance(r, Visit):
+                        rows[i] = dataclasses.replace(r, date_from=_rebuilt_when(r.date_from),
+                                                      date_to=_rebuilt_when(r.date_to))
+            assets = {a["uuid"]: s.asset for a, s in zip(v["assets"], _rebuilt_shots(
+                [{**a, "region": 0, "near_boundary": False, "distance_deg": 0.0}
+                 for a in v["assets"]]), strict=True)}
+            out = tl.build_list(
+                [_rebuilt_run(r) for r in v["runs"]], _rebuilt_bounds(v["boundaries"]),
+                account=v["account"], created=v["created"], names=dict(v["names"]),
+                visits=visits, trips=v["trips"], params=v["params"], sources=v["sources"],
+                no_track=v["no_track"], coverage=v["coverage"], left_out=v["left_out"],
+                sweep=[SweepRow(*r) for r in v["sweep"]], assets=assets)._stored()
+        elif fn == "render_page":
+            path = _list_file(value["list"], tmp)
+            made.append(path)
+            page = tl.render_page(tl.TripList.load(path))
+            # The template is the same every time: what is between its two halves is kept,
+            # and that the rest is the template is checked here.
+            from importlib.resources import files
+            template = files("wanderfill.plan").joinpath("trips_page.html").read_text(
+                encoding="utf-8")
+            before, after = template.split("__DATA__")
+            if not (page.startswith(before) and page.endswith(after)):
+                raise Unrecordable
+            out = {"data": page[len(before):len(page) - len(after)]}
+        elif fn == "read_answers":
+            path = _list_file(value["list"], tmp)
+            answers = _list_file(value["answers"], tmp, "answers.json")
+            made += [path, answers]
+            got, sha = tl.read_answers(answers, tl.TripList.load(path))
+            out = {"answers": got, "sha256": sha}
+        elif fn == "words_problem":
+            out = tl.words_problem(value["text"])
+        elif fn == "said_problem":
+            out = tl.said_problem(value["text"])
+        elif fn == "left_out":
+            out = tl.left_out(_rebuilt_obs(value["obs"]), since=_day_of(value["since"]),
+                              until=_day_of(value["until"]), other_origin=value["other_origin"],
+                              no_place=value["no_place"])
+        else:
+            raise KeyError(fn)
+        return value, {"value": plain(out)}
+    except Unrecordable:
+        raise
+    except Exception as exc:
+        return value, _list_error(exc, tmp)
+    finally:
+        for p in made:
+            p.unlink(missing_ok=True)
+
+
+def _rebuilt_when(text):
+    from wanderfill.api.client import YearOnly
+
+    if text is None:
+        return None
+    return YearOnly(int(text)) if len(text) == 4 else dt.date.fromisoformat(text)
+
+
 def run(name: str, value: dict, tmp: Path):
     """``(given, out)`` for one captured input. ``tmp`` is where a file can be put."""
     from wanderfill import grade as g
@@ -808,6 +916,8 @@ def run(name: str, value: dict, tmp: Path):
         return _series_candidates(value)
     if name == "trips":
         return _trips(value)
+    if name == "trip_list":
+        return _trip_list(value, tmp)
     fn, a = value["fn"], value["args"]
     try:
         if fn == "grade":
@@ -1122,6 +1232,75 @@ def install(rec, wrap) -> None:
              "obs": _obs_list(obs), "since": _iso(since), "until": _iso(until),
              "track": _track_rows(track), "gaps": _gaps(gaps), "flight_days": flight_days,
              "unplaced": days(unplaced)}))
+    from wanderfill.api.client import Visit
+    from wanderfill.plan import trip_list as tl
+
+    def list_in(fn: str, value: dict) -> None:
+        try:
+            value = plain({"fn": fn, **value})
+        except Unrecordable:
+            return
+        keep("trip_list", f"trip_list:{fn}", value)
+
+    def list_bytes(trip_list) -> dict:
+        # A test may make hashing fail on purpose, with pytest's own exception: the
+        # recording must not be where it fails.
+        try:
+            # What `to_json` writes, without it: phase 1 records every list `to_json` makes.
+            data = json.dumps(trip_list._stored(), indent=1, ensure_ascii=False,
+                              allow_nan=False).encode("utf-8")
+        except (KeyboardInterrupt, SystemExit):
+            raise
+        except BaseException:
+            raise Unrecordable from None
+        return pack(data)
+
+    load = tl.TripList.load.__func__
+
+    def loading(cls, path):
+        try:
+            if rec.recording:
+                list_in("load", {"list": pack(Path(path).read_bytes())})
+        except OSError:
+            pass
+        return load(cls, path)
+    tl.TripList.load = classmethod(loading)
+
+    def visit_rows(visits) -> list:
+        out = []
+        for region, rows in visits.items():
+            if not isinstance(rows, (list, tuple)):
+                raise Unrecordable
+            out.append([region, [{"visit": _visit(r)} if isinstance(r, Visit) else {"row": r}
+                                 for r in rows]])
+        return out
+
+    def built(runs, boundaries, *, account, created, names, visits, trips, params, sources,
+              no_track, coverage, left_out, sweep, assets):
+        if not isinstance(trips, (list, tuple)):
+            raise Unrecordable
+        list_in("build_list", {
+            "runs": _runs(runs), "boundaries": [_bound(b) for b in boundaries],
+            "account": account, "created": created, "names": list(names.items()),
+            "visits": visit_rows(visits), "trips": list(trips), "params": params,
+            "sources": list(sources), "no_track": no_track, "coverage": coverage,
+            "left_out": left_out, "sweep": [[r.gap_days, r.runs, r.suggested, r.held]
+                                            for r in sweep],
+            "assets": [_asset(a) for a in assets.values()]})
+    wrap(tl.build_list, built)
+    wrap(tl.render_page, lambda trip_list: list_in("render_page", {"list": list_bytes(trip_list)}))
+
+    def answers_read(path, trip_list):
+        list_in("read_answers", {"list": list_bytes(trip_list),
+                                 "answers": pack(Path(path).read_bytes())})
+    wrap(tl.read_answers, answers_read)
+    wrap(tl.words_problem, lambda words: text(words) and list_in("words_problem",
+                                                                  {"text": words}))
+    wrap(tl.said_problem, lambda said: (not isinstance(said, str) or text(said))
+         and list_in("said_problem", {"text": said}))
+    wrap(tl.left_out, lambda obs, *, since, until, other_origin=0, no_place=0: list_in(
+        "left_out", {"obs": _obs_list(obs), "since": _iso(since), "until": _iso(until),
+                     "other_origin": other_origin, "no_place": no_place}))
     # A file that cannot be read raises here, which `wrap` swallows: it is not recorded.
     wrap(files.load, lambda path: track("load", path))
     wrap(files.load_every, lambda path: track("load_every", path))
