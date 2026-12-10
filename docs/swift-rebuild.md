@@ -2517,7 +2517,7 @@ Progress (2026-12-09, on dev, Linux): the first of the core, so that the Mac can
   `test_review.py` numbered objects by iterating `SKIP_SERIES`, a frozenset, whose order
   on CI is not this machine's; it iterates the set sorted now. Nothing in `src/` changed.
 - **The `evidence` command** (2026-12-10): `cmd_evidence` and `_resolve_coords` in
-  `WanderCLI/EvidenceRun.swift`, the flags as Python's, with the read cache (R7: one of the
+  `WanderCLI/Evidence.swift` (the one file that may make the read cache, which a test of R7 checks), the flags as Python's, with the read cache (R7: one of the
   three commands that may have it), the coordinate cache where Python keeps it, the tiles,
   the small regions, `--check-dates`, `--documents`, `--copy` and the three files. The
   library is read through a `PhotoSource`; this build has none, so `evidence` refuses with

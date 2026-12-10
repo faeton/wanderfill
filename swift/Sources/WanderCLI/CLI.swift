@@ -223,50 +223,6 @@ enum CLI {
         return 2
     }
 
-    /// `evidence`: the reads with the cache (R7: one of the three commands that may have
-    /// one), the tiles kept where Python keeps them, and the library's reader.
-    static func runEvidence(_ e: Wanderfill.Evidence, _ reads: Reads, _ console: Console,
-                            environment: [String: String], cwd: String) async throws(ReadError) -> Int32
-    {
-        let home = environment["HOME"] ?? NSHomeDirectory()
-        let workdir = home + "/.local/share/wanderfill"
-        var days: [Day?] = []
-        for (flag, text) in [("--since", e.since), ("--until", e.until)] {
-            guard let text else { days.append(nil); continue }
-            guard let day = try? Day.fromisoformat(JSONString(text)) else {
-                console.err("error: \(flag): \(text) is not a date")
-                return 2
-            }
-            days.append(day)
-        }
-        let library = e.library.map(Account.normalised) ?? home + "/Pictures/Photos Library.photoslibrary"
-        guard let source = PhotoLibraries.open(library) else {
-            console.err("error: reading a Photos library needs the Mac's reader, which this build does not have")
-            return 2
-        }
-        let cache = ReadCache(root: workdir + "/cache", refresh: e.refresh)
-        let tiles = TileReader(cacheDirectory: home + "/.cache/wanderfill/tiles")
-        var o = EvidenceOptions(library: library, cache: e.cache.map(Account.normalised) ?? workdir + "/coords.json")
-        o.out = e.out
-        o.since = days[0]
-        o.until = days[1]
-        o.sinceText = e.since
-        o.untilText = e.until
-        o.exhibits = e.exhibits
-        o.rules = EvidenceRules(shots: e.minShots, days: e.minDays, spreadKm: e.minSpreadKm, spots: e.minSpots,
-                                singleDayHours: e.minHours, smallSpots: e.minSmallSpots)
-        o.smallRegionKm = e.smallRegionKm
-        o.zoom = e.zoom
-        o.tolerance = e.tolerance
-        o.documents = e.documents
-        o.checkDates = e.checkDates
-        o.copy = e.copy
-        o.noResolve = e.noResolve
-        o.refresh = e.refresh
-        return try await EvidenceRun.run(o, reads: CachedReads(live: reads, cache: cache), source: source,
-                                         tiles: tiles, console: console)
-    }
-
     /// `error: ...`, each line of it without controls: an error can quote what a server
     /// or a file said.
     static func printError(_ error: ReadError, _ console: Console) {

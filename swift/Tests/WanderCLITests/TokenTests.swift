@@ -125,8 +125,8 @@ func write(_ text: String, _ path: String) throws {
 /// the source of every module, as Python's test asserts it on `cli/`: a new use has to be
 /// argued for here. A walk that found nothing has read nothing, and must not pass.
 @Test func onlyReportingCommandsGetACache() throws {
-    /// The files that may make a cache or a cached client: the three reporting commands,
-    /// when they arrive. Today nothing makes one.
+    /// The files that may make a cache or a cached client: the three reporting commands.
+    /// `evidence` is the one there so far.
     let allowed: Set<String> = [
         "WanderCLI/History.swift", "WanderCLI/Evidence.swift", "WanderCLI/Share.swift",
     ]
