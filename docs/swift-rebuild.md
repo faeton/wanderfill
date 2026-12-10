@@ -2516,8 +2516,21 @@ Progress (2026-12-09, on dev, Linux): the first of the core, so that the Mac can
 - **What CI recorded differently** (2026-12-10): the artifact showed it. A test of
   `test_review.py` numbered objects by iterating `SKIP_SERIES`, a frozenset, whose order
   on CI is not this machine's; it iterates the set sorted now. Nothing in `src/` changed.
-- **Still to do, in this order:** the two DOM harnesses on HTML that Swift writes, and the
-  `evidence` command. Each gets its kind in the recorder first.
+- **The `evidence` command** (2026-12-10): `cmd_evidence` and `_resolve_coords` in
+  `WanderCLI/EvidenceRun.swift`, the flags as Python's, with the read cache (R7: one of the
+  three commands that may have it), the coordinate cache where Python keeps it, the tiles,
+  the small regions, `--check-dates`, `--documents`, `--copy` and the three files. The
+  library is read through a `PhotoSource`; this build has none, so `evidence` refuses with
+  "needs the Mac's reader" until the Mac's `PhotosLibrarySource` goes into
+  `PhotoLibraries.open`. Tested end to end against a scripted server, a library of four
+  photos and a map of one box; Python has one test of the command, which needs the
+  Photos database. Two things found: a visit dated the wrong way round is a window that
+  holds no day in Python, so the windows are `VisitWindow` and not `ClosedRange`; and
+  **Python reads the claimed regions leniently here** (`visited_region_ids()`), so a reply
+  without its `ids` list makes a dossier in which nothing is claimed. Ported as it is;
+  whether `evidence` reads them strictly, as `export` does since 2026-12-09, is the
+  owner's call (R1).
+- **Still to do:** the two DOM harnesses on HTML that Swift writes (in progress). Each gets its kind in the recorder first.
   `Track.places()` waited for the series candidates, which are now there.
 
 ### Phase 4: the write path, trips first

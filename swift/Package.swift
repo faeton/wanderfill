@@ -55,8 +55,8 @@ let package = Package(
                 swiftSettings: strict),
         .executableTarget(name: "WanderCLI",
                           // Geo for `series-objects`, which reads the public tiles.
-                          dependencies: ["WanderModel", "WanderGeo", "WanderRead", "WanderPlan",
-                                         "WanderWrite", "WanderUndo",
+                          dependencies: ["WanderModel", "WanderGeo", "WanderRead", "WanderReview",
+                                         "WanderPlan", "WanderWrite", "WanderUndo",
                                          .product(name: "ArgumentParser",
                                                   package: "swift-argument-parser")],
                           swiftSettings: strict),
@@ -80,7 +80,7 @@ let package = Package(
         .testTarget(name: "WanderWriteTests", dependencies: ["WanderWrite"],
                     swiftSettings: strict),
         .testTarget(name: "WanderCLITests",
-                    dependencies: ["WanderCLI", "WanderRead", "WanderModel", "WanderGeo"],
+                    dependencies: ["WanderCLI", "WanderRead", "WanderModel", "WanderGeo", "WanderReview"],
                     swiftSettings: strict),
     ]
 )

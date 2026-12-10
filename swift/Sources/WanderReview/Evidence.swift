@@ -244,6 +244,9 @@ public enum Evidence {
         return out
     }
 
+    /// `str(Path(text))`: the path as Python writes it back.
+    public static func pathText(_ text: String) -> String { PosixPath(text).text }
+
     /// `slug`: lower case, every run of anything but `a-z0-9` a dash, at most `limit`.
     public static func slug(_ text: String, limit: Int = 40) -> String {
         var out: [Unicode.Scalar] = []
@@ -265,7 +268,7 @@ public enum Evidence {
     /// photos, and every region with filed documents.
     public static func build(_ shotsByRegion: [Int: [EvidenceShot]], names: [Int: String], claimed: Set<Int>,
                              account: Int, library: String, exhibits: Int = 5,
-                             visits: [Int: [ClosedRange<Day>]] = [:], documents: [Int: [String]] = [:],
+                             visits: [Int: [VisitWindow]] = [:], documents: [Int: [String]] = [:],
                              rules: EvidenceRules = .standard, small: Set<Int> = [],
                              assetsSeen: Int = 0, assetsUnplaced: Int = 0, assetsUnread: Int = 0,
                              tilesUnread: Int = 0, params: JSONObject = JSONObject(),
@@ -321,6 +324,19 @@ public enum Evidence {
     }
 }
 
+/// A dated visit's first and last day, as `evidence` compares photos with it. Not a
+/// `ClosedRange`: a visit dated the wrong way round is a window too, one that holds no day,
+/// so every photo day is outside it.
+public struct VisitWindow: Sendable, Hashable {
+    public let lowerBound: Day
+    public let upperBound: Day
+    public init(_ first: Day, _ last: Day) {
+        lowerBound = first
+        upperBound = last
+    }
+    public func contains(_ d: Day) -> Bool { lowerBound <= d && d <= upperBound }
+}
+
 /// `RegionEvidence`: everything the library says about one region.
 public struct RegionEvidence: Sendable {
     public let region: Int
@@ -330,7 +346,7 @@ public struct RegionEvidence: Sendable {
     public let exhibits: [EvidenceShot]
     /// The dated visits on the profile, as first and last day. Undated ones are left out
     /// before: they cannot disagree with anything.
-    public let visitWindows: [ClosedRange<Day>]
+    public let visitWindows: [VisitWindow]
     public let rules: EvidenceRules
     /// Measured against the polygon as too small to cross; never inferred from the photos.
     public let small: Bool
@@ -338,7 +354,7 @@ public struct RegionEvidence: Sendable {
     public let documents: [String]
 
     public init(region: Int, name: String, claimed: Bool, shots: [EvidenceShot] = [], exhibits: [EvidenceShot] = [],
-                visitWindows: [ClosedRange<Day>] = [], rules: EvidenceRules = .standard,
+                visitWindows: [VisitWindow] = [], rules: EvidenceRules = .standard,
                 small: Bool = false, documents: [String] = []) {
         self.region = region
         self.name = name

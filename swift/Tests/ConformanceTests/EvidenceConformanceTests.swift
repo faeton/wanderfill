@@ -44,7 +44,7 @@ private func dossier(_ v: JSONValue?) -> Dossier {
             shots: all, exhibits: array(r["exhibits"]).map { byID[text($0)!]! },
             visitWindows: array(r["visit_windows"]).map { w in
                 let a = array(w)
-                return try! Day.fromisoformat(JSONString(text(a[0])!))...Day.fromisoformat(JSONString(text(a[1])!))
+                return VisitWindow(try! Day.fromisoformat(JSONString(text(a[0])!)), try! Day.fromisoformat(JSONString(text(a[1])!)))
             },
             rules: rules(r["rules"]), small: r["small"] == .bool(true),
             documents: array(r["documents"]).map { text($0)! })

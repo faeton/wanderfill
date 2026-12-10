@@ -3,6 +3,7 @@ import Foundation
 import WanderGeo
 import WanderModel
 import WanderRead
+import WanderReview
 
 /// The `wanderfill` command, as the Python one is (docs/swift-rebuild.md, section 1): the
 /// same commands, flags, exit statuses (0, 1, 2, 3, 130) and the same two outputs. The
@@ -22,7 +23,7 @@ struct Wanderfill: ParsableCommand {
             + "is still the Python package's. series-objects is Swift's alone, for building "
             + "the app.",
         version: "wanderfill \(version)",
-        subcommands: [Whoami.self, Export.self, State.self, SeriesObjects.self])
+        subcommands: [Whoami.self, Export.self, State.self, Evidence.self, SeriesObjects.self])
 
     struct Whoami: ParsableCommand {
         static let configuration = CommandConfiguration(
@@ -41,6 +42,38 @@ struct Wanderfill: ParsableCommand {
             abstract: "read-only: KYE, series and YES as the server has them")
 
         @Option(help: "one series id, e.g. 1 for World Capitals") var series: Int?
+    }
+
+    /// `evidence`: the photo library indexed against the claimed regions. Read-only on both
+    /// sides; the flags are Python's.
+    struct Evidence: ParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "index your photo library against your claimed regions")
+
+        @Flag(help: "ignore the local cache and re-read everything from the server") var refresh = false
+        @Flag(name: [.customShort("v"), .customLong("verbose")], help: "print every request with its size and time")
+        var verbose = false
+        @Option(help: "directory for the dossier") var out = "evidence"
+        @Option(help: "path to a .photoslibrary (default: the standard one)") var library: String?
+        @Option(help: "YYYY-MM-DD, earliest photo to consider") var since: String?
+        @Option(help: "YYYY-MM-DD, latest photo to consider") var until: String?
+        @Option(help: "coordinate -> region cache, reused between runs and by sweep") var cache: String?
+        @Option(help: "photos to shortlist per region") var exhibits = 5
+        @Option(help: "photos needed inside the region") var minShots = 3
+        @Option(help: "days needed, on the plain route") var minDays = 2
+        @Option(help: "km between the two furthest photos") var minSpreadKm = 1.0
+        @Option(help: "distinct ~1 km spots, for a region seen in one day") var minSpots = 3
+        @Option(help: "hours a single day's photos must span") var minHours = 2.0
+        @Option(help: "distinct ~110 m spots for a region too small to cross") var minSmallSpots = 2
+        @Option(help: "a region measuring less than this across may use the small-region route")
+        var smallRegionKm = 8.0
+        @Option(help: "tile zoom for the polygon lookup") var zoom = 10
+        @Option(help: "nearest-polygon tolerance, deg") var tolerance = 0.30
+        @Option(help: "directory of non-photo evidence, one folder per region") var documents: String?
+        @Flag(help: "also read your visit dates and flag regions whose photos fall outside them")
+        var checkDates = false
+        @Flag(help: "copy the shortlisted originals that are on this disk into <out>/files") var copy = false
+        @Flag(help: "use only the coordinate cache; do not fetch tiles") var noResolve = false
     }
 
     /// Not in the Python package: the app's bundled file of where every series object is.
@@ -122,6 +155,7 @@ enum CLI {
         }
         guard command is Wanderfill.Whoami || command is Wanderfill.Export
             || command is Wanderfill.State || command is Wanderfill.SeriesObjects.Check
+            || command is Wanderfill.Evidence
         else {
             // ArgumentParser's own: `help`, and `--help` on a command.
             do {
@@ -157,7 +191,11 @@ enum CLI {
         reads.progress = Progress(console, client.traffic).show
         let status: Int32
         do {
-            status = try await run(command, reads, console)
+            if let evidence = command as? Wanderfill.Evidence {
+                status = try await runEvidence(evidence, reads, console, environment: environment, cwd: cwd)
+            } else {
+                status = try await run(command, reads, console)
+            }
         } catch {
             printError(error, console)
             status = 2
@@ -183,6 +221,50 @@ enum CLI {
             return try await SeriesObjectsRun.check(reads, console, file: check.file, ids: check.ids)
         }
         return 2
+    }
+
+    /// `evidence`: the reads with the cache (R7: one of the three commands that may have
+    /// one), the tiles kept where Python keeps them, and the library's reader.
+    static func runEvidence(_ e: Wanderfill.Evidence, _ reads: Reads, _ console: Console,
+                            environment: [String: String], cwd: String) async throws(ReadError) -> Int32
+    {
+        let home = environment["HOME"] ?? NSHomeDirectory()
+        let workdir = home + "/.local/share/wanderfill"
+        var days: [Day?] = []
+        for (flag, text) in [("--since", e.since), ("--until", e.until)] {
+            guard let text else { days.append(nil); continue }
+            guard let day = try? Day.fromisoformat(JSONString(text)) else {
+                console.err("error: \(flag): \(text) is not a date")
+                return 2
+            }
+            days.append(day)
+        }
+        let library = e.library.map(Account.normalised) ?? home + "/Pictures/Photos Library.photoslibrary"
+        guard let source = PhotoLibraries.open(library) else {
+            console.err("error: reading a Photos library needs the Mac's reader, which this build does not have")
+            return 2
+        }
+        let cache = ReadCache(root: workdir + "/cache", refresh: e.refresh)
+        let tiles = TileReader(cacheDirectory: home + "/.cache/wanderfill/tiles")
+        var o = EvidenceOptions(library: library, cache: e.cache.map(Account.normalised) ?? workdir + "/coords.json")
+        o.out = e.out
+        o.since = days[0]
+        o.until = days[1]
+        o.sinceText = e.since
+        o.untilText = e.until
+        o.exhibits = e.exhibits
+        o.rules = EvidenceRules(shots: e.minShots, days: e.minDays, spreadKm: e.minSpreadKm, spots: e.minSpots,
+                                singleDayHours: e.minHours, smallSpots: e.minSmallSpots)
+        o.smallRegionKm = e.smallRegionKm
+        o.zoom = e.zoom
+        o.tolerance = e.tolerance
+        o.documents = e.documents
+        o.checkDates = e.checkDates
+        o.copy = e.copy
+        o.noResolve = e.noResolve
+        o.refresh = e.refresh
+        return try await EvidenceRun.run(o, reads: CachedReads(live: reads, cache: cache), source: source,
+                                         tiles: tiles, console: console)
     }
 
     /// `error: ...`, each line of it without controls: an error can quote what a server
