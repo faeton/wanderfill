@@ -2445,10 +2445,24 @@ Progress (2026-12-09, on dev, Linux): the first of the core, so that the Mac can
   `Reads.seriesTickCountsByID()` reads it strictly in Python's words. The typed
   `seriesTickCounts()` an app is handed says the same refusals in other words; one of
   the two should give way.
-- **Still to do, in this order:** evidence grading, then `plan/trips.py` (runs, holds,
-  flight days, boundaries), `plan/trip_list.py`, `plan/review.py` (series candidates and
-  marks), ask and answer, and the two DOM harnesses on HTML that Swift writes. Each gets
-  its kind in the recorder first. `Track.places()` waits for the series candidates.
+- **Evidence grading** (2026-12-10): `evidence.py` whole but `--copy` and the command,
+  in `WanderReview/Evidence.swift` and `EvidenceRender.swift`: the rules, the grade, the
+  exhibits, the projection, and the dossier's Markdown, JSON and AppleScript to the byte.
+  Recorded as the kind `evidence` (223): the grade, the diameter and the exhibit choice
+  with their inputs, and the three renderings of every dossier a test renders. Which
+  originals are on the disk is recorded, not looked for again. A test was added to
+  `tests/test_evidence.py` that reaches each part of the Markdown no other test did.
+  Python's `evidence.Shot` is `EvidenceShot` in Swift, for `Shot` is the review's.
+- **The photo grading of the reviews** (2026-12-10): the first part of `plan/review.py`,
+  in `WanderReview/Shots.swift`: spans and `load_spans`, `grade_shots`, `grade_by_origin`,
+  the glasses held against the camera, `carry_frozen`, `left_out`. Recorded as
+  `review_shots` (390), `load_spans`' refusals word for word. A UTC time with a zone is
+  recorded as the same instant without one.
+- **Still to do, in this order:** `plan/trips.py` (runs, holds, flight days, boundaries),
+  `plan/trip_list.py`, the rest of `plan/review.py` (series candidates and marks, the
+  list, the plan), ask and answer, the two DOM harnesses on HTML that Swift writes, and
+  the `evidence` command. Each gets its kind in the recorder first. `Track.places()`
+  waits for the series candidates.
 
 ### Phase 4: the write path, trips first
 

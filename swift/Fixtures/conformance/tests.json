@@ -1920,6 +1920,7 @@
   "tests/test_grade.py::test_km_is_a_great_circle",
   "tests/test_grade.py::test_many_days_a_random_walk_and_what_it_always_holds",
   "tests/test_grade.py::test_microseconds_count_in_a_span",
+  "tests/test_grade.py::test_no_coordinates_is_its_own_verdict",
   "tests/test_grade.py::test_the_thresholds_can_be_moved",
   "tests/test_grade.py::test_the_thresholds_of_a_single_day_are_inclusive",
   "tests/test_grade.py::test_two_fixes_of_one_instant_are_no_leg",

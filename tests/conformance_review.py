@@ -79,9 +79,12 @@ ABOUT = {
              "tests/test_trips_cli.py::test_what_the_other_readers_give_is_what_it_was"),
     "load_every": _TRACKS,
     # The trips review grades every run: only the tests about evidence are covered by it.
-    "grade": _EVIDENCE, "diameter_km": _EVIDENCE, "choose_exhibits": _EVIDENCE,
-    "grade_shots": _SHOTS, "grade_by_origin": _SHOTS, "left_out": _SHOTS,
-    "carry_frozen": _SHOTS, "nearest_in_time": _SHOTS, "too_fast": _SHOTS,
+    # Named with their kind: `grade` alone is `wanderfill.grade.grade`.
+    "evidence:grade": _EVIDENCE, "evidence:diameter_km": _EVIDENCE,
+    "evidence:choose_exhibits": _EVIDENCE,
+    **{f"review_shots:{fn}": _SHOTS for fn in (
+        "grade_shots", "grade_by_origin", "left_out", "carry_frozen", "nearest_in_time",
+        "too_fast")},
 }
 
 
@@ -521,7 +524,7 @@ def install(rec, wrap) -> None:
             value = plain({"fn": fn, **value})
         except Unrecordable:
             return
-        keep("evidence", fn, value)
+        keep("evidence", f"evidence:{fn}", value)
 
     wrap(ev.grade, lambda shots, rules=ev.DEFAULT_RULES, *, small=False: evid("grade", {
         "shots": _shots(shots), "rules": _rules(rules), "small": bool(small)}))
@@ -540,7 +543,7 @@ def install(rec, wrap) -> None:
             value = plain({"fn": fn, **value})
         except Unrecordable:
             return
-        keep("review_shots", fn, value)
+        keep("review_shots", f"review_shots:{fn}", value)
 
     def day(d):
         return None if d is None else d.isoformat()
@@ -570,7 +573,7 @@ def install(rec, wrap) -> None:
     wrap(rv.too_fast, lambda km, a, b, fast_kmh: _one_kind([a, b]) or (
         finite(km, fast_kmh) and shots_in("too_fast", {
             "km": km, "a": naive(a), "b": naive(b), "fast_kmh": fast_kmh})))
-    wrap(rv.load_spans, lambda path: keep("review_shots", "load_spans", {
+    wrap(rv.load_spans, lambda path: keep("review_shots", "review_shots:load_spans", {
         "fn": "load_spans", **pack(Path(path).read_bytes())}))
     # A file that cannot be read raises here, which `wrap` swallows: it is not recorded.
     wrap(files.load, lambda path: track("load", path))
