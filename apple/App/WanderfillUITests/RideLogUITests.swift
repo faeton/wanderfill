@@ -84,10 +84,13 @@ import XCTest
         for label in collectLabels() { XCTAssertFalse(label.lowercased().contains("visited"), label) }
 
         app.buttons["ride.log.clear"].tap()
-        let confirm = app.buttons["Clear log"].firstMatch
+        // The dialog's button, not the section's own Clear log (same label).
+        let confirm = app.buttons.matching(NSPredicate(format: "label == 'Clear log' AND identifier != 'ride.log.clear'")).firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         capture("Clear log confirmation")
-        app.buttons["Cancel"].tap()
+        // Cancel, or (a popover has no Cancel button) a tap outside it; the log stays.
+        RideUI.cancelConfirmation(app)
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5), "the confirmation went away")
         XCTAssertTrue(reason.waitForExistence(timeout: 5))
     }
 
