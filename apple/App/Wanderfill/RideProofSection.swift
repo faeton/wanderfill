@@ -23,6 +23,7 @@ struct RideProofSection: View {
         ForEach(places) { place in
             RideProofPlace(store: store, place: place, titled: places.count > 1, last: place.id == places.last?.id)
         }
+        .onAppear { store.adoptOldTicks(for: places) }
     }
 }
 
@@ -46,7 +47,12 @@ private struct RideProofPlace: View {
                     .onTapGesture { store.error = nil }
             }
             if store.attaching.contains(place.id) {
-                HStack { ProgressView(); Text("Reading the pictures…").foregroundStyle(.secondary) }
+                HStack {
+                    ProgressView()
+                    Text(store.reading[place.id].map { "Reading \($0.number) of \($0.total)" } ?? "Reading the pictures…")
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityIdentifier("ride.proof.reading")
             }
             PhotosPicker(selection: $picked, maxSelectionCount: 10, matching: .images,
                          preferredItemEncoding: .current, photoLibrary: .shared()) {
@@ -57,12 +63,18 @@ private struct RideProofPlace: View {
             #if targetEnvironment(simulator)
             RideProofTestFeed(store: store, place: place)
             #endif
-            Toggle(isOn: Binding(get: { store.proof(place.id).conditionsDone },
-                                 set: { store.setConditions($0, for: place.id) })) {
+            Toggle(isOn: Binding(get: { store.proof(place.id).ticked(notes: place.notes) },
+                                 set: { store.setConditions($0, for: place) })) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("I did what the notes ask")
                     Text("Your own tick, against the imported notes for \(titled ? place.displayName : "this place") below.")
                         .font(.caption).foregroundStyle(.secondary)
+                    if proof.tickedOtherNotes(notes: place.notes) {
+                        Text("The notes changed since you ticked them" + (proof.conditionsAt.map {
+                            " (\($0.formatted(date: .abbreviated, time: .shortened)))" } ?? "") + ".")
+                            .font(.caption).foregroundStyle(Brand.parcel)
+                            .accessibilityIdentifier("ride.proof.notesChanged.\(place.id)")
+                    }
                 }
             }
             .frame(minHeight: 44)
@@ -84,13 +96,15 @@ private struct RideProofPlace: View {
     }
 
     @ViewBuilder private func state(_ proof: RidePlaceProof) -> some View {
-        switch proof.status {
+        switch proof.status(notes: place.notes) {
         case .ready:
             Label("Proof ready · on this phone only", systemImage: "checkmark.seal.fill")
                 .foregroundStyle(Brand.river).font(.subheadline.weight(.semibold))
                 .accessibilityIdentifier("ride.proof.ready.\(place.id)")
         case .partial:
-            Text(proof.photos.isEmpty ? "Notes ticked · no photo yet" : "Photo attached · notes not ticked yet")
+            Text(proof.photos.isEmpty ? "Notes ticked · no photo yet"
+                 : proof.tickedOtherNotes(notes: place.notes) ? "Photo attached · notes changed, not ticked"
+                 : "Photo attached · notes not ticked yet")
                 .font(.subheadline).foregroundStyle(Brand.muted)
                 .accessibilityIdentifier("ride.proof.partial.\(place.id)")
         case .none:
@@ -98,16 +112,11 @@ private struct RideProofPlace: View {
         }
     }
 
+    /// One picture at a time: the store loads the next only after the last is thumbnailed.
     private func load(_ items: [PhotosPickerItem]) async {
-        var pictures: [(data: Data, assetID: String?)] = []
-        for item in items {
-            do {
-                if let data = try await item.loadTransferable(type: Data.self) {
-                    pictures.append((data, item.itemIdentifier))
-                } else { store.error = "A picture was not available from the library." }
-            } catch { store.error = "A picture could not be loaded: \(error.localizedDescription)" }
+        await store.attach(items.map(\.itemIdentifier), to: place.id) { index in
+            try? await items[index].loadTransferable(type: Data.self)
         }
-        await store.attach(pictures, to: place.id)
     }
 }
 
