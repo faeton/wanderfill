@@ -23,6 +23,10 @@ import Foundation
     /// Whether the selected stop's detail is open: here, so a fold keeps it open.
     @Published var detailShown = false
     @Published var preview: RidePlan?
+    /// What saving `preview` would change, against the active trip (`RideMerge.swift`).
+    @Published private(set) var importDiff: RidePlanDiff?
+    /// The preview's "use the file's days": the file's day markers over the owner's.
+    @Published private(set) var useFileDays = false
     @Published var cameraRequest = 0
     @Published var showPosition = false
     @Published private(set) var mapRevision = UUID()
@@ -85,7 +89,10 @@ import Foundation
         if let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: now()), day == dayKey(tomorrow) { return "Tomorrow" }
         return dayFormatter.date(from: day)?.formatted(.dateTime.month(.abbreviated).day()) ?? day
     }
-    func day(for stop: RideStop) -> String { saved.days[stop.id] ?? tripDays[0] }
+    /// The owner's assignment, else the file's day marker, else the first day.
+    func day(for stop: RideStop) -> String {
+        saved.days[stop.id] ?? stop.fileDay.map { tripDays[$0 - 1] } ?? tripDays[0]
+    }
     func selectDay(_ day: String) {
         guard !running, day.isEmpty || tripDays.contains(day) else { return }
         selectedDay = day; selectedID = nil; showPosition = false; mapRevision = UUID()
@@ -132,6 +139,10 @@ import Foundation
                let fixture = ProcessInfo.processInfo.environment["RIDE_TEST_KML"] {
                 try prepareImport(Data(fixture.utf8)); confirmImport()
             }
+            // A revised file to preview over the trip already there (the Files picker cannot
+            // be driven by a test). Only previewed: the test chooses Save or Cancel.
+            let revision = ProcessInfo.processInfo.arguments.contains("-rideUITest")
+                ? ProcessInfo.processInfo.environment["RIDE_TEST_REVISION"] : nil
             #endif
             let stateURL = directory.appendingPathComponent("ride-state.json")
             if FileManager.default.fileExists(atPath: stateURL.path) {
@@ -141,6 +152,9 @@ import Foundation
             let file = directory.appendingPathComponent("ride.kml")
             if FileManager.default.fileExists(atPath: file.path) { plan = try RidePlan.parse(Data(contentsOf: file)) }
             initializeDays()
+            #if targetEnvironment(simulator)
+            if let revision { try prepareImport(Data(revision.utf8)) }
+            #endif
         } catch { self.error = "Could not load ride: \(error.localizedDescription)" }
     }
     func prepareImport(_ url: URL) {
@@ -150,23 +164,53 @@ import Foundation
         catch { self.error = error.localizedDescription }
     }
     func prepareImport(_ data: Data) throws {
-        let parsed = try RidePlan.parse(data)
-        previewData = data; preview = parsed
+        try stage(RidePlan.parse(data), data: data)
+    }
+    /// KML text from the clipboard, through `PasteButton`: nothing is read without a tap.
+    func preparePaste(_ text: String?) {
+        do { let data = try RidePlan.pastedKML(text); try stage(RidePlan.parse(data), data: data) }
+        catch { self.error = error.localizedDescription }
+    }
+    private func stage(_ parsed: RidePlan, data: Data) throws {
+        // Days, progress and the route do not change under a running trip.
+        guard !running else { throw RideImportError("Stop the trip before importing a new plan.") }
+        previewData = data; preview = parsed; useFileDays = false
+        diffPreview()
+    }
+    func setUseFileDays(_ value: Bool) {
+        guard preview != nil, !running else { return }
+        useFileDays = value; diffPreview()
+    }
+    private func diffPreview() {
+        importDiff = preview.map {
+            RidePlanDiff(active: plan, saved: saved, incoming: $0, tripDays: tripDays, useFileDays: useFileDays)
+        }
     }
     func confirmImport() {
         guard let data = previewData, let preview else { return }
         stop(reason: "import")
+        // Worked out again against the state as it is now, not as it was when previewed.
+        let diff = RidePlanDiff(active: plan, saved: saved, incoming: preview, tripDays: tripDays, useFileDays: useFileDays)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try data.write(to: directory.appendingPathComponent("ride.kml"), options: .atomic)
+            if !diff.isFirst { saved = diff.saved; persist() }
             plan = preview; selectedID = nil; showPosition = false; cameraRequest += 1
             initializeDays()
             mapRevision = UUID()
-            self.preview = nil; previewData = nil; error = nil
+            self.preview = nil; previewData = nil; importDiff = nil; useFileDays = false; error = nil
             tell(.imported(places: preview.places.count, stops: preview.stops.count))
+            if !diff.isFirst {
+                tell(.replanned(added: diff.added.map(\.id), changed: diff.changed.map(\.id),
+                                gone: diff.gone.map(\.id), regrouped: diff.regrouped))
+            }
         } catch { self.error = "Could not save ride: \(error.localizedDescription)" }
     }
-    func cancelImport() { preview = nil; previewData = nil }
+    func cancelImport() { preview = nil; previewData = nil; importDiff = nil; useFileDays = false }
+    /// The trip status an agent needs to revise the plan (`RideTripStatus`), nil with no trip.
+    var tripStatus: RideTripStatus? {
+        plan.map { RideTripStatus(plan: $0, tripDays: tripDays, day: day(for:), progress: progress(_:)) }
+    }
     func setProgress(_ progress: RideProgress, for stop: RideStop) {
         saved.progress[stop.id] = progress
         // Explicitly choosing To go permits another proximity alert for this stop.

@@ -29,6 +29,10 @@ enum RideEvent {
     case dayAssigned(stop: String, day: String)
     /// A KML was saved as the active trip.
     case imported(places: Int, stops: Int)
+    /// That KML revised a trip already there (`RidePlanDiff`): stop IDs new, changed and
+    /// gone, and each regrouped stop's ID with the IDs it took its state from. Follows
+    /// `.imported`.
+    case replanned(added: [String], changed: [String], gone: [String], regrouped: [String: [String]])
 }
 
 @MainActor protocol RideEventSink: AnyObject {
