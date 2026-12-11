@@ -43,6 +43,8 @@ FORBIDDEN = {
                     "WanderUndo"},
     "WanderGeo": {"WanderReview", "WanderRead", "WanderPlan", "WanderWrite", "WanderUndo"},
     "WanderReview": {"WanderRead", "WanderPlan", "WanderWrite", "WanderUndo"},
+    # The Mac's Photos database: a source, as the review code is.
+    "WanderPhotosLibrary": {"WanderRead", "WanderPlan", "WanderWrite", "WanderUndo"},
     "WanderRead": {"WanderPlan", "WanderWrite", "WanderUndo"},
     # The planner reads and never writes.
     "WanderPlan": {"WanderWrite", "WanderUndo"},
