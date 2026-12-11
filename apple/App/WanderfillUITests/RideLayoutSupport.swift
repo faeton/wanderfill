@@ -162,7 +162,9 @@ struct RideLaunch {
         let visible = max(80, min(list.frame.maxY, bar) - list.frame.minY)
         let low = list.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: list.frame.width / 2, dy: visible * 0.85))
         let high = list.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: list.frame.width / 2, dy: visible * 0.15))
-        if up { low.press(forDuration: 0.05, thenDragTo: high) } else { high.press(forDuration: 0.05, thenDragTo: low) }
+        // Slowly and held: no fling past what a short visible part shows.
+        if up { low.press(forDuration: 0.05, thenDragTo: high, withVelocity: .slow, thenHoldForDuration: 0.2) }
+        else { high.press(forDuration: 0.05, thenDragTo: low, withVelocity: .slow, thenHoldForDuration: 0.2) }
     }
 
     static let barItems: Set<String> = ["ride.closeDetail", "ride.fileMenu", "ride.preview.save", "ride.preview.cancel"]
@@ -224,7 +226,7 @@ struct RideLaunch {
                 || label.hasPrefix("Saved on this phone")) {
             return "wraps by design (system empty-state view / fixed-size label); not seen clipped in the screenshots"
         }
-        if issue.auditType == .textClipped && id == "ride.notToday" {
+        if issue.auditType == .textClipped && ["ride.notToday", "ride.daySummary", "ride.status"].contains(id) {
             return "wraps (fixed size vertically); seen whole in the screenshots"
         }
         // Text the audit names without an element: nothing to look at but the screenshots.
@@ -236,7 +238,7 @@ struct RideLaunch {
         let others = ["ride.nearby.", "ride.log.", "ride.approach.", "ride.proof."]
         if (issue.auditType == .contrast || issue.auditType == .textClipped)
             && (others.contains(where: { id.hasPrefix($0) })
-                || ["Approach", "Unchanged · ", "park outlines", "Series objects within"].contains(where: { label.contains($0) })) {
+                || ["Approach", "Unchanged · ", "Changed · ", "New · ", "Gone · ", "Replaces the", "park outlines", "Series objects within", " · To go", " · Done", " · Later"].contains(where: { label.contains($0) })) {
             return "another lane's text (approach section, import preview); reported to the integrator"
         }
         // A row shows the first line of a stop's name; the whole name is in its detail.

@@ -92,10 +92,10 @@ import XCTest
         return control.frame.minY
     }
     private func scroll(to element: XCUIElement) {
-        for _ in 0..<16 {
+        for _ in 0..<30 {
             if element.exists && element.isHittable && element.frame.maxY < controlsTop() - 10 { return }
-            // The stops list by name: the map and the day picker sit above it.
-            app.collectionViews["ride.list"].swipeUp()
+            // On the stops list, slowly: its visible part can be short (the folded Duo).
+            RideUI.scrollList(app)
         }
         XCTAssertTrue(element.exists && element.isHittable, "\(element) not reachable")
     }

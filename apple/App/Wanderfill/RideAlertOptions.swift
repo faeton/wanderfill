@@ -51,6 +51,7 @@ private struct RideAlertOptionsSheet: View {
     @ObservedObject private var notifications: ProbeNotifications
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
+    @Environment(AppModel.self) private var app
 
     init(model: RideModel) {
         self.model = model; alerts = model.alerts; notifications = model.notifications
@@ -107,8 +108,27 @@ private struct RideAlertOptionsSheet: View {
             .navigationTitle("Trip alerts")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Close") { alerts.optionsShown = false }.accessibilityIdentifier("ride.alert.close")
+                if app.chrome == .top {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Close") { alerts.optionsShown = false }.accessibilityIdentifier("ride.alert.close")
+                    }
+                }
+            }
+        }
+        // Layout lane: where the system takes a side (the folded Duo), a full-height sheet
+        // loses its navigation bar; Close goes in that side's empty lower part, as on the
+        // stop's sheet and the Explore map's (ChromePlacement, 11.7).
+        .overlay {
+            if app.chrome != .top {
+                CornerControl {
+                    Button { alerts.optionsShown = false } label: {
+                        Image(systemName: "xmark").font(.body.weight(.semibold))
+                            .frame(width: 44, height: 44)
+                            .background(Brand.atlas, in: Circle())
+                    }
+                    .foregroundStyle(Brand.ink)
+                    .accessibilityLabel("Close")
+                    .accessibilityIdentifier("ride.alert.close")
                 }
             }
         }

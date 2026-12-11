@@ -332,10 +332,12 @@ import XCTest
             RideUI.shot(shape, "after pan, pinch and list scroll", in: self)
             // With a stop open, the map stays usable and the sheet (or column) stays.
             let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'ride.stop.'")).allElementsBoundByIndex
-            // One wholly above the controls bar (the list runs on under it).
+            // One wholly between the day header and the controls bar (the list runs on under
+            // both: a tap there would land on the header or the bar).
+            let headerBottom = app.staticTexts["ride.daySummary"].exists ? app.staticTexts["ride.daySummary"].frame.maxY : 0
             let bar = ["ride.start", "ride.enableNotifications", "ride.openSettings", "ride.stop"]
                 .map { app.buttons[$0] }.first(where: { $0.exists })?.frame.minY ?? .greatestFiniteMagnitude
-            (rows.first(where: { $0.isHittable && $0.frame.maxY < bar - 4 && ($0.frame.minY > map.frame.maxY || $0.frame.minX >= map.frame.maxX) })
+            (rows.first(where: { $0.isHittable && $0.frame.maxY < bar - 4 && $0.frame.minY > headerBottom })
                 ?? rows.first(where: { $0.isHittable }) ?? rows[0]).tap()
             XCTAssertTrue(app.segmentedControls["ride.progress"].waitForExistence(timeout: 5))
             let v3 = map.value as? String ?? ""
