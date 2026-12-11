@@ -213,7 +213,7 @@ import XCTest
                 waitForTrip()
                 // Alert options: at accessibility sizes the row is a section of the list.
                 let options = app.buttons["ride.alertOptions"]
-                for _ in 0..<10 where !(options.exists && options.isHittable) { app.collectionViews["ride.list"].swipeUp() }
+                for _ in 0..<16 where !(options.exists && options.isHittable) { RideUI.scrollList(app) }
                 if options.waitForExistence(timeout: 5) {
                     options.tap()
                     XCTAssertTrue(app.buttons["ride.alert.close"].waitForExistence(timeout: 5), "\(shape)\(tag): alert options open")
@@ -222,7 +222,7 @@ import XCTest
                 } else { XCTFail("\(shape)\(tag): no alert options row") }
                 // A stop's detail, scrolled to its approach and proof sections.
                 let row = app.buttons["ride.stop.2"]
-                for _ in 0..<12 where !(row.exists && row.isHittable) { app.collectionViews["ride.list"].swipeDown() }
+                for _ in 0..<16 where !(row.exists && row.isHittable) { RideUI.scrollList(app, up: false) }
                 row.tap()
                 XCTAssertTrue(app.segmentedControls["ride.progress"].waitForExistence(timeout: 5), "\(shape)\(tag)")
                 RideUI.shot(shape, "stop 2 detail, top\(tag)", in: self)
@@ -234,12 +234,19 @@ import XCTest
                     from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -260)))
                 }
                 RideUI.shot(shape, "stop 2 detail, approach and proof\(tag)", in: self)
+                // Back to the top of the detail, where its bar and Close are.
+                for _ in 0..<4 where !app.buttons["ride.closeDetail"].exists && !app.navigationBars.buttons.firstMatch.exists {
+                    let top = app.staticTexts.matching(NSPredicate(format: "label == 'Proof photos' OR label == 'Approach'")).firstMatch
+                    guard top.exists else { break }
+                    let from = top.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                    from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 260)))
+                }
                 if app.buttons["ride.closeDetail"].exists { app.buttons["ride.closeDetail"].tap() }
                 else if app.navigationBars.buttons.firstMatch.exists { app.navigationBars.buttons.firstMatch.tap() }
                 // The trip log, at the end of the list.
                 let log = app.staticTexts["ride.log"]
-                for _ in 0..<12 where !(log.exists && log.isHittable) { app.collectionViews["ride.list"].swipeUp() }
-                app.collectionViews["ride.list"].swipeUp()
+                for _ in 0..<24 where !(log.exists && log.isHittable) { RideUI.scrollList(app) }
+                RideUI.scrollList(app)
                 RideUI.shot(shape, "trip log section\(tag)", in: self)
             }
             // A revised plan's preview over a saved trip.

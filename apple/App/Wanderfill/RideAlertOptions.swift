@@ -114,6 +114,9 @@ private struct RideAlertOptionsSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        // Layout lane: a solid sheet, so the map's orange pins do not tint the rows through
+        // the glass (seen on the folded Duo).
+        .presentationBackground(Brand.sheet)
         .task { await notifications.refresh() }
         .onChange(of: phase) { _, value in if value == .active { Task { await notifications.refresh() } } }
     }

@@ -153,6 +153,18 @@ struct RideLaunch {
         app.buttons.matching(NSPredicate(format: "identifier == 'ride.stopConfirm' OR (label == 'Stop trip' AND identifier != 'ride.stop')")).firstMatch
     }
 
+    /// One deliberate drag on the stops list, inside its visible part (it runs on under the
+    /// controls bar, so a swipe at its centre can land on the bar): up shows what is below.
+    @MainActor static func scrollList(_ app: XCUIApplication, up: Bool = true) {
+        let list = app.collectionViews["ride.list"]
+        let bar = ["ride.start", "ride.enableNotifications", "ride.openSettings", "ride.stop"]
+            .map { app.buttons[$0] }.first(where: { $0.exists })?.frame.minY ?? list.frame.maxY
+        let visible = max(80, min(list.frame.maxY, bar) - list.frame.minY)
+        let low = list.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: list.frame.width / 2, dy: visible * 0.85))
+        let high = list.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: list.frame.width / 2, dy: visible * 0.15))
+        if up { low.press(forDuration: 0.05, thenDragTo: high) } else { high.press(forDuration: 0.05, thenDragTo: low) }
+    }
+
     static let barItems: Set<String> = ["ride.closeDetail", "ride.fileMenu", "ride.preview.save", "ride.preview.cancel"]
 
     /// The stop rows wholly visible between the day header and the controls bar.

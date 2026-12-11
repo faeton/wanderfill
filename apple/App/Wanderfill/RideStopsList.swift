@@ -12,8 +12,12 @@ struct RideStopsList: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header.padding(.horizontal, 16)
-            Divider()
+            // Pinned while the list scrolls, except at accessibility sizes, where it is the
+            // list's first row: there every point of height goes to the stops.
+            if !type.isAccessibilitySize {
+                header.padding(.horizontal, 16)
+                Divider()
+            }
             stops
         }
     }
@@ -21,6 +25,9 @@ struct RideStopsList: View {
     private var stops: some View {
         ScrollViewReader { scroller in
             List {
+                if type.isAccessibilitySize {
+                    header.listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                }
                 Section {
                     if !todayIsATripDay { notTodayNote }
                     if model.visibleStops.isEmpty { emptyDay }

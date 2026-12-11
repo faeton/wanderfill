@@ -63,6 +63,7 @@ struct RideStopDetail: View {
 /// down, and the map still usable above it at the medium height.
 struct RideStopSheet: View {
     @ObservedObject var model: RideModel
+    @Environment(AppModel.self) private var app
     let stop: RideStop
     let close: () -> Void
 
@@ -70,10 +71,29 @@ struct RideStopSheet: View {
         NavigationStack {
             RideStopDetail(model: model, stop: stop)
                 .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Close", action: close).accessibilityIdentifier("ride.closeDetail")
+                    if app.chrome == .top {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Close", action: close).accessibilityIdentifier("ride.closeDetail")
+                        }
                     }
                 }
+        }
+        // Where the system takes a side (the folded Duo) its navigation bar leaves a sheet
+        // that is scrolled at the large detent, and Close with it: there Close is in the
+        // side's empty lower part, as on the Explore map's sheet (ChromePlacement, 11.7).
+        .overlay {
+            if app.chrome != .top {
+                CornerControl {
+                    Button(action: close) {
+                        Image(systemName: "xmark").font(.body.weight(.semibold))
+                            .frame(width: 44, height: 44)
+                            .background(Brand.atlas, in: Circle())
+                    }
+                    .foregroundStyle(Brand.ink)
+                    .accessibilityLabel("Close")
+                    .accessibilityIdentifier("ride.closeDetail")
+                }
+            }
         }
         .presentationDetents([.medium, .large])
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))

@@ -77,7 +77,9 @@ import XCTest
             // controls, which do not scroll.
             let list = app.collectionViews["ride.list"]
             let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
-            start.press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
+            // Slowly and held at the end: no fling past a short list's visible part.
+            start.press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)),
+                        withVelocity: .slow, thenHoldForDuration: 0.3)
         }
     }
     /// A drag inside the window, from and to fractions of its height: a list under a map
@@ -92,7 +94,10 @@ import XCTest
         let control = app.buttons["ride.stop"].exists ? app.buttons["ride.stop"] : app.buttons["ride.start"]
         for _ in 0..<12 {
             if row.exists && row.isHittable && row.frame.maxY < control.frame.minY - 15 { break }
-            drag(from: 0.47, to: 0.74)
+            // Down the stops list itself (a fixed point of the window can be the map).
+            let list = app.collectionViews["ride.list"]
+            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+                .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
         }
         row.tap()
         XCTAssertTrue(app.segmentedControls["ride.assignDay"].waitForExistence(timeout: 5))
