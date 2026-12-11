@@ -122,6 +122,51 @@ final class RideAlertGateTests: XCTestCase {
         let near = RideAlertTrack(near: [stopA.id], beyondSince: [stopA.id: origin])
         XCTAssertTrue(decide(north(300, at: 60), notified: [stopA.id], track: near) { _ in false }.leaving.isEmpty)
     }
+    func testARoughFixProvesAStopNearOnlyWhenItsWholeErrorIsInsideTheRadius() {
+        func certain(_ fix: CLLocation, radius: Double = 100, notified: Set<String> = [],
+                     stops: [RideStop]? = nil, eligible: (RideStop) -> Bool = { _ in true }) -> [String] {
+            RideAlertGate.certainlyWithin(stops ?? [stopA], at: fix, radius: radius, now: origin,
+                                          notified: notified, eligible: eligible).map(\.id)
+        }
+        // 50 m away with a 40 m error is at most 90 m away; with a 60 m error it may be 110 m.
+        XCTAssertEqual(certain(north(50, accuracy: 40)), [stopA.id])
+        XCTAssertEqual(certain(north(50, accuracy: 60)), [])
+        XCTAssertEqual(certain(north(59, accuracy: 40)), [stopA.id])
+        XCTAssertEqual(certain(north(61, accuracy: 40)), [])
+        // A fix good enough for `usable` is the ordinary rule's business, not this one's.
+        XCTAssertEqual(certain(north(50, accuracy: 20)), [])
+        XCTAssertEqual(certain(north(50, accuracy: -1)), [])
+        // An old fix, a stop already alerted, a stop the caller rules out and an area label.
+        XCTAssertEqual(certain(north(50, at: -16, accuracy: 40)), [])
+        XCTAssertEqual(certain(north(50, at: -15, accuracy: 40)), [stopA.id])
+        XCTAssertEqual(certain(north(50, accuracy: 40), notified: [stopA.id]), [])
+        XCTAssertEqual(certain(north(50, accuracy: 40)) { _ in false }, [])
+        XCTAssertEqual(certain(north(10, accuracy: 40), stops: [area]), [])
+        // No radius is proved by an error as large as itself, and 20 m never is.
+        XCTAssertEqual(certain(north(0, accuracy: 25), radius: 20), [])
+        XCTAssertEqual(certain(north(0, accuracy: 50), radius: 50), [])
+        XCTAssertEqual(certain(north(5, accuracy: 40), radius: 50), [stopA.id])
+        XCTAssertEqual(certain(north(200, accuracy: 250), radius: 500), [stopA.id])
+        XCTAssertEqual(certain(north(200, accuracy: 251), radius: 500), [])
+    }
+    func testARoughFixKeepsOrRestartsTheWaitForLeaving() {
+        let before = RideAlertTrack(near: [], beyondSince: [stopA.id: origin])
+        func after(_ fix: CLLocation, radius: Double = 100) -> RideAlertTrack {
+            RideAlertGate.track(before, afterRough: fix, stops: [stopA, area], radius: radius, now: origin)
+        }
+        // Leaving is beyond 140 m at this radius. 200 m give or take 40 is beyond it for certain.
+        XCTAssertEqual(after(north(200, accuracy: 40)), before)
+        // 170 m give or take 40 may be 130 m: the wait starts again; the stop is not "near".
+        XCTAssertEqual(after(north(170, accuracy: 40)), RideAlertTrack())
+        // 40 m give or take 40 is within the radius for certain.
+        XCTAssertEqual(after(north(40, accuracy: 40)), RideAlertTrack(near: [stopA.id]))
+        // An error too large to prove nearness still restarts the wait; a usable, a stale
+        // and an unmeasured fix are not this rule's and change nothing.
+        XCTAssertEqual(after(north(300, accuracy: 400)), RideAlertTrack())
+        XCTAssertEqual(after(north(40, accuracy: 10)), before)
+        XCTAssertEqual(after(north(40, at: -16, accuracy: 40)), before)
+        XCTAssertEqual(after(north(40, accuracy: -1)), before)
+    }
     func testNearbyStopsShareTheDecisionAndTheMessage() {
         let both = decide(north(-15), stops: [stopA, stopB])
         XCTAssertEqual(both.approach.count, 2)
@@ -192,6 +237,52 @@ final class RideAlertGateTests: XCTestCase {
         let again = try XCTUnwrap(model.alerts.records[stop.id])
         XCTAssertEqual(try XCTUnwrap(again.approachDistance), 80, accuracy: 0.5)
         XCTAssertTrue(again.arrival && !again.leaving)
+    }
+    func testAWalkThroughOnRoughFixesStillGivesTheApproachAndLaterTheLeaving() async throws {
+        let (model, delivery) = try await makeModel()
+        let stop = model.stops.first { $0.id.hasSuffix("201") }!
+        model.assign(model.stops.first { $0.id.hasSuffix("202") }!, to: model.tripDays[1])
+        model.start()
+        func rough(_ metres: Double, at seconds: Double, expect count: Int) async {
+            clock = origin.addingTimeInterval(seconds)
+            model.locationManager(CLLocationManager(), didUpdateLocations: [north(metres, at: seconds, accuracy: 40)])
+            for _ in 0..<100 where delivery.requests.count < count { await Task.yield() }
+            for _ in 0..<5 { await Task.yield() }
+            XCTAssertEqual(delivery.requests.count, count, "after the rough fix at \(metres) m")
+        }
+        await walk(model, delivery, 300, at: 0, expect: 0)
+        // 70 m away, give or take 40: perhaps 110 m, so nothing is said yet.
+        await rough(70, at: 5, expect: 0)
+        XCTAssertNil(model.fix, "a rough fix is never shown as the position")
+        // 40 m away, give or take 40: within 100 m whatever the error.
+        await rough(40, at: 10, expect: 1)
+        await rough(10, at: 15, expect: 1)
+        XCTAssertEqual(titles(delivery), ["Nearby: A"])
+        XCTAssertEqual(model.saved.notified, [stop.id])
+        XCTAssertEqual(model.progress(stop), .pending, "an alert never marks a stop")
+        // No arrival from rough fixes. Leaving waits for 20 s beyond, counted from the first
+        // good fix out there (the stop was near in between), and a rough fix that may be
+        // back inside starts the wait again.
+        await walk(model, delivery, 300, at: 30, expect: 1)
+        await rough(170, at: 40, expect: 1)
+        await walk(model, delivery, 300, at: 52, expect: 1)
+        await rough(400, at: 60, expect: 1)
+        await walk(model, delivery, 320, at: 73, expect: 2)
+        XCTAssertEqual(titles(delivery), ["Nearby: A", "Leaving A — still To go"])
+    }
+    func testEveryFixOfABatchIsTakenInOrder() async throws {
+        let (model, delivery) = try await makeModel()
+        model.assign(model.stops.first { $0.id.hasSuffix("202") }!, to: model.tripDays[1])
+        model.start()
+        clock = origin.addingTimeInterval(10)
+        // Handed over together: through the radius and out again; only the last is far.
+        model.locationManager(CLLocationManager(), didUpdateLocations: [
+            north(300, at: 0), north(60, at: 4), north(300, at: 10),
+        ])
+        for _ in 0..<100 where delivery.requests.isEmpty { await Task.yield() }
+        for _ in 0..<5 { await Task.yield() }
+        XCTAssertEqual(titles(delivery), ["Nearby: A"])
+        XCTAssertEqual(try XCTUnwrap(model.fix).distance(from: north(300)), 0, accuracy: 0.5)
     }
     func testMovingToAnotherDayResetsTheFollowUps() async throws {
         let (model, delivery) = try await makeModel()

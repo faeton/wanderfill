@@ -112,25 +112,27 @@ enum RideApproach {
         min(decimals(latitude), decimals(longitude))
     }
 
-    /// One step of the last decimal of latitude, in metres: how far apart two coordinates
-    /// written to so many decimals can be.
-    static func precisionMetres(decimals: Int) -> Double {
-        111_195 / pow(10, Double(max(0, decimals)))
+    /// The fewest decimals whose count can be trusted. The KML reader keeps the number, not
+    /// its text, so `27.000000` arrives as `27.0`: a shorter form may be trailing zeros
+    /// lost, and says nothing either way. Four decimals or more were really written.
+    static let trustedDecimals = 4
+
+    /// One step of the last decimal of latitude, in metres, for a count that can be trusted
+    /// (`trustedDecimals` or more); nil otherwise. The resolution of the written number, not
+    /// how well the pin was placed.
+    static func resolutionMetres(decimals: Int) -> Double? {
+        decimals >= trustedDecimals ? 111_195 / pow(10, Double(decimals)) : nil
     }
 
-    /// "to 3 decimals: good to about a hundred metres at best", in the words the Swift core
-    /// and the Python package use for the same counts (Evidence: two decimals about a
-    /// kilometre, three about 110 m; PhotoSource: three about a hundred metres).
-    static func precisionText(decimals: Int) -> String {
-        let n = "\(max(0, decimals)) decimal\(decimals == 1 ? "" : "s")"
-        switch decimals {
-        case ...0: return "Given to \(n): good to about a hundred kilometres at best"
-        case 1: return "Given to \(n): good to about ten kilometres at best"
-        case 2: return "Given to \(n): good to about a kilometre at best"
-        case 3: return "Given to \(n): good to about a hundred metres at best"
-        case 4: return "Given to \(n): good to about ten metres at best"
-        default: return "Given to \(n): finer than the GPS"
-        }
+    /// What can truly be said of the written coordinate: with four decimals or more, its
+    /// resolution; with fewer, nothing (trailing zeros may have been lost on the way).
+    /// Digits are never the pin's accuracy, which nothing here knows.
+    static func resolutionText(decimals: Int) -> String? {
+        guard let metres = resolutionMetres(decimals: decimals) else { return nil }
+        let size = metres >= 5 ? "about \(Int((metres / 10).rounded()) * 10) m"
+            : metres >= 0.5 ? "about \(Int(metres.rounded())) m" : "under a metre"
+        return "Written to \(decimals) decimals: a resolution of \(size) at best. "
+            + "That is the number's resolution, not how well the pin was placed"
     }
 
     // MARK: the targets of one stop
@@ -163,6 +165,16 @@ enum RideApproach {
             }
         guard !kept.isEmpty else { return nil }
         return kept.prefix(lines).joined(separator: "\n")
+    }
+
+    // MARK: which heading turns the arrow
+
+    /// The heading the arrow may be turned by: a true one, with the window upright. The
+    /// bearings are from true north, so a magnetic heading would turn the arrow off by the
+    /// local declination (20° in places); with only that, the direction is in words.
+    static func arrowHeading(_ heading: RideHeading?, upright: Bool) -> Double? {
+        guard upright, let heading, heading.isTrue else { return nil }
+        return heading.degrees
     }
 
     // MARK: one reading

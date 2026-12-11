@@ -45,6 +45,8 @@ struct MapPane: UIViewRepresentable {
     /// How much of the map's bottom a sheet covers, in points: the picked region is moved
     /// into what is left (the folded Duo's sheet hid it, 2026-12-08).
     var coveredBottom: CGFloat = 0
+    /// Where the owner's photos were taken (PhotoDots.swift); nil hides the layer.
+    var photoDots: PhotoDots?
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -75,6 +77,7 @@ struct MapPane: UIViewRepresentable {
         c.highlight(map, pick)
         c.paint(map, marks)
         c.group(map, marks)
+        PhotoDotsLayer.update(map, photoDots, shown: &c.photosShown)
         if pick == nil { c.picked = nil }
         if map.showsUserLocation != showsUser { map.showsUserLocation = showsUser }
         if flyRequest != c.flown, let here {
@@ -97,6 +100,8 @@ struct MapPane: UIViewRepresentable {
         private var shown: MapPick?? = .none
         private var painted: ProfileMarks?? = .none
         var flown = 0
+        /// The version of the photo dots on the map; nil while hidden.
+        var photosShown: Int?
         /// The picked region's extent, from the tile features under the tap.
         var picked: MLNCoordinateBounds?
 
@@ -131,6 +136,8 @@ struct MapPane: UIViewRepresentable {
             visited.fillOpacity = NSExpression(forConstantValue: 0.3)
             visited.predicate = Self.none
             style.insertLayer(visited, below: line)
+            PhotoDotsLayer.install(style)
+            photosShown = nil
             addSeries(style)
             addGroups(style)
             shown = .none
@@ -138,6 +145,7 @@ struct MapPane: UIViewRepresentable {
             highlight(mapView, parent.pick)
             paint(mapView, parent.marks)
             group(mapView, parent.marks)
+            PhotoDotsLayer.update(mapView, parent.photoDots, shown: &photosShown)
         }
 
         /// Every series object, from `series2`. Below z9 the layer is decimated (a z4 sweep

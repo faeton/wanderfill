@@ -41,6 +41,16 @@ import UIKit
 //   dayAssigned   stop, n, name, day
 //   imported      places, stops
 //   app           state ("background", "foreground")
+//   followUp      kind ("arrival", "leaving"), stops [ids], names, dist [metres, in the order
+//                 of stops], acc: an alert after the approach alert (`alert` is the approach)
+//   alertAnswered stop, n, name, day, to ("done", "later"): the owner answered an alert with
+//                 Done or Later; the `progress` line it caused follows
+//   replanned     added, changed, gone [stop ids], regrouped [ids of stops regrouped]: a
+//                 revised KML was merged into the trip
+//   sessionContinued day, radius, started (when the trip began), app, hadFix (whether it had
+//                 an accepted fix), batteryStart (percent): written after a rotation in the
+//                 middle of a trip, followed by a `plan` line, so the newer file alone reads
+//                 as the same trip. A `logOpened` with rotated true does not end a trip.
 //   sessionStopped reason, lastFix (seconds since the last accepted fix), rejected (in this trip)
 //
 // Accepted fixes are sampled as `fix` says; rejected ones are summed into runs. The file turns
@@ -149,6 +159,10 @@ struct RideLogContext {
     private var rejection: Rejection?
     private var rejectedInSession = 0
     private var lastBattery: Date?
+    private var batteryAtStart: Int?
+    private var rotating = false
+    /// The plan line's `stops` array as written at Start, restated after a rotation.
+    private var planStops = "[]"
     private var timer: Timer?
     private var observers: [NSObjectProtocol] = []
     private var refreshing = false, refreshAgain = false
@@ -190,7 +204,7 @@ struct RideLogContext {
             if let fix = lastAccepted, !fix.written { writeFix(fix.location, age: fix.age, why: "alert", at: fix.time) }
             var line = start("followUp", time); line.add("kind", kind.rawValue)
             line.add("stops", stops); line.add("names", stops.map(name)); line.add("dist", distances, digits: 1)
-            line.add("acc", accuracy, digits: 1); write(line)
+            line.add("acc", accuracy, digits: 1); write(line); refresh()
         case let .alertAnswered(stop, to):
             var line = start("alertAnswered", time); describe(&line, stop); line.add("to", Self.state(to)); write(line)
         case let .replanned(added, changed, gone, regrouped):
@@ -214,13 +228,7 @@ struct RideLogContext {
         tracked = plan.stops
         approach = [:]; lastWritten = nil; lastAccepted = nil; rejection = nil; rejectedInSession = 0
         device.batteryMonitoring = true
-        var line = start("sessionStarted", time)
-        line.add("day", day); line.add("radius", radius, digits: 0); line.add("pending", pending)
-        line.add("notifications", plan.notificationsEnabled)
-        line.add("app", device.inBackground ? "background" : "foreground")
-        write(line)
-        var stops = start("plan", time)
-        stops.addRaw("stops", "[" + plan.stops.map { stop in
+        planStops = "[" + plan.stops.map { stop in
             var item = RideLogLine()
             item.add("id", stop.id); item.add("n", stop.order); item.add("name", stop.name); item.add("day", stop.day)
             item.add("state", Self.state(stop.progress))
@@ -228,9 +236,18 @@ struct RideLogContext {
                 item.add("lat", place.coordinate.latitude, digits: 6); item.add("lon", place.coordinate.longitude, digits: 6)
             }
             return item.object
-        }.joined(separator: ",") + "]")
+        }.joined(separator: ",") + "]"
+        batteryAtStart = nil
+        var line = start("sessionStarted", time)
+        line.add("day", day); line.add("radius", radius, digits: 0); line.add("pending", pending)
+        line.add("notifications", plan.notificationsEnabled)
+        line.add("app", device.inBackground ? "background" : "foreground")
+        write(line)
+        var stops = start("plan", time)
+        stops.addRaw("stops", planStops)
         write(stops)
         battery("start", at: time)
+        batteryAtStart = device.batteryLevel
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -389,7 +406,7 @@ struct RideLogContext {
 
     private func write(_ line: RideLogLine) {
         let data = Data((line.object + "\n").utf8)
-        if bytes + data.count > rotateBytes, bytes > 0 { rotate() }
+        if bytes + data.count > rotateBytes, bytes > 0, !rotating { rotate() }
         if handle == nil { open(rotated: false) }
         guard let handle else { return }
         do {
@@ -429,11 +446,24 @@ struct RideLogContext {
     }
 
     private func rotate() {
+        // The lines that begin the new file never rotate it again, however small the limit.
+        rotating = true; defer { rotating = false }
         try? handle?.close(); handle = nil
         try? FileManager.default.removeItem(at: oldFileURL)
         try? FileManager.default.moveItem(at: fileURL, to: oldFileURL)
         bytes = 0
         open(rotated: true)
+        guard let session else { return }
+        // The old file goes at the next rotation: restate what a reader needs from Start.
+        let time = now()
+        var line = start("sessionContinued", time)
+        line.add("day", session.day); line.add("radius", session.radius, digits: 0)
+        line.add("started", stamp.string(from: session.started))
+        line.add("app", device.inBackground ? "background" : "foreground")
+        line.add("hadFix", lastAccepted != nil)
+        if let level = batteryAtStart { line.add("batteryStart", level) }
+        write(line)
+        var plan = start("plan", time); plan.addRaw("stops", planStops); write(plan)
     }
 
     /// Removes both files and begins a new one. Not while a trip runs.
@@ -449,9 +479,12 @@ struct RideLogContext {
     var running: Bool { session != nil }
 
     /// Reads both files, old first. Lines that do not parse are left to the reader.
+    /// Each line is decoded by itself: bytes torn in the middle of a character spoil only
+    /// their own line, which comes back as text no reader parses.
     nonisolated static func lines(in files: [URL]) -> [String] {
-        files.flatMap { url in
-            (try? String(contentsOf: url, encoding: .utf8))?.split(separator: "\n").map(String.init) ?? []
+        files.flatMap { url -> [String] in
+            guard let data = try? Data(contentsOf: url) else { return [] }
+            return data.split(separator: UInt8(ascii: "\n")).map { String(data: Data($0), encoding: .utf8) ?? "\u{FFFD}" }
         }
     }
 

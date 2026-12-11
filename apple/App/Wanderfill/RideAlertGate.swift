@@ -56,10 +56,49 @@ enum RideAlertGate {
             && abs(location.timestamp.timeIntervalSince(now)) <= oldestFix
     }
 
-    /// A third of the radius, never under 20 m: 20 m for 20 and 50, 33 m for 100, 67 m for 200.
+    /// Reported error, in metres, above which a fix proves nothing about any radius offered.
+    static let roughestAccuracy: CLLocationAccuracy = 250
+
+    /// The stops a fix too rough for `usable` still proves to be within `radius`: fresh, and
+    /// the stop within the radius even from the far side of the fix's reported error
+    /// (distance + error <= radius). Only the approach alert rests on this; the arrival and
+    /// leaving alerts and the distance shown wait for a usable fix. A phone in a pocket
+    /// often reports 30 to 60 m for minutes on end, and a walk through a 100 m radius on
+    /// such fixes alone would otherwise pass without a word.
+    static func certainlyWithin(_ stops: [RideStop], at location: CLLocation, radius: Double, now: Date,
+                                notified: Set<String>, eligible: (RideStop) -> Bool) -> [RideStop] {
+        let error = location.horizontalAccuracy
+        guard error > worstAccuracy, error <= roughestAccuracy, error < radius,
+              abs(location.timestamp.timeIntervalSince(now)) <= oldestFix else { return [] }
+        return stops.filter {
+            !$0.isReference && !notified.contains($0.id) && eligible($0)
+                && $0.distance(from: location) + error <= radius
+        }
+    }
+
+    /// The session's track after such a rough fix. A stop it proves within the radius is
+    /// near, and no longer left behind; a stop it cannot prove beyond the leaving distance
+    /// (distance - error) may have been come back to, so its wait to be told "Leaving"
+    /// starts again. A stale fix, or one with no error reported, says nothing.
+    static func track(_ track: RideAlertTrack, afterRough location: CLLocation, stops: [RideStop],
+                      radius: Double, now: Date) -> RideAlertTrack {
+        let error = location.horizontalAccuracy
+        guard error > worstAccuracy, abs(location.timestamp.timeIntervalSince(now)) <= oldestFix else { return track }
+        var track = track
+        let leaving = leavingDistance(radius: radius)
+        for stop in stops where !stop.isReference {
+            let distance = stop.distance(from: location)
+            if error <= roughestAccuracy, distance + error <= radius { track.near.insert(stop.id) }
+            if distance - error <= leaving { track.beyondSince[stop.id] = nil }
+        }
+        return track
+    }
+
+    /// A third of the radius, never under 20 m: 20 m for 20 and 50, 33 m for 100, 67 m for 200,
+    /// 100 m for 300 and 167 m for 500.
     static func arrivalDistance(radius: Double) -> Double { max(nearestArrival, radius / 3) }
     /// The radius and a margin two worst-case fixes cannot make up between them (40 m), or a
-    /// quarter of the radius when that is more: 60, 90, 140 and 250 m.
+    /// quarter of the radius when that is more: 60, 90, 140, 250, 375 and 625 m.
     static func leavingDistance(radius: Double) -> Double { radius + max(2 * worstAccuracy, radius / 4) }
 
     /// The stops within `radius` of the fix among those `eligible` (the caller's own

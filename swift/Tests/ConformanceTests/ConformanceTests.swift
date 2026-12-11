@@ -43,6 +43,9 @@ let replayedKinds: Set<String> = [
     // phase 3: sources, grading and reviews
     "review_fn", "track_file", "evidence", "review_shots", "trips", "series_candidates", "trip_list",
     "series_list", "ask", "page_dom",
+    // phase 3 on the Mac: the Photos database, replayed where there is a SQLite3 module
+    // (PhotosLibraryConformanceTests)
+    "photos_library",
 ]
 
 /// Recorded, and not replayed yet: `Fixtures/conformance/pending.json`, each kind with

@@ -12,13 +12,15 @@ import XCTest
     /// 300 m south of the stop.
     private var southLat: Double { stopLat - 300 / 111_195 }
 
-    private func prepare(heading: Double? = nil, objects: Bool = true, largestText: Bool = false) throws {
+    private func prepare(heading: Double? = nil, magnetic: Bool = false, objects: Bool = true,
+                         largestText: Bool = false) throws {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Synthetic ride coordinates are simulator-only.")
         #endif
         continueAfterFailure = false
         app.launchArguments = ["-ride", "-rideUITest"]
         if let heading { app.launchArguments += ["-rideHeading", "\(heading)"] }
+        if magnetic { app.launchArguments += ["-rideHeadingMagnetic"] }
         if largestText { app.launchArguments += ["-rideApproachLargestText"] }
         app.launchEnvironment["RIDE_TEST_ID"] = UUID().uuidString
         app.launchEnvironment["RIDE_TEST_KML"] = """
@@ -170,6 +172,21 @@ import XCTest
         XCTAssertEqual(app.staticTexts["ride.approach.distance"].label, "300 m")
         XCTAssertTrue(app.staticTexts["ride.approach.compass"].label.hasPrefix("Arrow from the top of the phone"))
         capture("Approach with an injected heading")
+    }
+
+    func testMagneticOnlyHeadingGivesWordsAndNoArrow() throws {
+        try prepare(heading: 90, magnetic: true, objects: false)
+        startTrip()
+        openStop()
+        let distance = app.staticTexts["ride.approach.distance"]
+        revealInSheet(distance)
+        XCTAssertTrue(distance.waitForExistence(timeout: 10))
+        XCTAssertEqual(distance.label, "300 m")
+        XCTAssertEqual(app.staticTexts["ride.approach.direction"].label, "To the north")
+        XCTAssertFalse(app.descendants(matching: .any)["ride.approach.arrow"].exists,
+                       "a magnetic heading against true bearings would be off by the declination")
+        XCTAssertTrue(app.staticTexts["ride.approach.compass"].label.hasPrefix("The compass gives only magnetic north"))
+        capture("Approach with only a magnetic heading")
     }
 
     func testApproachAtTheLargestTextSize() throws {

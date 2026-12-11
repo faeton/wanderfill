@@ -1,0 +1,89 @@
+# Wanderfill on the wrist: a prototype watch radar of the day's planned stops.
+# `xcodegen generate` in this directory. A project of its own: it changes nothing in
+# apple/App and links nothing from the Swift package (check-graph.py reads this file).
+#
+#   WanderWatch          the watchOS app (SwiftUI); runs alone with `-scenario <name>`
+#   WanderWatchTests     its unit tests, hosted on a watch simulator
+#   WanderWatchHost      an iPhone test host, NOT the Wanderfill app: embeds the watch app
+#                        and sends it an invented day through PhoneSide/, the code the
+#                        phone app would add
+#   WanderWatchHostTests the phone side's unit tests, on an iPhone simulator
+#
+# Shared/ (the day's encoding and the radar's arithmetic) is compiled into both sides.
+# Fixture/ is invented data for the simulators. The team is passed at build time, never
+# written here.
+name: WanderWatch
+options:
+  bundleIdPrefix: com.faeton
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  WanderWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - WanderWatch
+      - Shared
+      - Fixture
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.faeton.wanderfill.watchhost.watchkitapp
+        PRODUCT_NAME: WanderWatch
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Wanderfill
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.faeton.wanderfill.watchhost
+        INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: >-
+          Places the day's planned stops around you on the radar while the app is open.
+          Your position stays on this watch.
+        # Shared/ is Debug-only in the phone app; the watch app always has it.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) WATCH_APP
+        SKIP_INSTALL: YES
+    scheme:
+      testTargets: [WanderWatchTests]
+  WanderWatchTests:
+    type: bundle.unit-test
+    platform: watchOS
+    sources: [WanderWatchTests, SharedTests]
+    dependencies:
+      - target: WanderWatch
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.faeton.wanderfill.watchhost.watchkitapp.tests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/WanderWatch.app/WanderWatch
+        BUNDLE_LOADER: $(TEST_HOST)
+  WanderWatchHost:
+    type: application
+    platform: iOS
+    sources:
+      - PhoneHost
+      - PhoneSide
+      - Shared
+      - Fixture
+    dependencies:
+      - target: WanderWatch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.faeton.wanderfill.watchhost
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Watch host
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        TARGETED_DEVICE_FAMILY: "1"
+    scheme:
+      testTargets: [WanderWatchHostTests]
+  WanderWatchHostTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [WanderWatchHostTests, SharedTests]
+    dependencies:
+      - target: WanderWatchHost
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.faeton.wanderfill.watchhost.tests

@@ -11,6 +11,8 @@ struct RideApproachSection: View {
     @ObservedObject var model: RideModel
     let stop: RideStop
     @StateObject private var compass = RideHeadingTracker()
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var visible = false
 
     var body: some View {
         if !stop.isReference {
@@ -20,11 +22,16 @@ struct RideApproachSection: View {
             } header: {
                 Text("Approach")
             }
-            .onAppear { compass.set(active: model.running) }
-            .onDisappear { compass.set(active: false) }
-            .onChange(of: model.running) { _, running in compass.set(active: running) }
+            .onAppear { visible = true; runCompass() }
+            .onDisappear { visible = false; runCompass() }
+            .onChange(of: model.running) { _, _ in runCompass() }
+            .onChange(of: scenePhase) { _, _ in runCompass() }
             .dynamicTypeSize(Self.testTypeSize)
         }
+    }
+
+    private func runCompass() {
+        compass.update(visible: visible, running: model.running, sceneActive: scenePhase == .active)
     }
 
     /// The largest text size for this section alone, in the simulator's UI tests
@@ -55,7 +62,7 @@ struct RideApproachSection: View {
                         let reading = RideApproach.reading(
                             fixLatitude: fix.coordinate.latitude, fixLongitude: fix.coordinate.longitude,
                             accuracy: fix.horizontalAccuracy, age: context.date.timeIntervalSince(fix.timestamp),
-                            place: place.coordinate, heading: compass.upright ? compass.heading?.degrees : nil)
+                            place: place.coordinate, heading: RideApproach.arrowHeading(compass.heading, upright: compass.upright))
                         if index == 0 {
                             if targets.count > 1 { Text(place.displayName).font(.headline).foregroundStyle(Brand.ink) }
                             primary(reading)
@@ -135,8 +142,8 @@ struct RideApproachSection: View {
             if reading.oldFix {
                 Text("An old fix: the distance may be out of date.").font(.callout).foregroundStyle(Brand.parcel)
             }
-            if !reading.withinError, reading.distance < pinPrecision {
-                Text("The pin itself is only good to about \(RideApproach.distanceText(pinPrecision)).")
+            if !reading.withinError, let resolution, reading.distance < resolution {
+                Text("The pin is written only to about \(RideApproach.distanceText(resolution)).")
                     .font(.callout).foregroundStyle(Brand.ink)
             }
             if reading.word != nil {
@@ -151,11 +158,13 @@ struct RideApproachSection: View {
         guard let heading = compass.heading else {
             return "No compass reading: the direction is from north, not from where the phone points."
         }
-        let north = heading.isTrue ? "true north" : "magnetic north"
-        if heading.accuracy > 30 {
-            return "Compass unsure (±\(Int(heading.accuracy))°): move the phone in a figure eight. Arrow from \(north)."
+        guard heading.isTrue else {
+            return "The compass gives only magnetic north, no true north yet: no arrow, which would be off by the local declination. The direction is from north."
         }
-        return "Arrow from the top of the phone · compass ±\(Int(heading.accuracy))°, \(north)."
+        if heading.accuracy > 30 {
+            return "Compass unsure (±\(Int(heading.accuracy))°): move the phone in a figure eight. Arrow from true north."
+        }
+        return "Arrow from the top of the phone · compass ±\(Int(heading.accuracy))°, true north."
     }
 
     private func secondary(_ place: RidePlace, _ reading: RideApproach.Reading) -> some View {
@@ -174,7 +183,8 @@ struct RideApproachSection: View {
             .map { RideApproach.decimals(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
             .min() ?? 0
     }
-    private var pinPrecision: Double { RideApproach.precisionMetres(decimals: decimals) }
+    /// Nil below four decimals, where trailing zeros may have been lost: nothing is said.
+    private var resolution: Double? { RideApproach.resolutionMetres(decimals: decimals) }
 
     /// What the pin is and what the notes say about getting there.
     @ViewBuilder private var pinFacts: some View {
@@ -182,8 +192,9 @@ struct RideApproachSection: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("The catalogue's pin for the object, not an entrance or parking.")
                 .font(.callout).foregroundStyle(Brand.ink)
-            Text(RideApproach.precisionText(decimals: decimals) + ".")
-                .font(.callout).foregroundStyle(Brand.muted)
+            if let written = RideApproach.resolutionText(decimals: decimals) {
+                Text(written + ".").font(.callout).foregroundStyle(Brand.muted)
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("ride.approach.pin")
