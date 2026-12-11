@@ -131,6 +131,10 @@ import Foundation
                !FileManager.default.fileExists(atPath: directory.appendingPathComponent("ride.kml").path),
                let fixture = ProcessInfo.processInfo.environment["RIDE_TEST_KML"] {
                 try prepareImport(Data(fixture.utf8)); confirmImport()
+                // A saved state to start from (yesterday's first day, stops already Done).
+                if let state = ProcessInfo.processInfo.environment["RIDE_TEST_STATE"] {
+                    try Data(state.utf8).write(to: directory.appendingPathComponent("ride-state.json"), options: .atomic)
+                }
             }
             #endif
             let stateURL = directory.appendingPathComponent("ride-state.json")

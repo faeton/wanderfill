@@ -15,8 +15,16 @@ struct WanderfillApp: App {
             if ProcessInfo.processInfo.arguments.contains("-nearbyProbe") {
                 NearbyProbe()
             } else {
-                RootView().environment(model)
-                    .environmentObject(ride)
+                #if targetEnvironment(simulator)
+                if let posture = Posture.launch {
+                    // The posture harness (Posture.swift): the same root in an emulated screen.
+                    PostureHost(posture: posture) { AnyView(RootView().environment(model).environmentObject(ride)) }
+                } else {
+                    RootView().environment(model).environmentObject(ride)
+                }
+                #else
+                RootView().environment(model).environmentObject(ride)
+                #endif
             }
             #else
             RootView().environment(model)
