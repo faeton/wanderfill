@@ -38,6 +38,7 @@ private struct RideLogRows: View {
                 Spacer(minLength: 8)
                 Button(role: .destructive) { log.clearAsked = true } label: {
                     Label("Clear log", systemImage: "trash").frame(minHeight: 44)
+                        .foregroundStyle(running ? Color.secondary : Color.red)
                 }
                 .disabled(running)
                 .accessibilityIdentifier("ride.log.clear")
@@ -83,15 +84,15 @@ private struct RideLogRows: View {
         let id = stop.order.map(String.init) ?? stop.id
         return VStack(alignment: .leading, spacing: 3) {
             Text(stop.order.map { "\($0) · \(stop.name)" } ?? stop.name).font(.subheadline.weight(.semibold))
+                .accessibilityIdentifier("ride.log.stop.\(id)")
             Text(stopFacts(stop)).font(.caption.monospacedDigit()).foregroundStyle(Brand.muted)
+                .accessibilityIdentifier("ride.log.facts.\(id)")
             if let reason = stop.reason {
                 Text("No alert: \(reason)").font(.caption).foregroundStyle(Brand.ink)
                     .accessibilityIdentifier("ride.log.reason.\(id)")
             }
         }
         .padding(.vertical, 2)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("ride.log.stop.\(id)")
     }
 
     private func time(_ date: Date) -> String { date.formatted(.dateTime.hour().minute()) }
@@ -140,7 +141,7 @@ private struct RideLogRows: View {
             let label = ["done": "Done", "later": "Later", "pending": "To go"][mark.to] ?? mark.to
             parts.append("\(label) \(time(mark.time))" + (mark.distance.map { " at \(RideLogSummary.metres($0))" } ?? ""))
         }
-        if let closest = stop.closest { parts.append("closest fix \(RideLogSummary.metres(closest))") }
+        if let closest = stop.closest { parts.append("closest accepted fix \(RideLogSummary.metres(closest))") }
         return parts.joined(separator: " · ")
     }
 }

@@ -1,4 +1,5 @@
 import CoreLocation
+import SwiftUI
 import UserNotifications
 import XCTest
 @testable import Wanderfill
@@ -306,6 +307,60 @@ private let stopC = RideLogStop(id: "c", order: 3, name: "Third \"quoted\"", day
         XCTAssertNil(summary.stops.first { $0.order == 1 }?.reason)
         XCTAssertEqual(summary.stops.first { $0.order == 2 }?.reason,
                        "The closest accepted fix was 1.1 km from it; the alert radius was 100 m.")
+    }
+}
+
+// MARK: the section, drawn in a window of the Duo's folded width and the iPhone's
+
+@MainActor final class RideLogSectionTests: XCTestCase {
+    func testTheSectionReadsAt382And402PointsWide() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("ride-log-view-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let today = Calendar.current.startOfDay(for: Date()).addingTimeInterval(9 * 3600)
+        let day = RideLog.dayKey(today)
+        let stops = [
+            RideLogStop(id: "a", order: 1, name: "North cove", day: day,
+                        places: [CLLocation(latitude: -27.1, longitude: -109.4)], progress: .pending),
+            RideLogStop(id: "b", order: 2, name: "Far crater on the long ridge path", day: day,
+                        places: [CLLocation(latitude: -27.13, longitude: -109.4)], progress: .pending),
+        ]
+        let model = RideModel(directory: directory, manager: LogTestManager(),
+                              notifications: ProbeNotifications(delivery: LogTestDelivery()))
+        let log = RideLog(directory: directory, device: FakeDevice(), now: { today.addingTimeInterval(4000) },
+                          observeApp: false) { RideLogContext(stops: stops, notificationsEnabled: true, radius: 100) }
+        model.events = log
+        func at(_ s: TimeInterval) -> Date { today.addingTimeInterval(s) }
+        func fix(_ lat: Double, _ s: TimeInterval) {
+            log.record(.fixAccepted(CLLocation(coordinate: CLLocationCoordinate2D(latitude: lat, longitude: -109.4),
+                                               altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5,
+                                               timestamp: at(s))), at: at(s))
+        }
+        log.record(.sessionStarted(day: day, radius: 100, pending: 2), at: at(0))
+        fix(-27.105, 5)
+        log.appMoved(toBackground: true)
+        fix(-27.1007, 300)
+        log.record(.alertSent(stops: ["a"], distances: [78], accuracy: 5), at: at(301))
+        log.record(.progressChanged(stop: "a", to: .done, distance: 12, accuracy: 5), at: at(420))
+        log.record(.progressChanged(stop: "b", to: .done, distance: 3200, accuracy: 5), at: at(480))
+        log.record(.sessionStopped(reason: "stop"), at: at(3700))
+        for _ in 0..<250 where log.summary?.sessions.first?.stop == nil || log.summary?.doneWithoutAlert.isEmpty ?? true { try await Task.sleep(nanoseconds: 20_000_000) }
+        let summary = try XCTUnwrap(log.summary)
+        XCTAssertEqual(summary.doneWithoutAlert.map(\.id), ["b"])
+
+        for (width, name) in [(382.0, "Trip log section at 382 pt (Duo folded)"), (402.0, "Trip log section at 402 pt (iPhone 18 Pro)")] {
+            let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: width, height: 644); window.windowLevel = .alert + 1
+            let host = UIHostingController(rootView: List { RideLogSection(model: model) }.listStyle(.plain))
+            window.rootViewController = host; window.makeKeyAndVisible()
+            for _ in 0..<20 { try await Task.sleep(nanoseconds: 50_000_000) }
+            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            let attachment = XCTAttachment(image: image)
+            attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
+            window.isHidden = true
+        }
     }
 }
 
