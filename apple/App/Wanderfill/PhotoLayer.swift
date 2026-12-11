@@ -63,6 +63,16 @@ final class PhotoLayerModel {
     @ObservationIgnored let library: any PhotoLibraryReading
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var version = 0
+    /// Keeps PhotoKit's change notices coming while the model lives. Registered at the
+    /// first reading, once access was given, never before.
+    @ObservationIgnored private var changes: AnyObject?
+
+    private func observeLibrary() {
+        guard changes == nil else { return }
+        changes = library.observeChanges { [weak self] in
+            Task { @MainActor in self?.libraryChanged() }
+        }
+    }
 
     init(library: any PhotoLibraryReading = PhotoKitLibrary()) {
         self.library = library
@@ -82,23 +92,50 @@ final class PhotoLayerModel {
         if dots == nil && !isReading { read() }
     }
 
-    /// Reads the access again, for a return from Settings. It may have been taken away.
-    func refreshAccess() {
+    /// For a return to the foreground (from Settings, perhaps). The photos the app may read
+    /// can have changed in two ways, and both drop what was read:
+    /// - the access level changed, in either direction;
+    /// - access is limited: the selection may have changed in Settings while the app was
+    ///   away, which changes no access level and which the SDK does not promise to report
+    ///   (it promises a change notice only for the in-app picker), so it is read again.
+    func refreshAccess() { recheck() }
+
+    /// PhotoKit said the library changed. Under limited access that can be the selection
+    /// narrowing; with full access it is a photo more or less, which the owner reads again
+    /// when they want (Read again), so only the access is checked.
+    func libraryChanged() { recheck() }
+
+    private func recheck() {
         let now = library.access()
-        guard now != access else { return }
-        access = now
-        if !now.mayRead {
-            cancel()
+        if now != access {
+            access = now
+            invalidate()
+        } else if now == .limited, summary != nil || isReading {
+            invalidate()
+        }
+    }
+
+    /// Drops the dots, the status and any reading in flight (a reading that finishes later
+    /// is of a set of photos that may no longer be readable, and draws nothing), then reads
+    /// again what is readable now, if the layer is on.
+    func invalidate() {
+        task?.cancel()
+        task = nil
+        version += 1
+        dots = nil
+        summary = nil
+        reading = .idle
+        if !access.mayRead {
             shown = false
-            dots = nil
-            summary = nil
-            reading = .idle
+        } else if shown {
+            read()
         }
     }
 
     func read() {
         task?.cancel()
         guard access.mayRead else { return }
+        observeLibrary()
         version += 1
         let version = self.version
         let source = PhotoKitSource(library: library)
@@ -123,6 +160,14 @@ final class PhotoLayerModel {
                     work.cancel()
                 }
                 guard let self, self.version == version, !Task.isCancelled else { return }
+                // Access changed while it read: what it read may include photos that may
+                // no longer be read. Nothing of it is drawn.
+                let now = self.library.access()
+                guard now == result.0.access, now == self.access else {
+                    self.access = now
+                    self.invalidate()
+                    return
+                }
                 self.summary = PhotoLibrarySummary(result.0)
                 self.dots = result.1
                 self.reading = .done

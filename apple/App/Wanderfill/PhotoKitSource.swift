@@ -133,6 +133,10 @@ protocol PhotoLibraryReading: Sendable {
     /// The metadata of the originals already on this device, by `localIdentifier`. One
     /// that only iCloud has is `.notOnDevice`: never downloaded.
     func localOriginals(of ids: [String]) async throws -> [String: OriginalRead]
+    /// Calls `onChange`, on any queue, whenever PhotoKit reports a change of the library,
+    /// a change of a limited selection made in the system's picker included. Holds on for
+    /// as long as the returned object lives.
+    func observeChanges(_ onChange: @escaping @Sendable () -> Void) -> AnyObject
 }
 
 // -- the policy --------------------------------------------------------------------------------
