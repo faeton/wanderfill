@@ -235,8 +235,9 @@ wanderfill/
     Tests/                 one target per module, plus Conformance/ and Faults/
     Fixtures/              recorded by the Python suite; committed (section 7)
   apple/
-    WanderApple/           PhotoKit source, Photos SQLite source (GRDB), Keychain,
-                           ImageIO EXIF, Vision hints, share renderer, writer settings
+    WanderApple/           Keychain, ImageIO EXIF, Vision hints, share renderer, writer
+                           settings. (The Photos SQLite source is `WanderPhotosLibrary`
+                           in `swift/`, for the CLI; the PhotoKit source is in `App/`.)
     App/                   SwiftUI, shared between Mac and iPhone where it can be
     Map/                   MapLibre integration and styles
     Wanderfill.xcodeproj
@@ -283,7 +284,7 @@ and export take the uncached type.
 | `swift-protobuf` | WanderGeo | MVT protobuf; the `.proto` is vendored. Geometry command decoding is ours and has its own fixtures |
 | `swift-crypto` | WanderModel | SHA-256 on Linux and Apple alike. CryptoKit is never imported in the core |
 | system zlib | WanderGeo | gzip tiles |
-| `GRDB.swift` | WanderApple | reading the copied Photos database, read-only |
+| system SQLite | WanderPhotosLibrary | reading the copied Photos database, read-only, through the macOS SDK's `SQLite3` module (no GRDB: the CLI is in `swift/` and cannot link `apple/`) |
 | MapLibre Native (SPM distribution) | apple/Map | the map |
 
 That is all, plus what these pull in themselves: `swift-asn1`, from `swift-crypto`, pinned in
@@ -2522,6 +2523,138 @@ was installed on Duo and launched into Trips; its imported files and progress re
 in the same container. Release still excludes the trip/probe feature, and the read-only
 dependency/write-path checks pass.
 
+**2026-12-11, after the first field day.** The owner walked and drove a day of the
+trial with the build above on the Duo: stops were marked Done by hand through the day,
+alerts arrived for some stops and not for others, and with no log on the phone the
+reason for a missing alert could not be told afterwards. Measured against the drawn
+route, most of the day's remaining pins sat farther from the road than the 100 m
+radius, some by several hundred metres. The work below answers that day. It was built
+in parallel lanes, each in a git worktree and on a simulator of its own
+(`apple/Tools/sim-test.sh <label> <UDID>` gives each run its own build folder), merged
+one at a time into `faeton/swift`, and reviewed by Codex and Grok, whose findings are
+fixed unless listed as open.
+
+- **Parts.** The trip screen is `RideModel` with its saved state (`RideState.swift`),
+  alert rules (`RideAlertGate.swift`) and events (`RideEvents.swift`) each in a file,
+  and views in parts (`RideMapPane`, `RideStopsList`, `RideControls`, `RideStopDetail`,
+  `RideImportPreview`). A feature keeps its own data in a file of its own beside
+  `ride-state.json`.
+- **Alerts a silent phone is hard to walk past.** Trip alerts are time-sensitive (a
+  Debug entitlement, in `Debug.entitlements`; critical alerts need an entitlement we do
+  not have, and no app can sound through the ringer switch). The team's wildcard
+  profile does not carry that entitlement: a device build needs an Apple account signed
+  in to Xcode, which then makes a profile for the app's own id, or it is signed without
+  the entitlement (`CODE_SIGN_ENTITLEMENTS=<an empty entitlements file>` on the
+  `xcodebuild` line), and the alert options then say that a Focus may hold the alerts.
+  A To go stop of the active
+  day can give three alerts, each once: **approach** at the chosen radius (20 to 500 m),
+  **arrival** within a third of it (at least 20 m) when the approach came from farther,
+  and **leaving** once the stop has been beyond radius + max(40 m, radius / 4) for 20 s
+  after a fix within the radius in this session. A single stop's alert offers Done and
+  Later, which work from the lock screen without unlocking and go through the same
+  `setProgress` as a tap in the app; several stops share one alert with no actions.
+  The follow-ups' history and switches are in `ride-alerts.json`.
+- **Rough fixes.** A fix worse than 20 m is still never shown as the position and never
+  gives an arrival or a leaving alert. It gives the approach alert when the stop is
+  within the radius whatever the fix's error (distance + error <= radius), and it
+  restarts the wait for Leaving unless the stop is beyond the leaving distance whatever
+  the error. A fix rougher than 250 m says nothing at all. Every fix of a batch is taken
+  in order. No alert, on any fix, sets Done.
+- **Trip log.** `ride-log.jsonl` (schema at the top of `RideLog.swift`, rotated at
+  5 MB): each trip's start and stop, the plan, battery, background time, a sample of
+  accepted fixes, runs of rejected fixes, every alert of each kind, answers given on an
+  alert, the owner's taps with the distance at the time, and each stop's closest
+  accepted fix. The Trip log section summarises today and gives, for each stop marked
+  Done with no alert, one reason from the log or says the log does not say.
+  `apple/Tools/ride-log.py` prints the same summary on the Mac and turns the fixes into
+  waypoints for `xcrun simctl location … start -`. The log holds the phone's GPS
+  positions; it leaves the phone only through the owner's Share log, which says so.
+- **Replan.** A revised KML from Files or pasted opens a preview built from
+  `RidePlanDiff`: new, changed (renamed, pin moved 5 m or more, notes, reordered,
+  regrouped, day), gone and unchanged, with the day and the progress each stop will
+  have after Save. State follows stable IDs; a regrouped stop takes its sources' Done
+  or Later and alert history only when they agree and it has no new place. A placemark
+  may say `день 1|2` / `day 1|2`, and `place id: <id>` to keep a place's identity. The
+  save is three atomic writes (a state both plans read correctly, the KML, the final
+  state), so an interrupted save loses no progress. "Share trip status" gives an agent
+  a JSON of stop IDs, names, pins, days and Done/Later, with no position and no log.
+- **Approach and nearby.** A stop's detail shows the distance and direction from the
+  trip's own fix, an arrow only from a true compass heading with the phone upright, the
+  fix's error and age, and inside the GPS error only "within ±N m". The stops list
+  shows series objects that are not stops (around the fix while a trip runs, along the
+  drawn route while stopped) and how many stops the route reaches at 50 m to 1 km.
+  Nothing there alerts, marks or adds a stop.
+- **Proof.** Pictures are attached to a place with the system picker (no library
+  permission, no in-app camera), each shown with the facts its own file carries; with
+  the owner's tick "I did what the notes ask", tied to the notes it was given against,
+  the stop shows "Proof ready · on this phone only". Proof and Done never touch each
+  other, and neither is a visit.
+- **Photo layer and sources.** See the phase 3 progress below.
+- **Watch.** `apple/Watch` is a project of its own, not part of the phone app: a
+  watchOS radar of the day's pending stops by bearing and distance, north-up when there
+  is no heading and saying so, dim on an old or rough fix and empty after two minutes
+  without one, with one wrist tap per pending stop. It never changes progress. The
+  phone's half (`PhoneSide/`, `Shared/`) is written and tested but not wired into the
+  app. Stops crossed between paired simulators. Haptics, compass, battery and wrist-down
+  behaviour are device checks. With the wrist down the first version relies on iOS
+  mirroring the phone's alerts to the watch; the watch's own background location is an
+  owner decision (battery).
+- **Layout in the three shapes.** The Trips tab follows 11.7 and splits by
+  `LayoutClass`. Compact (the 18 Pro, the folded Duo): the map above the list, a stop's
+  detail in a sheet. Medium and wide (the unfolded Duo, an iPad): the map at full
+  height, with the list, the controls and the open stop's detail in a trailing column
+  of `detailColumnWidth`. Where the system takes a side of the screen
+  (`ChromePlacement.bottomTrailing`, the folded Duo), a sheet's Close sits in that
+  side's empty lower part through `CornerControl`, because iOS 27 drops a sheet's
+  navigation bar once the sheet is scrolled at the large detent; for the same reason
+  the import preview there keeps Save and Cancel in a bar under its list. In the wide
+  column a stop's detail has a Close of its own on the trailing side: the tab bar
+  floats over the column's leading corner, where the system's Back is. The bar under the list
+  holds one primary action (Start, or Stop, which asks first), the alert distance, a
+  test alert and the alert options; at accessibility text sizes it keeps only Start or
+  Stop and the alert settings become a section of the list. The map fits the day's
+  stops clear of the floating controls, and a fold keeps the camera, the list position,
+  the day and the open stop. On a day with no stops left, the tab says how many
+  unfinished stops sit on another day and offers to move them; it never moves them
+  itself. With a made-up trip of 18 stops the list shows three rows on the 18 Pro and
+  two on the folded Duo before scrolling (one and none before this work), and four in
+  the unfolded Duo's column.
+- **Posture harness.** Nothing on the command line unfolds the Duo simulator, so the
+  unfolded shape is checked in a Debug-only harness (`-posture pro|duoFolded|duoUnfolded`
+  on an iPad simulator; `Posture.swift`): the real root view in a window with the
+  measured frame, safe-area insets, size classes and phone idiom. It is calibrated
+  against the native 18 Pro and the native folded Duo. It does not reproduce the system
+  moving the tab bar and the navigation bar's trailing button into the folded Duo's
+  side column, so its folded shape shows about one row fewer than the real one.
+  `RideLayoutUITests` runs every screen in each shape, at default and accessibility
+  sizes, with the accessibility audit; the issues it accepts are named with their
+  reason in `RideUI.accepted`. Dark appearance is not verified: setting it from a UI
+  test has no effect on these simulators. The fold on real hardware is a device check.
+- **Checked on 2026-12-11, on simulators only.** iPhone 18 Pro: the whole suite, all
+  unit tests and 35 UI tests, none failing (the fold test runs only in the harness).
+  The folded Duo, native: the same suite, with one failure, the probe's test named under
+  Open below. The three shapes in the harness: all 15 layout tests. `swift test` in
+  `swift/` and `check-graph.py`, also with `--binary` on the signed Debug device build
+  and a Release build; Release holds no trip, probe or harness string. The owner's own
+  trip and saved state, copied from the phone and kept out of the repo, were opened in
+  the three shapes. Not checked: anything on a phone, a real fold, dark appearance, a
+  drive.
+- **Simulators.** A freshly made simulator downloads 1.5 to 3 GB of system assets on
+  first boot. Reuse or clone a settled one; do not create one per lane.
+
+Open after the reviews: a trip still running at midnight keeps the day it started
+with; the KML reader rejects `lon, lat` written with a space after the comma; proof
+thumbnails of places that left the plan are never removed; the watch and the phone
+each keep their own once-per-stop memory, so a stop could tap twice; a batch of fixes
+that passes through the radius and the arrival distance at once gives the approach
+alert and not the arrival one; an alert already being sent when the trip is stopped,
+or its stop marked, is still delivered, and a To go tapped in that moment can leave
+the stop muted; a fold after a stop's detail was closed opens the list on that stop
+and not where it was scrolled to since; a fold keeps the map's centre and zoom, not
+its rotation or tilt; the probe's background-walk UI test stops at the Home press on
+the Duo simulator (it was never run there before; the trip's own background alert
+tests pass on it).
+
 **Next build for the road**, in this order:
 
 1. Import the owner's whole island list and the agent's ordered days. Show a
@@ -2758,6 +2891,40 @@ Progress (2026-12-09, on dev, Linux): the first of the core, so that the Mac can
   `PhotosLibrarySource` and `PhotoKitSource` (and `evidence` through them), the review
   cards, and the runs on the owner's account.
   `Track.places()` waited for the series candidates, which are now there.
+
+Progress (2026-12-11, on the Mac):
+- **`PhotosLibrarySource`** (`swift/Sources/WanderPhotosLibrary`, a target only the CLI
+  links) ports `photos_app.py`: the database is copied aside with its `-wal` and `-shm`,
+  opened read-only, and read with Python's three queries. On Linux the module builds
+  empty and `PhotosLibraries.reader` returns nil, so `evidence` still says it needs the
+  Mac's reader; on a Mac `evidence` reads a library through it. Recorded as
+  `photos_library` (113): each reading a test made, with its database written down as
+  schema and typed rows, not file bytes, rebuilt and read on both sides; replayed
+  exactly on macOS. `tests/test_photos_app.py` is new, over synthetic libraries. As a
+  `PhotoSource` it refuses an origin the library cannot tell (section 9.1), where
+  Python's reading answers empty. `ROUND` belongs to the linked SQLite, and 3.53 and
+  later round decimal halves differently from 3.49, so `points()` at such coordinates
+  depends on the SQLite version. Not yet run against a real library: that comparison
+  is the owner's, at the Mac.
+- **`PhotoKitSource`** is in the app (`PhotoKitSource.swift`; PhotoKit only in
+  `PhotoKitLibrary.swift`). It implements 9.3's measured rule: `addedWhenTaken` for a
+  photo of the user's library, not a screenshot, added `0 <= d < 60 s` after its
+  creation date under an `IMG_9999` camera name, else `unknown`; videos are `unknown`.
+  The clock comes from `OffsetTimeOriginal`, only when `DateTimeOriginal` through it
+  matches the creation date, only for `addedWhenTaken` photos, and only from originals
+  already on the device: nothing is downloaded, and no zone is estimated. Each request
+  for an original is answered once and cannot hang.
+- **Photo layer on the Explore map**, behind a switch that asks for photo access when
+  pressed: filled dots for `addedWhenTaken`, small grey ones for `unknown`, one per
+  100 m, not clustered (clustered sources drew nothing on iOS 27). A dot is a point and
+  marks no region. When the photos the app may read change (the access level, or a
+  limited selection), the dots are dropped and read again. Shared albums and screenshots
+  are counted, not drawn. Open: shared libraries (no public API tells them apart), and
+  the speed of a large library on the phone.
+- **Review cards** (11.3) exist on a branch, Debug only, over made-up lists: every
+  label comes from running the core's own page logic, and every press is written by the
+  core's `record`. Not merged: a few strings are the port's own and need the owner's
+  reading, and the Duo shapes are not checked.
 
 ### Phase 4: the write path, trips first
 
