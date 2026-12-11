@@ -59,8 +59,8 @@ import XCTest
         app.buttons["Close"].tap()
         app.buttons["ride.stop"].tap()
         // Stop asks once (a pocket must not end the alerts).
-        XCTAssertTrue(app.buttons["ride.stopConfirm"].firstMatch.waitForExistence(timeout: 5))
-        app.buttons["ride.stopConfirm"].firstMatch.tap()
+        XCTAssertTrue(RideUI.stopConfirm(app).waitForExistence(timeout: 5))
+        RideUI.stopConfirm(app).tap()
         XCTAssertTrue(app.staticTexts["Trip stopped"].waitForExistence(timeout: 5))
         app.terminate(); app.launch()
         XCTAssertTrue(app.staticTexts["Done"].waitForExistence(timeout: 10))

@@ -96,8 +96,8 @@ import XCTest
     func testImportPreview() throws {
         for shape in shapes() {
             RideUI.launch(app, shape, RideLaunch(preview: RideFixture.kml))
-            XCTAssertTrue(app.buttons["Save trip"].waitForExistence(timeout: 20), "\(shape)")
-            XCTAssertTrue(app.buttons["Cancel"].exists)
+            XCTAssertTrue(app.buttons["ride.preview.save"].waitForExistence(timeout: 20), "\(shape)")
+            XCTAssertTrue(app.buttons["ride.preview.cancel"].exists)
             try look(shape, "import preview")
         }
     }
@@ -185,13 +185,15 @@ import XCTest
             try look(shape, "trip running")
             // Stop asks once; Keep going keeps the trip.
             app.buttons["ride.stop"].tap()
-            XCTAssertTrue(app.buttons["Keep going"].waitForExistence(timeout: 5) || app.buttons["ride.stopConfirm"].exists)
+            XCTAssertTrue(RideUI.stopConfirm(app).waitForExistence(timeout: 5), "\(shape): Stop asks")
             RideUI.shot(shape, "stop asks", in: self)
-            if app.buttons["Keep going"].exists { app.buttons["Keep going"].tap() } else { app.tap() }
+            // Keep going, or (a popover has no cancel button) a tap outside it.
+            if app.buttons["Keep going"].exists { app.buttons["Keep going"].tap() }
+            else { app.segmentedControls["ride.day"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
             XCTAssertTrue(app.buttons["ride.stop"].waitForExistence(timeout: 5), "\(shape): still running")
             app.buttons["ride.stop"].tap()
-            XCTAssertTrue(app.buttons["ride.stopConfirm"].firstMatch.waitForExistence(timeout: 5))
-            app.buttons["ride.stopConfirm"].firstMatch.tap()
+            XCTAssertTrue(RideUI.stopConfirm(app).waitForExistence(timeout: 5))
+            RideUI.stopConfirm(app).tap()
             XCTAssertTrue(app.staticTexts["Trip stopped"].waitForExistence(timeout: 5), "\(shape)")
         }
         RideUI.note(rows.joined(separator: "\n"), "visible rows, running", in: self)
@@ -224,7 +226,9 @@ import XCTest
             sleep(1)
             let v2 = map.value as? String ?? ""
             XCTAssertGreaterThan(Self.zoom(v2), Self.zoom(v1) + 0.3, "\(shape): a pinch zoomed in (\(v1) → \(v2))")
-            app.collectionViews["ride.list"].swipeUp()
+            // A drag that starts on a row, as a thumb does.
+            let grip = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            grip.press(forDuration: 0.05, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: -220)))
             sleep(1)
             XCTAssertEqual(map.value as? String ?? "", v2, "\(shape): a drag on the list left the map")
             XCTAssertNotEqual(row.exists ? row.frame.minY : -1, rowY, "\(shape): the list scrolled")
@@ -281,12 +285,13 @@ import XCTest
         app.buttons["posture.duoUnfolded"].tap()
         XCTAssertTrue(app.segmentedControls["ride.progress"].waitForExistence(timeout: 5), "open again in the column")
         XCTAssertTrue(app.staticTexts["Stop 12"].exists)
-        XCTAssertTrue(app.segmentedControls["ride.day"].buttons["All"].isSelected, "the day kept")
         RideUI.shot(unfolded, "fold 3: unfolded again", in: self)
 
         // Closed, scrolled: the list opens at the same stop after folding.
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons["ride.stop.12"].waitForExistence(timeout: 5))
+        // The day picker is the list's, under the detail while a stop is pushed in the column.
+        XCTAssertTrue(app.segmentedControls["ride.day"].buttons["All"].isSelected, "the day kept")
         app.buttons["posture.duoFolded"].tap()
         XCTAssertFalse(app.segmentedControls["ride.progress"].waitForExistence(timeout: 2), "closed stays closed")
         XCTAssertTrue(app.buttons["ride.stop.12"].waitForExistence(timeout: 5) && app.buttons["ride.stop.12"].isHittable,
@@ -295,9 +300,9 @@ import XCTest
 
         // An import preview open across a fold.
         RideUI.launch(app, folded, RideLaunch(preview: RideFixture.kml))
-        XCTAssertTrue(app.buttons["Save trip"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["ride.preview.save"].waitForExistence(timeout: 20))
         app.buttons["posture.duoUnfolded"].tap()
-        XCTAssertTrue(app.buttons["Save trip"].waitForExistence(timeout: 5), "the preview stays open")
+        XCTAssertTrue(app.buttons["ride.preview.save"].waitForExistence(timeout: 5), "the preview stays open")
         RideUI.shot(unfolded, "fold 5: preview after unfolding", in: self)
     }
 

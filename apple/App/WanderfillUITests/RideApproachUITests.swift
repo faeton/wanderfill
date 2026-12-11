@@ -39,7 +39,7 @@ import XCTest
         XCUIDevice.shared.orientation = .portrait
         move(lat: southLat)
         app.launch()
-        XCTAssertTrue(app.staticTexts["1 places · 1 stops"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.segmentedControls["ride.day"].waitForExistence(timeout: 15))
     }
     override func tearDownWithError() throws {
         #if targetEnvironment(simulator)

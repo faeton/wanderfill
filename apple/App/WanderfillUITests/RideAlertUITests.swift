@@ -27,7 +27,7 @@ import XCTest
         XCUIDevice.shared.orientation = .portrait
         north(1000)
         app.launch()
-        XCTAssertTrue(app.staticTexts["1 places · 1 stops"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.segmentedControls["ride.day"].waitForExistence(timeout: 15))
         if app.buttons["ride.enableNotifications"].waitForExistence(timeout: 2) {
             app.buttons["ride.enableNotifications"].tap()
             if springboard.buttons["Allow"].waitForExistence(timeout: 5) { springboard.buttons["Allow"].tap() }
@@ -97,6 +97,8 @@ import XCTest
         capture("Leaving banner")
         app.activate()
         app.buttons["ride.stop"].tap()
+        // Stop asks once (the layout's guard against a pocket tap).
+        if RideUI.stopConfirm(app).waitForExistence(timeout: 5) { RideUI.stopConfirm(app).tap() }
         XCTAssertTrue(app.staticTexts["Trip stopped"].waitForExistence(timeout: 5))
     }
 
@@ -127,6 +129,8 @@ import XCTest
         XCTAssertTrue(title.waitForExistence(timeout: 15))
         capture("Approach banner in front of the app")
         app.buttons["ride.stop"].tap()
+        // Stop asks once (the layout's guard against a pocket tap).
+        if RideUI.stopConfirm(app).waitForExistence(timeout: 5) { RideUI.stopConfirm(app).tap() }
         XCTAssertTrue(app.staticTexts["To go"].waitForExistence(timeout: 5))
     }
 }

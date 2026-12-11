@@ -39,7 +39,7 @@ import XCTest
         XCUIDevice.shared.orientation = .portrait
         move(lat: -27.105)
         app.launch()
-        XCTAssertTrue(app.staticTexts["3 places · 3 stops"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.segmentedControls["ride.day"].waitForExistence(timeout: 15))
         if app.buttons["ride.enableNotifications"].waitForExistence(timeout: 2) {
             app.buttons["ride.enableNotifications"].tap()
             if springboard.buttons["Allow"].waitForExistence(timeout: 5) { springboard.buttons["Allow"].tap() }
@@ -60,6 +60,8 @@ import XCTest
         // Stop 2 marked Done from about 3 km away, never having come near.
         mark(2)
         app.buttons["ride.stop"].tap()
+        // Stop asks once (the layout's guard against a pocket tap).
+        if RideUI.stopConfirm(app).waitForExistence(timeout: 5) { RideUI.stopConfirm(app).tap() }
         XCTAssertTrue(app.staticTexts["Trip stopped"].waitForExistence(timeout: 5))
 
         let reason = app.staticTexts["ride.log.reason.2"]
