@@ -102,6 +102,10 @@ struct PhotoKitLibrary: PhotoLibraryReading {
         return o
     }
 
+    func observeChanges(_ onChange: @escaping @Sendable () -> Void) -> AnyObject {
+        ChangeObserver(onChange)
+    }
+
     func localOriginals(of ids: [String]) async throws -> [String: OriginalRead] {
         var out: [String: OriginalRead] = [:]
         let result = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
@@ -116,19 +120,15 @@ struct PhotoKitLibrary: PhotoLibraryReading {
         return out
     }
 
-    private struct Answer: @unchecked Sendable {
-        let data: Data?
-        let info: [AnyHashable: Any]?
-    }
-
     static func original(_ a: PHAsset) async -> OriginalRead {
-        let answer: Answer = await withCheckedContinuation { cont in
-            PHImageManager.default().requestImageDataAndOrientation(
-                for: a, options: originalOptions()) { data, _, _, info in
-                cont.resume(returning: Answer(data: data, info: info))
-            }
-        }
-        return read(answer.data, info: answer.info)
+        let manager = PHImageManager.default()
+        return await OriginalRequest.run(
+            start: { handler in
+                manager.requestImageDataAndOrientation(for: a, options: originalOptions()) {
+                    data, _, _, info in handler(data, info)
+                }
+            },
+            cancel: { manager.cancelImageRequest($0) })
     }
 
     /// What one answer means. A degraded image is never read as the original.
@@ -142,5 +142,106 @@ struct PhotoKitLibrary: PhotoLibraryReading {
               let props = CGImageSourceCopyPropertiesAtIndex(src, 0, opts) as? [String: Any]
         else { return .unreadable }
         return .read(OriginalMetadata(properties: props))
+    }
+}
+
+/// PhotoKit's change notices for as long as it lives. `photoLibraryDidChange` comes "on an
+/// arbitrary serial queue" (PHPhotoLibrary.h); the picker header says a change of a limited
+/// selection made in the system's picker is reported here too.
+final class ChangeObserver: NSObject, PHPhotoLibraryChangeObserver, @unchecked Sendable {
+    private let onChange: @Sendable () -> Void
+
+    init(_ onChange: @escaping @Sendable () -> Void) {
+        self.onChange = onChange
+        super.init()
+        PHPhotoLibrary.shared().register(self)
+    }
+
+    deinit { PHPhotoLibrary.shared().unregisterChangeObserver(self) }
+
+    func photoLibraryDidChange(_ changeInstance: PHChange) { onChange() }
+}
+
+/// One request for an original, answered exactly once.
+///
+/// The header promises the handler of `requestImageDataAndOrientation` is "called exactly
+/// once". This does not lean on that: a continuation resumed twice traps the process, so
+/// - the first final answer resumes, and every later call is ignored;
+/// - a degraded answer does not resume at once, as a final one may follow; if none comes
+///   within `grace`, the request is cancelled and the answer is `.degraded`;
+/// - a request with no answer within `limit` is cancelled and is `.unreadable`;
+/// - a cancelled task cancels the request and is `.unreadable` (the caller then stops at
+///   its next cancellation check).
+final class OriginalRequest: @unchecked Sendable {
+    typealias Handler = @Sendable (Data?, [AnyHashable: Any]?) -> Void
+
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<OriginalRead, Never>?
+    private var finished = false
+    /// The answer given before the continuation was there (a cancellation that came first).
+    private var pending: OriginalRead?
+    private var sawDegraded = false
+    private var id: PHImageRequestID?
+    private var cancelRequest: (@Sendable (PHImageRequestID) -> Void)?
+
+    static func run(start: @escaping @Sendable (@escaping Handler) -> PHImageRequestID,
+                    cancel: @escaping @Sendable (PHImageRequestID) -> Void,
+                    grace: Duration = .seconds(5), limit: Duration = .seconds(30)) async -> OriginalRead {
+        let r = OriginalRequest()
+        r.cancelRequest = cancel
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (c: CheckedContinuation<OriginalRead, Never>) in
+                let early = r.lock.withLock { () -> OriginalRead? in
+                    if r.finished { return r.pending }
+                    r.continuation = c
+                    return nil
+                }
+                if let early { c.resume(returning: early); return }
+                if Task.isCancelled { r.finish(.unreadable, cancelling: true); return }
+                let id = start { data, info in r.answer(data, info, grace: grace) }
+                let stop = r.lock.withLock { () -> Bool in
+                    r.id = id
+                    return r.finished
+                }
+                // Answered synchronously, or cancelled meanwhile: nothing more to wait for.
+                if stop { return }
+                Task {
+                    try? await Task.sleep(for: limit)
+                    r.finish(r.lock.withLock { r.sawDegraded } ? .degraded : .unreadable, cancelling: true)
+                }
+            }
+        } onCancel: {
+            r.finish(.unreadable, cancelling: true)
+        }
+    }
+
+    private func answer(_ data: Data?, _ info: [AnyHashable: Any]?, grace: Duration) {
+        if (info?[PHImageResultIsDegradedKey] as? Bool) == true {
+            let first = lock.withLock { () -> Bool in
+                defer { sawDegraded = true }
+                return !sawDegraded && !finished
+            }
+            guard first else { return }
+            Task {
+                try? await Task.sleep(for: grace)
+                self.finish(.degraded, cancelling: true)
+            }
+            return
+        }
+        finish(PhotoKitLibrary.read(data, info: info), cancelling: false)
+    }
+
+    /// Resumes once; every later call does nothing.
+    func finish(_ value: OriginalRead, cancelling: Bool) {
+        let (c, id) = lock.withLock { () -> (CheckedContinuation<OriginalRead, Never>?, PHImageRequestID?) in
+            guard !finished else { return (nil, nil) }
+            finished = true
+            if continuation == nil { pending = value }
+            defer { continuation = nil }
+            return (continuation, id)
+        }
+        guard let c else { return }
+        if cancelling, let id { cancelRequest?(id) }
+        c.resume(returning: value)
     }
 }

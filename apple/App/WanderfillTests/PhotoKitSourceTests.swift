@@ -18,6 +18,9 @@ private final class FakeLibrary: PhotoLibraryReading, @unchecked Sendable {
     var names: [String: String]
     var originals: [String: OriginalRead]
     var slow = false
+    /// How long the next readings take, one value per reading (none: at once).
+    var delays: [Duration] = []
+    private var onChange: (@Sendable () -> Void)?
     private(set) var namesRead: [String] = []
     private(set) var originalsAsked: [String] = []
     private(set) var requests = 0
@@ -46,8 +49,14 @@ private final class FakeLibrary: PhotoLibraryReading, @unchecked Sendable {
     func assets(createdFrom from: Date?, before: Date?,
                 wantsName: @Sendable (LibraryAsset) -> Bool,
                 progress: @Sendable (Int, Int) -> Void) async throws -> [LibraryAsset] {
-        lock.withLock { fetches.append((from, before)) }
+        let delay = lock.withLock { () -> Duration? in
+            fetches.append((from, before))
+            return delays.isEmpty ? nil : delays.removeFirst()
+        }
         if slow { try await Task.sleep(for: .seconds(30)) }
+        // What is readable when the reading starts, as PhotoKit's fetch result is.
+        let items = lock.withLock { self.items }
+        if let delay { try await Task.sleep(for: delay) }
         var out: [LibraryAsset] = []
         for (i, a) in items.enumerated() {
             if let from, let c = a.created, c < from { continue }
@@ -61,6 +70,21 @@ private final class FakeLibrary: PhotoLibraryReading, @unchecked Sendable {
             progress(i + 1, items.count)
         }
         return out
+    }
+
+    func observeChanges(_ onChange: @escaping @Sendable () -> Void) -> AnyObject {
+        lock.withLock { self.onChange = onChange }
+        return NSObject()
+    }
+
+    /// As PhotoKit's change notice.
+    func fireChange() { lock.withLock { onChange }?() }
+
+    func set(_ state: PhotoAccess, _ items: [LibraryAsset]) {
+        lock.withLock {
+            self.state = state
+            self.items = items
+        }
     }
 
     func localOriginals(of ids: [String]) async throws -> [String: OriginalRead] {
@@ -459,5 +483,205 @@ final class PhotoLayerModelTests: XCTestCase {
         XCTAssertEqual(m.reading, .cancelled)
         XCTAssertNil(m.mapDots)
         XCTAssertNil(m.summary)
+    }
+}
+
+/// The photos the app may read can change under it; nothing read before may stay drawn.
+@MainActor
+final class PhotoAccessChangeTests: XCTestCase {
+    private let names = ["a/L0/001": "IMG_0001.HEIC", "b/L0/001": "IMG_0002.HEIC",
+                         "c/L0/001": "IMG_0003.HEIC"]
+    private var all: [LibraryAsset] { [asset("a"), asset("b", at: (-27.2, -109.3)), asset("c", at: (-27.3, -109.2))] }
+    private var some: [LibraryAsset] { [asset("a")] }
+
+    private func settle(_ m: PhotoLayerModel) async {
+        for _ in 0..<300 {
+            if !m.isReading { return }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    private func reading(_ state: PhotoAccess, _ items: [LibraryAsset]) async -> (FakeLibrary, PhotoLayerModel) {
+        let l = FakeLibrary(items, names: names, state: state)
+        let m = PhotoLayerModel(library: l)
+        await m.setShown(true)
+        await settle(m)
+        return (l, m)
+    }
+
+    func testFullThenLimitedDropsEverythingAndReadsOnlyTheSelection() async {
+        let (l, m) = await reading(.full, all)
+        XCTAssertEqual(m.summary?.read, 3)
+        l.set(.limited, some)
+        m.refreshAccess()
+        XCTAssertNil(m.mapDots, "the old dots go at once")
+        XCTAssertNil(m.summary)
+        await settle(m)
+        XCTAssertEqual(m.access, .limited)
+        XCTAssertEqual(m.summary?.read, 1)
+        XCTAssertEqual(m.mapDots?.dots.count, 1)
+        XCTAssertTrue(m.shown)
+    }
+
+    func testANarrowerSelectionIsReadAgainOnTheChangeNotice() async {
+        let (l, m) = await reading(.limited, all)
+        XCTAssertEqual(m.summary?.read, 3)
+        l.set(.limited, some)
+        l.fireChange()
+        for _ in 0..<100 where m.summary?.read != 1 { try? await Task.sleep(for: .milliseconds(10)) }
+        await settle(m)
+        XCTAssertEqual(m.summary?.read, 1)
+        XCTAssertEqual(m.mapDots?.dots.count, 1)
+    }
+
+    /// A change made in Settings while away changes no access level, and the SDK does not
+    /// promise a notice for it: a return to the foreground under limited access reads again.
+    func testALimitedSelectionIsReadAgainOnReturningToTheForeground() async {
+        let (l, m) = await reading(.limited, all)
+        l.set(.limited, some)
+        m.refreshAccess()
+        XCTAssertNil(m.mapDots)
+        await settle(m)
+        XCTAssertEqual(m.summary?.read, 1)
+    }
+
+    func testLimitedThenFullReadsTheWholeLibrary() async {
+        let (l, m) = await reading(.limited, some)
+        XCTAssertEqual(m.summary?.read, 1)
+        l.set(.full, all)
+        m.refreshAccess()
+        await settle(m)
+        XCTAssertEqual(m.access, .full)
+        XCTAssertEqual(m.summary?.read, 3)
+    }
+
+    func testWithFullAccessALibraryChangeKeepsTheReading() async {
+        let (l, m) = await reading(.full, all)
+        let before = m.mapDots
+        l.fireChange()
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(m.mapDots, before)
+        XCTAssertEqual(l.fetches.count, 1)
+    }
+
+    func testAReadingThatFinishesAfterAccessNarrowedDrawsNothingOfIt() async {
+        let l = FakeLibrary(all, names: names, state: .full)
+        l.delays = [.milliseconds(300)]
+        let m = PhotoLayerModel(library: l)
+        await m.setShown(true)
+        XCTAssertTrue(m.isReading)
+        // Narrowed in Settings while it reads; the model has not been told yet.
+        try? await Task.sleep(for: .milliseconds(50))
+        l.set(.limited, some)
+        for _ in 0..<100 where m.isReading || m.summary == nil {
+            XCTAssertNotEqual(m.summary?.read, 3, "the full reading was drawn")
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        await settle(m)
+        XCTAssertEqual(m.access, .limited)
+        XCTAssertEqual(m.summary?.read, 1)
+        XCTAssertEqual(m.mapDots?.dots.count, 1)
+    }
+
+    func testANoticeDuringAReadingDiscardsIt() async {
+        let l = FakeLibrary(all, names: names, state: .limited)
+        l.delays = [.milliseconds(300)]
+        let m = PhotoLayerModel(library: l)
+        await m.setShown(true)
+        try? await Task.sleep(for: .milliseconds(50))
+        l.set(.limited, some)
+        l.fireChange()
+        for _ in 0..<100 where m.isReading || m.summary == nil {
+            XCTAssertNotEqual(m.summary?.read, 3)
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        await settle(m)
+        XCTAssertEqual(m.summary?.read, 1)
+    }
+
+    func testAccessTakenAwayLeavesNothingAndDoesNotRead() async {
+        let (l, m) = await reading(.limited, all)
+        l.set(.denied, [])
+        m.refreshAccess()
+        XCTAssertNil(m.mapDots)
+        XCTAssertNil(m.summary)
+        XCTAssertFalse(m.shown)
+        XCTAssertEqual(l.fetches.count, 1)
+    }
+}
+
+/// `requestImageDataAndOrientation` is answered once, whatever PhotoKit does.
+final class OriginalRequestTests: XCTestCase {
+    private final class Cancelled: @unchecked Sendable {
+        private let lock = NSLock()
+        private var ids: [PHImageRequestID] = []
+        func add(_ id: PHImageRequestID) { lock.withLock { ids.append(id) } }
+        var all: [PHImageRequestID] { lock.withLock { ids } }
+    }
+
+    private static func run(grace: Duration = .milliseconds(50), limit: Duration = .milliseconds(200),
+                     _ cancelled: Cancelled = Cancelled(),
+                     _ answers: @escaping @Sendable (@escaping OriginalRequest.Handler) -> Void) async -> OriginalRead {
+        await OriginalRequest.run(start: { handler in answers(handler); return 7 },
+                                  cancel: { cancelled.add($0) }, grace: grace, limit: limit)
+    }
+
+    func testASecondAnswerIsIgnored() async {
+        let got = await Self.run { h in
+            DispatchQueue.main.async {
+                h(nil, [PHImageResultIsInCloudKey: true])
+                h(nil, nil)
+                h(nil, [PHImageResultIsDegradedKey: true])
+            }
+        }
+        XCTAssertEqual(got, .notOnDevice)
+    }
+
+    func testAnAnswerGivenBeforeTheRequestReturnsIsTaken() async {
+        let got = await Self.run { h in h(nil, [PHImageResultIsInCloudKey: true]); h(nil, nil) }
+        XCTAssertEqual(got, .notOnDevice)
+    }
+
+    func testADegradedAnswerWaitsForTheFinalOne() async {
+        let got = await Self.run { h in
+            DispatchQueue.main.async { h(Data([1]), [PHImageResultIsDegradedKey: true]) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) { h(nil, [PHImageResultIsInCloudKey: true]) }
+        }
+        XCTAssertEqual(got, .notOnDevice)
+    }
+
+    func testADegradedAnswerAloneIsDegradedAndTheRequestIsCancelled() async {
+        let cancelled = Cancelled()
+        let got = await Self.run(cancelled) { h in
+            DispatchQueue.main.async { h(Data([1]), [PHImageResultIsDegradedKey: true]) }
+        }
+        XCTAssertEqual(got, .degraded)
+        XCTAssertEqual(cancelled.all, [7])
+    }
+
+    func testNoAnswerDoesNotHangAndTheRequestIsCancelled() async {
+        let cancelled = Cancelled()
+        let got = await Self.run(cancelled) { _ in }
+        XCTAssertEqual(got, .unreadable)
+        XCTAssertEqual(cancelled.all, [7])
+    }
+
+    func testACancelledTaskCancelsTheRequest() async {
+        let cancelled = Cancelled()
+        let task = Task { await Self.run(grace: .seconds(30), limit: .seconds(30), cancelled) { _ in } }
+        try? await Task.sleep(for: .milliseconds(50))
+        task.cancel()
+        let got = await task.value
+        XCTAssertEqual(got, .unreadable)
+        XCTAssertEqual(cancelled.all, [7])
+    }
+
+    func testATaskCancelledBeforeItStartsNeverHangs() async {
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await Self.run(grace: .seconds(30), limit: .seconds(30)) { _ in }
+        }
+        let got = await task.value
+        XCTAssertEqual(got, .unreadable)
     }
 }
