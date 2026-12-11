@@ -1,0 +1,113 @@
+{
+ "sha256": "ce96cad625d756e77853133b2a18842e82dc73731c2564702cd5a2cc48027bcf",
+ "created": "2031-06-01T00:00:00+00:00",
+ "format": 1,
+ "account": 1,
+ "params": {
+  "since": "2031-05-01",
+  "until": "2031-05-31",
+  "radius_km": 2.0,
+  "origins": [
+   "own-camera"
+  ],
+  "skip": [],
+  "speeds": {
+   "fast_kmh": 150.0,
+   "min_leg_km": 1.0,
+   "impossible_kmh": 1200.0,
+   "impossible_km": 100.0,
+   "burst_minutes": 10.0
+  }
+ },
+ "coverage": {
+  "tiles_read": 4,
+  "tiles_unread": 0,
+  "recall": {}
+ },
+ "left_out": {
+  "fast": 2,
+  "conflict": 0,
+  "span_none": 0,
+  "span_airports": 0,
+  "after_until": 0,
+  "no_utc": 0
+ },
+ "candidates": [
+  {
+   "series": 922,
+   "item": 1,
+   "series_name": "Made-up Towers",
+   "name": "Glass Hall",
+   "lat": -27.1,
+   "lon": -109.4,
+   "km": 0.5,
+   "at": "2031-05-03T14:05:09",
+   "photos": 3,
+   "days": 2,
+   "origins": [
+    "own-camera"
+   ],
+   "fast_near": 0,
+   "conflict": false,
+   "thin": false,
+   "one_spot": false
+  },
+  {
+   "series": 922,
+   "item": 2,
+   "series_name": "Made-up Towers",
+   "name": "Tin Bridge",
+   "lat": -27.11,
+   "lon": -109.4,
+   "km": 1.234,
+   "at": "2031-05-03T14:05:09",
+   "photos": 1,
+   "days": 1,
+   "origins": [
+    "own-camera"
+   ],
+   "fast_near": 2,
+   "conflict": true,
+   "thin": true,
+   "one_spot": false
+  },
+  {
+   "series": 922,
+   "item": 3,
+   "series_name": "Made-up Towers",
+   "name": "Paper Mill",
+   "lat": -27.1,
+   "lon": -109.41,
+   "km": 0.5,
+   "at": "2031-05-03T14:05:09",
+   "photos": 3,
+   "days": 2,
+   "origins": [
+    "own-camera"
+   ],
+   "fast_near": 0,
+   "conflict": false,
+   "thin": false,
+   "one_spot": false
+  },
+  {
+   "series": 922,
+   "item": 4,
+   "series_name": "Made-up Towers",
+   "name": "Salt Tower",
+   "lat": -27.12,
+   "lon": -109.4,
+   "km": 0.5,
+   "at": "2031-05-03T14:05:09",
+   "photos": 3,
+   "days": 2,
+   "origins": [
+    "own-camera"
+   ],
+   "fast_near": 0,
+   "conflict": false,
+   "thin": false,
+   "one_spot": true
+  }
+ ]
+}
