@@ -17,6 +17,8 @@ struct WanderfillApp: App {
             } else {
                 RootView().environment(model)
                     .environmentObject(ride)
+                    // A trip alert was opened: show Trips, where its stop's detail opens.
+                    .onReceive(ride.alerts.opened) { model.tab = .trips }
             }
             #else
             RootView().environment(model)

@@ -27,6 +27,8 @@ import Foundation
     @Published var showPosition = false
     @Published private(set) var mapRevision = UUID()
     let notifications: ProbeNotifications
+    /// The follow-up alerts' switches and history (`RideNotifications.swift`).
+    let alerts: RideAlerts
     let directory: URL
     /// Told what happens in a session; nil is a trip nobody records.
     var events: (any RideEventSink)?
@@ -41,8 +43,19 @@ import Foundation
          notifications: ProbeNotifications? = nil, now: @escaping () -> Date = Date.init) {
         self.directory = directory ?? Self.defaultDirectory(); self.manager = manager; self.now = now
         self.notifications = notifications ?? ProbeNotifications()
+        alerts = RideAlerts(directory: self.directory)
         super.init()
         manager.delegate = self
+        self.notifications.setCategories(RideNotifications.categories)
+        self.notifications.presenter = { identifier in
+            guard let options = RideNotifications.presentation(for: identifier) else { return nil }
+            RideNotifications.foregroundHaptic()
+            return options
+        }
+        self.notifications.responder = { [weak self] identifier, action, info in
+            guard let reply = RideNotificationReply(identifier: identifier, action: action, userInfo: info) else { return }
+            self?.answer(reply)
+        }
     }
     private static func defaultDirectory() -> URL {
         #if targetEnvironment(simulator)
@@ -195,7 +208,7 @@ import Foundation
     }
     func start() {
         guard canStart else { return }
-        activeDay = selectedDay
+        activeDay = selectedDay; alerts.track = RideAlertTrack()
         running = true; gpsStatus = "Waiting for GPS"
         manager.desiredAccuracy = kCLLocationAccuracyBest
         manager.activityType = .otherNavigation
@@ -236,24 +249,53 @@ import Foundation
         fix = location; gpsStatus = "Trip active · GPS ±\(Int(location.horizontalAccuracy)) m"
         tell(.fixAccepted(location))
         let radius = saved.radius
-        let nearby = RideAlertGate.due(stops, at: location, radius: radius) {
+        let decision = RideAlertGate.decide(stops, at: location, radius: radius, switches: alerts.switches,
+                                            notified: saved.notified, records: alerts.records, track: alerts.track) {
             day(for: $0) == activeDay && progress($0) == .pending
-                && !saved.notified.contains($0.id) && !sending.contains($0.id)
         }
-        guard !nearby.isEmpty else { return }
-        let ids = Set(nearby.map(\.id))
-        sending.formUnion(ids)
+        alerts.track = decision.track
+        for kind in RideAlertKind.allCases {
+            let due = decision[kind].filter { !sending.contains("\(kind.rawValue):\($0.id)") }
+            if !due.isEmpty { send(kind, for: due, at: location, radius: radius) }
+        }
+    }
+    /// One alert of `kind` shared by `due`; what it records only once iOS has taken it.
+    private func send(_ kind: RideAlertKind, for due: [RideStop], at location: CLLocation, radius: Double) {
+        let keys = Set(due.map { "\(kind.rawValue):\($0.id)" })
+        let ids = due.map(\.id), distances = due.map { $0.distance(from: location) }
+        sending.formUnion(keys)
         Task {
-            defer { sending.subtract(ids) }
+            defer { sending.subtract(keys) }
             guard running else { return }
-            let message = RideAlertGate.message(for: nearby, radius: radius)
-            if await notifications.send(title: message.title, body: message.body) {
-                saved.notified.formUnion(ids); persist()
-                tell(.alertSent(stops: nearby.map(\.id), distances: nearby.map { $0.distance(from: location) },
-                                accuracy: location.horizontalAccuracy))
+            if await notifications.add(RideNotifications.request(kind, for: due, radius: radius)) {
+                if kind == .approach { saved.notified.formUnion(ids); persist() }
+                alerts.sent(kind, stops: ids, distances: distances)
+                if kind == .approach {
+                    tell(.alertSent(stops: ids, distances: distances, accuracy: location.horizontalAccuracy))
+                } else {
+                    tell(.followUpSent(kind: kind, stops: ids, distances: distances, accuracy: location.horizontalAccuracy))
+                }
             } else {
-                tell(.alertFailed(stops: nearby.map(\.id)))
+                tell(.alertFailed(stops: ids))
             }
+        }
+    }
+    /// The owner's tap on a trip alert, from the lock screen, a banner or a watch. Done and
+    /// Later go through `setProgress` as a tap in the app does; a stop that is gone, an
+    /// area label or an alert for several stops changes nothing.
+    func answer(_ reply: RideNotificationReply) {
+        load()
+        let stop = reply.stop.flatMap { id in stops.first { $0.id == id && !$0.isReference } }
+        switch reply.action {
+        case .open:
+            alerts.opened.send()
+            if let stop { open(stop) }
+        case .done, .later:
+            guard let stop else { return }
+            let to: RideProgress = reply.action == .done ? .done : .later
+            guard progress(stop) != to else { return }
+            tell(.alertAnswered(stop: stop.id, to: to))
+            setProgress(to, for: stop)
         }
     }
     func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
