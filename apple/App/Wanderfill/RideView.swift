@@ -16,6 +16,7 @@ import UniformTypeIdentifiers
 /// Every choice (the stop, whether its detail is open, the day, the camera) is in the model,
 /// so a fold moves the same state to its new place.
 struct RideView: View {
+    @Environment(\.dynamicTypeSize) private var type
     @ObservedObject var model: RideModel
     @ObservedObject private var notifications: ProbeNotifications
     @State private var importing = false
@@ -69,7 +70,8 @@ struct RideView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 RideMapPane(model: model, plan: plan)
-                    .frame(height: min(320, max(170, height * 0.3)))
+                    // Smaller at accessibility sizes, where every row is taller.
+                    .frame(height: type.isAccessibilitySize ? max(150, height * 0.22) : min(320, max(170, height * 0.3)))
                 Divider()
                 list(plan)
             }

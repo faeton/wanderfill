@@ -35,6 +35,15 @@ struct RideStopsList: View {
                     }
                     if !model.visibleStops.isEmpty { leftovers }
                 }
+                if type.isAccessibilitySize {
+                    // At accessibility sizes the bar keeps only Start / Stop; these are here.
+                    Section {
+                        HStack { RideTripSettings.Radius(model: model); Spacer(); RideTripSettings.TestAlert(model: model) }
+                        RideAlertOptions(model: model)
+                    } header: {
+                        Text("Alerts").font(.subheadline.weight(.semibold)).foregroundStyle(Brand.muted).textCase(nil)
+                    }
+                }
                 RideNearbySection(model: model)
                 RideLogSection(model: model)
                 about
@@ -62,9 +71,15 @@ struct RideStopsList: View {
             }
             .pickerStyle(.segmented).controlSize(.large).disabled(model.running)
             .accessibilityIdentifier("ride.day")
-            Text(daySummary).font(.footnote).foregroundStyle(Brand.muted)
+            let summary = Text(daySummary).font(.footnote).foregroundStyle(Brand.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("ride.daySummary")
+            if type.isAccessibilitySize {
+                summary
+                RideStatusLine(model: model)
+            } else {
+                HStack(alignment: .firstTextBaseline) { summary; Spacer(minLength: 8); RideStatusLine(model: model) }
+            }
         }
         .textCase(nil)
         .padding(.vertical, 6)
@@ -97,7 +112,10 @@ struct RideStopsList: View {
         return HStack(spacing: 12) {
             Text("\(stop.order)")
                 .font(.subheadline.weight(.bold).monospacedDigit())
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .fixedSize()
                 .foregroundStyle(stop.isReference ? Brand.muted : .white)
+                .padding(4)
                 .frame(minWidth: 30, minHeight: 30)
                 // Darkened so that the white number reads at 4.5:1 (the brand orange alone is 3.8:1).
                 .background(Circle().fill(stop.isReference ? Color.clear : muted ? Brand.unread : Brand.parcel)
@@ -210,7 +228,7 @@ struct RideStopsList: View {
                 .font(.footnote).accessibilityIdentifier("ride.summary")
             Text("A sketch: nothing here is on your profile. Done, Later and To go are saved on this phone only.")
                 .font(.footnote).foregroundStyle(Brand.muted)
-            Text("One alert per stop, for the day you start. Done and Later are muted; To go allows another alert. While a trip runs the screen may be locked; Stop ends GPS.")
+            Text("Alerts are for the day you start; Done and Later stops stay quiet. While a trip runs the screen may be locked; Stop ends GPS.")
                 .font(.footnote).foregroundStyle(Brand.muted)
             if !plan.notes.isEmpty { Text(plan.notes).font(.footnote) }
             ForEach(Array(plan.routeNotes.enumerated()), id: \.offset) { _, text in Text(text).font(.footnote) }

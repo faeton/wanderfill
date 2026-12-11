@@ -27,7 +27,9 @@ struct RideMapPane: View {
                 }
                 .id(identity)
                 .ignoresSafeArea(edges: bleed)
-                overlays
+                // Labels on a map, sized for it: the insets above assume this cap, and the
+                // same words are in the list at any size.
+                overlays.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         }
     }
