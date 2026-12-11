@@ -214,6 +214,8 @@ final class AppModel {
     var flyRequest = 0
     var here: CLLocationCoordinate2D?
     let location = LocationAsk()
+    /// The photo dots on the map (PhotoLayer.swift).
+    let photos = PhotoLayerModel()
     var exploreArea: MapArea = .saved() { didSet { exploreArea.save() } }
     var signInShown = false
     var accountShown = false
