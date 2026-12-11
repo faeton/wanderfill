@@ -29,10 +29,6 @@ struct RideNearbySection: View {
             .onChange(of: model.selectedDay) { _, _ in refresh(plan) }
             .onChange(of: model.mapRevision) { _, _ in refresh(plan) }
             .onChange(of: store.index == nil) { _, _ in refresh(plan) }
-            .sheet(item: $store.opened) { hit in
-                RideNearbyObjectSheet(hit: hit, series: seriesNames[hit.object.series],
-                                      text: store.texts[hit.id], fix: model.fix) { store.opened = nil }
-            }
         }
     }
 
@@ -120,6 +116,11 @@ struct RideNearbySection: View {
             }
         }
         .font(.caption)
+        // On one view, not on the Section: a sheet on a List's section does not present.
+        .sheet(item: $store.opened) { hit in
+            RideNearbyObjectSheet(hit: hit, series: seriesNames[hit.object.series],
+                                  text: store.texts[hit.id], fix: model.fix) { store.opened = nil }
+        }
     }
 
     static func seriesLine(_ hit: RideNearbyHit, _ names: [Int: String]) -> String {
@@ -131,6 +132,7 @@ struct RideNearbySection: View {
         if let bearing = hit.bearing {
             return "\(RideApproach.distanceText(hit.distance))\n\(RideApproach.word(bearing))"
         }
+        if hit.distance < 10 { return "on the\ndrawn route" }
         return "\(RideApproach.distanceText(hit.distance))\noff the route"
     }
 }

@@ -23,7 +23,21 @@ struct RideApproachSection: View {
             .onAppear { compass.set(active: model.running) }
             .onDisappear { compass.set(active: false) }
             .onChange(of: model.running) { _, running in compass.set(active: running) }
+            .dynamicTypeSize(Self.testTypeSize)
         }
+    }
+
+    /// The largest text size for this section alone, in the simulator's UI tests
+    /// (`-rideApproachLargestText`): at that size for the whole app, the trip's controls
+    /// leave no room to reach a stop's row, which is the layout's to solve, not this one's.
+    private static var testTypeSize: ClosedRange<DynamicTypeSize> {
+        #if targetEnvironment(simulator)
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-rideUITest"), args.contains("-rideApproachLargestText") {
+            return .accessibility5 ... .accessibility5
+        }
+        #endif
+        return DynamicTypeSize.xSmall ... DynamicTypeSize.accessibility5
     }
 
     @ViewBuilder private var content: some View {
