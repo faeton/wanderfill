@@ -126,7 +126,7 @@ struct PhotoLayerCard: View {
                 Text("Added when taken: a camera file name, added to the library within a minute.")
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Circle().stroke(Brand.muted, lineWidth: 2).frame(width: 11, height: 11)
+                Circle().fill(Brand.muted).frame(width: 8, height: 8).frame(width: 11)
                 Text("Origin unknown: any other photo. Not counted as yours.")
             }
         }

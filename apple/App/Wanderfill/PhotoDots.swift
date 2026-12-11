@@ -5,7 +5,8 @@
 // region, never marks one visited, and suggests no claim (AGENTS.md section 0, rules 1 and
 // 7): having a photo somewhere is not a visit. The two kinds are drawn apart:
 // - filled, in river: `addedWhenTaken` photos (section 9.3's rule);
-// - a hollow grey ring: `unknown`, whose owner cannot be told on a phone.
+// - smaller, in grey: `unknown`, whose owner cannot be told on a phone. Not a hollow ring:
+//   that is how a series object not ticked is drawn.
 // Screenshots and shared-album photos are not on the map at all (`PhotoKitScan.leftOut`).
 import Foundation
 import MapLibre
@@ -18,7 +19,7 @@ struct PhotoDot: Sendable, Hashable {
     let lat: Double
     let lon: Double
     let count: Int
-    /// `Origin.established`: drawn filled. Otherwise a ring.
+    /// `Origin.established`: drawn in river. Otherwise smaller, in grey.
     let established: Bool
 }
 
@@ -70,65 +71,39 @@ struct PhotoDots: Sendable, Equatable {
     }
 }
 
-/// The map's side: two clustered sources and their layers, added once per style and
+/// The map's side: two sources and their layers, added once per style and
 /// filled per reading.
 @MainActor
 enum PhotoDotsLayer {
     static let ownSource = "wf-photos-own"
     static let unknownSource = "wf-photos-unknown"
-    static let layers = ["wf-photos-unknown-cluster", "wf-photos-unknown-count",
-                         "wf-photos-unknown-dot", "wf-photos-own-cluster",
-                         "wf-photos-own-count", "wf-photos-own-dot"]
+    static let layers = ["wf-photos-unknown-dot", "wf-photos-own-dot"]
 
     /// Above the regions, below the series objects: added before them.
     static func install(_ style: MLNStyle) {
         let river = Brand.onMap(Brand.river), sheet = Brand.onMap(Brand.sheet)
         let grey = Brand.onMap(Brand.muted)
         for (id, established) in [(unknownSource, false), (ownSource, true)] {
-            let source = MLNShapeSource(identifier: id, shape: nil, options: [
-                .clustered: true,
-                .clusterRadius: 44,
-                .maximumZoomLevelForClustering: 13,
-                .clusterProperties: [
-                    "photos": [NSExpression(format: "sum:({$featureAccumulated, photos})"),
-                               NSExpression(forKeyPath: "photos")],
-                ],
-            ])
+            // Not clustered: on iOS 27 a clustered source drew no group at all (no circle,
+            // whatever its style, 2026-12-11). The dots are already one per 100 m, and a
+            // circle layer draws tens of thousands of them without strain.
+            let source = MLNShapeSource(identifier: id, shape: nil, options: nil)
             style.addSource(source)
             let name = established ? "own" : "unknown"
-            let cluster = MLNCircleStyleLayer(identifier: "wf-photos-\(name)-cluster", source: source)
-            cluster.predicate = NSPredicate(format: "cluster == YES")
-            cluster.circleRadius = NSExpression(
-                format: "mgl_step:from:stops:(photos, 11, %@)", [10: 14, 100: 17, 1000: 21])
-            let count = MLNSymbolStyleLayer(identifier: "wf-photos-\(name)-count", source: source)
-            count.predicate = NSPredicate(format: "cluster == YES")
-            count.text = NSExpression(format: "CAST(photos, 'NSString')")
-            count.textFontNames = NSExpression(forConstantValue: ["Noto Sans Bold"])
-            count.textFontSize = NSExpression(forConstantValue: 10.5)
-            count.textAllowsOverlap = NSExpression(forConstantValue: true)
-            count.textIgnoresPlacement = NSExpression(forConstantValue: true)
             let dot = MLNCircleStyleLayer(identifier: "wf-photos-\(name)-dot", source: source)
-            dot.predicate = NSPredicate(format: "cluster != YES")
-            dot.circleRadius = NSExpression(forConstantValue: 5)
             if established {
-                cluster.circleColor = NSExpression(forConstantValue: river)
-                cluster.circleStrokeColor = NSExpression(forConstantValue: sheet)
-                cluster.circleStrokeWidth = NSExpression(forConstantValue: 1.5)
-                count.textColor = NSExpression(forConstantValue: sheet)
+                dot.circleRadius = NSExpression(forConstantValue: 5)
                 dot.circleColor = NSExpression(forConstantValue: river)
                 dot.circleStrokeColor = NSExpression(forConstantValue: sheet)
                 dot.circleStrokeWidth = NSExpression(forConstantValue: 1.5)
             } else {
-                // Hollow: a ring with the map showing through.
-                cluster.circleColor = NSExpression(forConstantValue: sheet.withAlphaComponent(0.55))
-                cluster.circleStrokeColor = NSExpression(forConstantValue: grey)
-                cluster.circleStrokeWidth = NSExpression(forConstantValue: 2)
-                count.textColor = NSExpression(forConstantValue: grey)
-                dot.circleColor = NSExpression(forConstantValue: UIColor.clear)
-                dot.circleStrokeColor = NSExpression(forConstantValue: grey)
-                dot.circleStrokeWidth = NSExpression(forConstantValue: 2)
+                // Grey and smaller, so the owner's read first; filled, unlike a series object.
+                dot.circleRadius = NSExpression(forConstantValue: 3.5)
+                dot.circleColor = NSExpression(forConstantValue: grey)
+                dot.circleStrokeColor = NSExpression(forConstantValue: sheet)
+                dot.circleStrokeWidth = NSExpression(forConstantValue: 1)
             }
-            for l in [cluster, dot, count] {
+            for l in [dot] {
                 l.isVisible = false
                 if let below = style.layer(withIdentifier: "nm-series-open") {
                     style.insertLayer(l, below: below)
