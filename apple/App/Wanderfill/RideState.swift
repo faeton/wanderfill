@@ -9,7 +9,7 @@ enum RideProgress: String, Codable, CaseIterable {
 /// written by an older build keeps its Done, Later, radius and alert history.
 /// A feature that needs its own data keeps it in its own file beside this one.
 struct RideSavedState: Codable {
-    static let radii: [Double] = [20, 50, 100, 200]
+    static let radii: [Double] = [20, 50, 100, 200, 300, 500]
 
     var progress: [String: RideProgress] = [:]
     var notified: Set<String> = []

@@ -186,6 +186,16 @@ struct RideLogContext {
             var line = start("dayAssigned", time); describe(&line, stop); line.add("day", day); write(line)
         case let .imported(places, stops):
             var line = start("imported", time); line.add("places", places); line.add("stops", stops); write(line); refresh()
+        case let .followUpSent(kind, stops, distances, accuracy):
+            if let fix = lastAccepted, !fix.written { writeFix(fix.location, age: fix.age, why: "alert", at: fix.time) }
+            var line = start("followUp", time); line.add("kind", kind.rawValue)
+            line.add("stops", stops); line.add("names", stops.map(name)); line.add("dist", distances, digits: 1)
+            line.add("acc", accuracy, digits: 1); write(line)
+        case let .alertAnswered(stop, to):
+            var line = start("alertAnswered", time); describe(&line, stop); line.add("to", Self.state(to)); write(line)
+        case let .replanned(added, changed, gone, regrouped):
+            var line = start("replanned", time); line.add("added", added); line.add("changed", changed)
+            line.add("gone", gone); line.add("regrouped", regrouped.keys.sorted()); write(line); refresh()
         }
         if session != nil, let last = lastBattery, time.timeIntervalSince(last) >= Self.batteryEvery {
             battery("interval", at: time)

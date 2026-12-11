@@ -45,8 +45,8 @@ final class RideAlertGateTests: XCTestCase {
     }
 
     func testDistancesForEachRadius() {
-        XCTAssertEqual(RideSavedState.radii.map { RideAlertGate.arrivalDistance(radius: $0) }, [20, 20, 100 / 3, 200 / 3])
-        XCTAssertEqual(RideSavedState.radii.map { RideAlertGate.leavingDistance(radius: $0) }, [60, 90, 140, 250])
+        XCTAssertEqual(RideSavedState.radii.map { RideAlertGate.arrivalDistance(radius: $0) }, [20, 20, 100 / 3, 200 / 3, 100, 500 / 3])
+        XCTAssertEqual(RideSavedState.radii.map { RideAlertGate.leavingDistance(radius: $0) }, [60, 90, 140, 250, 375, 625])
     }
     func testApproachAtTheRadiusAndNotAfterIt() {
         XCTAssertEqual(decide(north(99)).approach.map(\.id), [stopA.id])
