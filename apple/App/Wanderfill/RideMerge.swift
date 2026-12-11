@@ -55,6 +55,16 @@ struct RidePlanDiff {
         case carried(RideProgress)
         /// Regrouped, and the sources disagreed or a place is new: To go. What they had.
         case reset(was: [RideProgress])
+        /// Its day changes through this import, so Later becomes To go (as a move by hand does).
+        case laterMoved
+
+        /// The progress the stop has after Save: always what `RidePlanDiff.saved` holds.
+        var progress: RideProgress {
+            switch self {
+            case .fresh, .reset, .laterMoved: .pending
+            case .kept(let value), .restored(let value), .carried(let value): value
+            }
+        }
     }
     enum DaySource: Equatable { case owner, file, first }
     struct Entry: Identifiable {
@@ -72,8 +82,11 @@ struct RidePlanDiff {
     }
 
     let isFirst: Bool
-    /// Same content as the active trip: saving changes nothing.
+    /// The incoming plan has the same content as the active one. The saved state may still
+    /// change (the file's days chosen); `changesNothing` is the whole answer.
     let identical: Bool
+    /// Saving would leave both the plan and the saved state exactly as they are.
+    let changesNothing: Bool
     let added: [Entry], changed: [Entry], unchanged: [Entry]
     /// Active stops none of whose places are in the incoming file. Their saved state stays.
     let gone: [Entry]
@@ -83,6 +96,13 @@ struct RidePlanDiff {
     let fileDaysDiffer: Bool
     /// The saved state to write if this import is saved.
     let saved: RideSavedState
+    /// The state to write *before* the new KML, so that a save interrupted between the two
+    /// files leaves something that reads correctly with either plan: `saved`'s entries for
+    /// stops that are not in the active plan (regrouped and new stops), and the active
+    /// plan's own entries exactly as they were. With the old KML it reads as before (the old
+    /// plan never looks up the new IDs); with the new KML the regrouped stops already carry
+    /// their progress, and only the day-move side effects on unchanged stop IDs are missing.
+    let interim: RideSavedState
 
     /// All incoming stops in the file's order, with what happens to each.
     var incoming: [Entry] { (added + changed + unchanged).sorted { $0.order == $1.order ? $0.id < $1.id : $0.order < $1.order } }
@@ -168,7 +188,7 @@ struct RidePlanDiff {
             var overruled: Int?
             if let file, useFileDays || owner == nil {
                 day = file; source = .file
-                if owner != nil { state.days[stop.id] = nil }
+                if let owner, owner != file { state.days[stop.id] = nil }
             } else if let owner {
                 day = owner; source = .owner
                 if let file, file != owner { overruled = file }
@@ -181,8 +201,11 @@ struct RidePlanDiff {
                 state.notified.remove(stop.id)
                 if state.progress[stop.id] == .later { state.progress[stop.id] = .pending }
             }
+            // The row says what Save leaves, not what the stop had before the day moved.
+            let final = state.progress[stop.id] ?? .pending
+            let shown: State = entryState.progress == final ? entryState : (final == .pending ? .laterMoved : .kept(final))
             let entry = Entry(id: stop.id, order: stop.order, name: stop.name, isReference: stop.isReference,
-                              changes: changes, state: entryState, day: day, daySource: source,
+                              changes: changes, state: shown, day: day, daySource: source,
                               fileDayOverruled: overruled)
             if oldByID[stop.id] == nil && regrouped[stop.id] == nil { added.append(entry) }
             else if changes.isEmpty { unchanged.append(entry) }
@@ -199,6 +222,20 @@ struct RidePlanDiff {
         self.added = added; self.changed = changed; self.unchanged = unchanged; self.gone = gone
         self.regrouped = regrouped; fileDaysDiffer = differ
         self.saved = isFirst ? saved : state
+        changesNothing = !isFirst && identical && Self.same(state, saved)
+        var interim = saved
+        let activeIDs = Set(oldStops.map(\.id))
+        for stop in newStops where !activeIDs.contains(stop.id) {
+            interim.progress[stop.id] = state.progress[stop.id]
+            interim.days[stop.id] = state.days[stop.id]
+            if state.notified.contains(stop.id) { interim.notified.insert(stop.id) } else { interim.notified.remove(stop.id) }
+        }
+        self.interim = isFirst ? saved : interim
+    }
+
+    /// The parts of the saved state an import can change.
+    static func same(_ a: RideSavedState, _ b: RideSavedState) -> Bool {
+        a.progress == b.progress && a.notified == b.notified && a.days == b.days
     }
 
     /// Stops in both files whose place among them changed: the ones outside the longest
