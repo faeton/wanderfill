@@ -189,7 +189,11 @@ import XCTest
             RideUI.shot(shape, "stop asks", in: self)
             // Keep going, or (a popover has no cancel button) a tap outside it.
             if app.buttons["Keep going"].exists { app.buttons["Keep going"].tap() }
-            else { app.segmentedControls["ride.day"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+            else {
+                // Outside the popover: the screen's title bar (the popover can cover the day picker).
+                let title = app.navigationBars.firstMatch
+                (title.exists ? title : app.windows.firstMatch).coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: title.exists ? 0.5 : 0.1)).tap()
+            }
             XCTAssertTrue(app.buttons["ride.stop"].waitForExistence(timeout: 5), "\(shape): still running")
             app.buttons["ride.stop"].tap()
             XCTAssertTrue(RideUI.stopConfirm(app).waitForExistence(timeout: 5))
@@ -213,7 +217,8 @@ import XCTest
                 waitForTrip()
                 // Alert options: at accessibility sizes the row is a section of the list.
                 let options = app.buttons["ride.alertOptions"]
-                for _ in 0..<16 where !(options.exists && options.isHittable) { RideUI.scrollList(app) }
+                // At accessibility sizes it is after 18 tall rows, and the visible part is short.
+                for _ in 0..<40 where !(options.exists && options.isHittable) { RideUI.scrollList(app) }
                 if options.waitForExistence(timeout: 5) {
                     options.tap()
                     XCTAssertTrue(app.buttons["ride.alert.close"].waitForExistence(timeout: 5), "\(shape)\(tag): alert options open")

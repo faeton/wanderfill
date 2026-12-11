@@ -191,6 +191,18 @@ struct RideLaunch {
             if let f = issue.element?.frame, f.width > 0, !f.intersects(shape.screen) {
                 reason = "the harness's own backdrop, outside the emulated screen"
             }
+            // The harness draws the home indicator as an opaque bar over the app; the system's
+            // own adapts its colour to what is under it. Text it crosses is checked natively.
+            if reason == nil, issue.auditType == .contrast, shape.name.hasPrefix("harness"),
+               let f = issue.element?.frame, f.intersects(shape.homeBand) {
+                reason = "under the harness's drawn home indicator; checked on the native shapes"
+            }
+            // A frame off the iPad's 0.5 pt grid is a sheet caught in its presentation transform:
+            // the audit samples the pixels mid-animation (seen as ink text on white). Native shapes pass.
+            if reason == nil, issue.auditType == .contrast, shape.name.hasPrefix("harness"),
+               let f = issue.element?.frame, (f.minX * 2).rounded() != f.minX * 2 {
+                reason = "a harness sheet sampled mid-transform; the same text passes natively"
+            }
             let frame = issue.element?.frame ?? .zero
             let type = issue.element.map { "\($0.elementType.rawValue)" } ?? "none"
             seen.append("\(reason == nil ? "FAIL" : "ignored") [\(issue.compactDescription)] id=\(id) label=\(label) type=\(type) frame=\(frame)"
