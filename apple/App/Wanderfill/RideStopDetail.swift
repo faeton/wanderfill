@@ -34,7 +34,7 @@ struct RideStopDetail: View {
                     .disabled(model.running)
                     .accessibilityIdentifier("ride.assignDay")
                 }
-                Text("Saved on this phone. Does not mark a NomadMania visit.").font(.footnote).foregroundStyle(Brand.muted)
+                Text("Saved on this phone. Does not mark a NomadMania visit.").font(.footnote).foregroundStyle(Brand.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
             RideApproachSection(model: model, stop: stop)
