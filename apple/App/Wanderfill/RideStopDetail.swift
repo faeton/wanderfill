@@ -12,10 +12,10 @@ struct RideStopDetail: View {
     var body: some View {
         List {
             Section {
-                Text(stop.name).font(.headline)
+                Text(stop.name).font(.headline).fixedSize(horizontal: false, vertical: true)
                 if let fix = model.fix {
                     Text(RideStopsList.distance(stop.distance(from: fix)) + " · GPS ±\(Int(fix.horizontalAccuracy)) m")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(Brand.muted)
                 }
                 if stop.isReference {
                     Text("An area or event label, not an arrival point. Alerts are off.")
@@ -34,7 +34,8 @@ struct RideStopDetail: View {
                     .disabled(model.running)
                     .accessibilityIdentifier("ride.assignDay")
                 }
-                Text("Saved on this phone. Does not mark a NomadMania visit.").font(.footnote).foregroundStyle(.secondary)
+                Text("Saved on this phone. Does not mark a NomadMania visit.").font(.footnote).foregroundStyle(Brand.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             RideApproachSection(model: model, stop: stop)
             RideProofSection(model: model, stop: stop)
@@ -49,7 +50,7 @@ struct RideStopDetail: View {
                             item.name = place.name; item.openInMaps()
                         }
                         .frame(minHeight: 44)
-                        Text("Object pin from the KML; it may not be the entrance or parking.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Object pin from the KML; it may not be the entrance or parking.").font(.footnote).foregroundStyle(Brand.muted)
                     }
                 }
             }
@@ -77,6 +78,8 @@ struct RideStopSheet: View {
         .presentationDetents([.medium, .large])
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         .presentationDragIndicator(.visible)
+        // Solid: the notes must read as well as on paper, whatever the map shows behind.
+        .presentationBackground(Brand.sheet)
     }
 }
 #endif

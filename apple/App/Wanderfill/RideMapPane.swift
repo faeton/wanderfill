@@ -66,6 +66,7 @@ struct RideMapPane: View {
                           systemImage: model.offlineMap == nil ? "exclamationmark.triangle" : "checkmark.circle")
                         .font(.caption.weight(.medium)).foregroundStyle(Brand.ink)
                         .padding(.horizontal, 10).padding(.vertical, 5)
+                        .fixedSize()
                         .background(Brand.sheet, in: Capsule())
                         .overlay(Capsule().stroke(Brand.contour, lineWidth: 0.5))
                         .accessibilityIdentifier("ride.mapCaption")

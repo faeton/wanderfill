@@ -265,6 +265,12 @@ struct RideMap: UIViewRepresentable {
 
 private final class RideMapView: MLNMapView {
     var afterFirstLayout: ((MLNMapView) -> Void)?
+    /// MapLibre answers its own ("Zoom 11x"); ours says where the camera is.
+    var cameraText: String?
+    override var accessibilityValue: String? {
+        get { cameraText ?? super.accessibilityValue }
+        set { cameraText = newValue }
+    }
     override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.width > 0, bounds.height > 0, let action = afterFirstLayout else { return }

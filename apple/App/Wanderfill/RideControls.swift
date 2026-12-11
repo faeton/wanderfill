@@ -91,6 +91,13 @@ struct RideControls: View {
         .accessibilityIdentifier("ride.testAlert")
     }
 
+    private var hint: String? {
+        if model.running { return nil }
+        if model.selectedDay.isEmpty { return "· pick a day to start" }
+        if notifications.enabled && !model.canStart { return "· nothing to go on this day" }
+        return nil
+    }
+
     /// Read at a glance: a dot that is green only while GPS is accepted, and the model's words.
     private var status: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -99,12 +106,11 @@ struct RideControls: View {
                     .frame(width: 9, height: 9).accessibilityHidden(true)
                 Text(model.gpsStatus).font(.footnote.weight(model.running ? .semibold : .regular))
                     .foregroundStyle(Brand.ink)
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("ride.status")
-                if !model.running, !model.canStart, notifications.enabled, !model.selectedDay.isEmpty {
-                    Text("· nothing to go on this day").font(.footnote).foregroundStyle(Brand.muted)
-                } else if model.selectedDay.isEmpty, !model.running {
-                    Text("· pick a day to start").font(.footnote).foregroundStyle(Brand.muted)
+                if let hint {
+                    Text(hint).font(.footnote).foregroundStyle(Brand.muted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             if let error = notifications.lastError { Text(error).font(.footnote).foregroundStyle(.red) }

@@ -12,7 +12,7 @@ import XCTest
 
     private var onPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
     private func shapes() -> [RideShape] {
-        onPad ? ["pro", "duoFolded", "duoUnfolded"].map(RideShape.harness) : [RideShape.native(app)]
+        onPad ? ["pro", "duoFolded", "duoUnfolded"].map(RideShape.harness) : [RideShape.nativePlaceholder]
     }
 
     override func setUpWithError() throws {
@@ -32,6 +32,7 @@ import XCTest
 
     /// Photograph, audit and check one screen.
     private func look(_ shape: RideShape, _ screen: String, audit: Bool = true) throws {
+        let shape = shape.resolved(app)
         RideUI.shot(shape, screen, in: self)
         let checked = RideUI.checkControls(app, shape, screen)
         var report = "controls checked:\n" + checked.joined(separator: "\n")
@@ -62,7 +63,7 @@ import XCTest
         for shape in shapes() {
             RideUI.launch(app, shape)
             waitForTrip()
-            rows.append("\(shape.name): \(RideUI.visibleRows(app)) stop rows wholly visible, trip stopped")
+            rows.append("\(shape.resolved(app).name): \(RideUI.visibleRows(app)) stop rows wholly visible, trip stopped")
             try look(shape, "today, stopped")
         }
         RideUI.note(rows.joined(separator: "\n"), "visible rows, stopped", in: self)
@@ -180,7 +181,7 @@ import XCTest
             let active = NSPredicate(format: "label BEGINSWITH 'Trip active'")
             expectation(for: active, evaluatedWith: app.staticTexts["ride.status"])
             waitForExpectations(timeout: 20)
-            rows.append("\(shape.name): \(RideUI.visibleRows(app)) stop rows wholly visible, trip running")
+            rows.append("\(shape.resolved(app).name): \(RideUI.visibleRows(app)) stop rows wholly visible, trip running")
             try look(shape, "trip running")
             // Stop asks once; Keep going keeps the trip.
             app.buttons["ride.stop"].tap()
@@ -189,8 +190,8 @@ import XCTest
             if app.buttons["Keep going"].exists { app.buttons["Keep going"].tap() } else { app.tap() }
             XCTAssertTrue(app.buttons["ride.stop"].waitForExistence(timeout: 5), "\(shape): still running")
             app.buttons["ride.stop"].tap()
-            XCTAssertTrue(app.buttons["ride.stopConfirm"].waitForExistence(timeout: 5))
-            app.buttons["ride.stopConfirm"].tap()
+            XCTAssertTrue(app.buttons["ride.stopConfirm"].firstMatch.waitForExistence(timeout: 5))
+            app.buttons["ride.stopConfirm"].firstMatch.tap()
             XCTAssertTrue(app.staticTexts["Trip stopped"].waitForExistence(timeout: 5), "\(shape)")
         }
         RideUI.note(rows.joined(separator: "\n"), "visible rows, running", in: self)
@@ -223,7 +224,7 @@ import XCTest
             sleep(1)
             let v2 = map.value as? String ?? ""
             XCTAssertGreaterThan(Self.zoom(v2), Self.zoom(v1) + 0.3, "\(shape): a pinch zoomed in (\(v1) → \(v2))")
-            app.collectionViews.firstMatch.swipeUp()
+            app.collectionViews["ride.list"].swipeUp()
             sleep(1)
             XCTAssertEqual(map.value as? String ?? "", v2, "\(shape): a drag on the list left the map")
             XCTAssertNotEqual(row.exists ? row.frame.minY : -1, rowY, "\(shape): the list scrolled")
@@ -257,7 +258,7 @@ import XCTest
         RideUI.launch(app, unfolded)
         waitForTrip()
         app.segmentedControls["ride.day"].buttons["All"].tap()
-        let list = app.collectionViews.firstMatch
+        let list = app.collectionViews["ride.list"]
         list.swipeUp()
         let row = app.buttons["ride.stop.12"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
@@ -326,7 +327,7 @@ import XCTest
             for id in ["ride.stop.1", "ride.enableNotifications", "ride.start", "ride.fitAll", "ride.closeDetail"] where app.buttons[id].exists {
                 frames.append("\(id) \(app.buttons[id].frame)")
             }
-            RideUI.note(frames.joined(separator: "\n"), "\(shape.name) · calibration frames", in: self)
+            RideUI.note(frames.joined(separator: "\n"), "\(shape.resolved(app).name) · calibration frames", in: self)
         }
     }
 }

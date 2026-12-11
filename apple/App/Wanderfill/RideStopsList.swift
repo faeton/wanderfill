@@ -40,6 +40,7 @@ struct RideStopsList: View {
                 about
             }
             .listStyle(.plain)
+            .accessibilityIdentifier("ride.list")
             .contentMargins(.top, 0, for: .scrollContent)
             .onChange(of: model.selectedID) { _, id in
                 if let id { withAnimation { scroller.scrollTo(id) } }
@@ -62,6 +63,7 @@ struct RideStopsList: View {
             .pickerStyle(.segmented).controlSize(.large).disabled(model.running)
             .accessibilityIdentifier("ride.day")
             Text(daySummary).font(.footnote).foregroundStyle(Brand.muted)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("ride.daySummary")
         }
         .textCase(nil)
@@ -97,14 +99,16 @@ struct RideStopsList: View {
                 .font(.subheadline.weight(.bold).monospacedDigit())
                 .foregroundStyle(stop.isReference ? Brand.muted : .white)
                 .frame(minWidth: 30, minHeight: 30)
-                .background(Circle().fill(stop.isReference ? Color.clear : muted ? Brand.unread : Brand.parcel))
+                // Darkened so that the white number reads at 4.5:1 (the brand orange alone is 3.8:1).
+                .background(Circle().fill(stop.isReference ? Color.clear : muted ? Brand.unread : Brand.parcel)
+                    .overlay(Circle().fill(Color.black.opacity(stop.isReference ? 0 : muted ? 0.35 : 0.22))))
                 .overlay(Circle().stroke(stop.isReference ? Brand.unread : .clear, lineWidth: 1.5))
             VStack(alignment: .leading, spacing: 2) {
                 Text(stop.places.first?.displayName ?? stop.name)
                     .font(.body).lineLimit(type.isAccessibilitySize ? 3 : 1)
-                    .foregroundStyle(muted ? .secondary : .primary)
+                    .foregroundStyle(muted ? Brand.muted : Brand.ink)
                 if !second.isEmpty {
-                    Text(second.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary)
+                    Text(second.joined(separator: " · ")).font(.footnote).foregroundStyle(Brand.muted)
                         .lineLimit(type.isAccessibilitySize ? 3 : 1)
                 }
             }
@@ -139,7 +143,8 @@ struct RideStopsList: View {
     private var notTodayNote: some View {
         Label("Today is not one of this trip's two days. Pick \(model.dayTitle(model.tripDays[0])) or \(model.dayTitle(model.tripDays[1])) above to run the stops planned for it.",
               systemImage: "calendar.badge.exclamationmark")
-            .font(.footnote).foregroundStyle(.secondary)
+            .font(.footnote).foregroundStyle(Brand.muted)
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("ride.notToday")
     }
 
@@ -151,7 +156,7 @@ struct RideStopsList: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("No stops on \(model.dayTitle(day))").font(.headline)
             if other.isEmpty {
-                Text("Every stop of this trip is Done or on the other day.").font(.subheadline).foregroundStyle(.secondary)
+                Text("Every stop of this trip is Done or on the other day.").font(.subheadline).foregroundStyle(Brand.muted)
             } else {
                 let from = model.dayTitle(model.day(for: other[0]))
                 Text("\(other.count) unfinished \(other.count == 1 ? "stop is" : "stops are") on \(from).")
@@ -161,6 +166,7 @@ struct RideStopsList: View {
                     model.moveUnfinished(to: day)
                 } label: {
                     Label("Move \(other.count == 1 ? "it" : "them") to \(model.dayTitle(day))", systemImage: "arrow.down.to.line")
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent).tint(Brand.river)
@@ -196,21 +202,23 @@ struct RideStopsList: View {
     // MARK: said once
 
     private var about: some View {
-        Section("About this trip") {
+        Section {
             Text(plan.title).font(.subheadline.weight(.semibold))
             Text("\(plan.places.count) \(plan.places.count == 1 ? "place" : "places") in \(plan.stops.count) \(plan.stops.count == 1 ? "stop" : "stops")")
                 .font(.footnote).accessibilityIdentifier("ride.summary")
             Text("A sketch: nothing here is on your profile. Done, Later and To go are saved on this phone only.")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(Brand.muted)
             Text("One alert per stop, for the day you start. Done and Later are muted; To go allows another alert. While a trip runs the screen may be locked; Stop ends GPS.")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(Brand.muted)
             if !plan.notes.isEmpty { Text(plan.notes).font(.footnote) }
             ForEach(Array(plan.routeNotes.enumerated()), id: \.offset) { _, text in Text(text).font(.footnote) }
             Text("Imported access notes have not been rechecked. The dashed line is the full supplied route for both days, with no turn-by-turn guidance.")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(Brand.muted)
             ForEach(Array(plan.warnings.enumerated()), id: \.offset) { _, warning in Text(warning).font(.footnote) }
             Text("Map © OpenStreetMap contributors · Protomaps. Route: OSRM (from KML).")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(Brand.muted)
+        } header: {
+            Text("About this trip").font(.subheadline.weight(.semibold)).foregroundStyle(Brand.muted).textCase(nil)
         }
     }
 }
