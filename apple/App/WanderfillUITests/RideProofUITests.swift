@@ -10,7 +10,9 @@ import XCTest
     private let app = XCUIApplication()
     private let place = "nm:68:999"
     private let tripID = UUID().uuidString
-    private var ready: XCUIElement { app.descendants(matching: .any)["ride.proof.ready.\(place)"] }
+    /// The state's label: a text and its seal share the identifier, so the first of them
+    /// (an ambiguous query is never hittable, and `reveal` would scroll past it).
+    private var ready: XCUIElement { app.descendants(matching: .any).matching(identifier: "ride.proof.ready.\(place)").firstMatch }
 
     private func prepare(feed: Bool = false, largestText: Bool = false) throws {
         #if !targetEnvironment(simulator)
@@ -55,15 +57,27 @@ import XCTest
         reveal(app.buttons["ride.proof.attach.\(place)"]).tap()
         capture("System picker open")
         // The picker runs in its own process; its grid cells are images named
-        // 'PXGGridLayout-Info', labelled "Photo, <date>", most recent first (iOS 27.2).
+        // 'PXGGridLayout-Info', labelled "Photo, <day month[ year]>, <time taken>", sorted by
+        // the time taken, most recent first (iOS 27.2). Other made-up photos (sim-photos.sh)
+        // are taken "now" too, one of them read hours ahead, so the order alone does not say
+        // which are ours: ride-proof-media.sh stamps its two a year ahead, and the label then
+        // carries that year. The first two cells with a year after this one are this run's.
         let images = app.images.matching(identifier: "PXGGridLayout-Info")
         guard images.firstMatch.waitForExistence(timeout: 20) else {
             dump("No picture in the picker"); XCTFail("The picker showed no picture; run ride-proof-media.sh first"); return
         }
-        let labels = [images.element(boundBy: 0).label, images.element(boundBy: 1).label]
-        XCTAssertTrue(labels.allSatisfy { $0.hasPrefix("Photo, ") }, "\(labels)")
-        images.element(boundBy: 0).tap()
-        images.element(boundBy: 1).tap()
+        let thisYear = Calendar.current.component(.year, from: Date())
+        let later = (thisYear + 1...thisYear + 2).map(String.init)
+        let cells = images.allElementsBoundByIndex
+        RideUI.note(cells.map(\.label).joined(separator: "\n"), "Picker cells", in: self)
+        let ours = cells.filter { cell in cell.label.hasPrefix("Photo, ") && later.contains { cell.label.contains($0) } }
+        guard ours.count >= 2 else {
+            dump("Pictures of ride-proof-media.sh not in the picker")
+            XCTFail("the picker shows no two pictures dated after \(thisYear); run ride-proof-media.sh first: \(cells.map(\.label))")
+            return
+        }
+        ours[0].tap()
+        ours[1].tap()
         capture("Two pictures selected")
         // The picker's confirm button is a checkmark labelled "Done" with the identifier "Add"
         // (iOS 27.2). The label alone would also match the stop's Done segment behind it.
@@ -179,8 +193,12 @@ import XCTest
         XCTAssertTrue(app.buttons["ride.stop.1"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["ride.stop.1"].label.contains("Proof ready"))
         openStop()
+        // Both pictures kept: counted with the second in view, as the sheet's list makes and
+        // drops its rows as they scroll (scrolled on to Proof ready, the first is dropped).
+        let photos = app.images.matching(identifier: "ride.proof.photo")
+        XCTAssertTrue(reveal(photos.element(boundBy: 1)).exists, "the second picture after relaunch")
+        XCTAssertEqual(photos.count, 2)
         XCTAssertTrue(reveal(ready).exists)
-        XCTAssertEqual(app.images.matching(identifier: "ride.proof.photo").count, 2)
         capture("Proof ready after relaunch")
         // The last one: the first may sit under the sheet's navigation bar.
         let removes = app.buttons.matching(identifier: "ride.proof.remove")
@@ -229,6 +247,14 @@ import XCTest
     private func reveal(_ element: XCUIElement) -> XCUIElement {
         let window = app.windows.firstMatch
         for _ in 0..<8 {
+            // Above the sheet's navigation bar or under it (hittable, but a tap lands on the bar): back down.
+            let close = app.buttons["ride.closeDetail"]
+            let top = close.exists ? close.frame.maxY + 8 : window.frame.minY
+            if element.exists && element.frame.minY < top {
+                window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+                    .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)))
+                continue
+            }
             if element.exists && element.isHittable && element.frame.maxY < window.frame.maxY - 60 { break }
             // A drag in the lower part of the screen, which the sheet covers: it scrolls the
             // sheet's list (after raising the sheet, if it was at a smaller detent).

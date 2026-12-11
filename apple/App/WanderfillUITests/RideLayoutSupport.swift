@@ -153,6 +153,15 @@ struct RideLaunch {
         app.buttons.matching(NSPredicate(format: "identifier == 'ride.stopConfirm' OR (label == 'Stop trip' AND identifier != 'ride.stop')")).firstMatch
     }
 
+    /// Cancels a confirmation dialog: its Cancel button where it has one (an action sheet),
+    /// else (a popover, iOS 27, has none) a tap outside it, on the screen's title bar.
+    @MainActor static func cancelConfirmation(_ app: XCUIApplication) {
+        if app.buttons["Cancel"].exists { app.buttons["Cancel"].tap(); return }
+        let title = app.navigationBars.firstMatch
+        (title.exists ? title : app.windows.firstMatch)
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: title.exists ? 0.5 : 0.1)).tap()
+    }
+
     /// One deliberate drag on the stops list, inside its visible part (it runs on under the
     /// controls bar, so a swipe at its centre can land on the bar): up shows what is below.
     @MainActor static func scrollList(_ app: XCUIApplication, up: Bool = true) {
