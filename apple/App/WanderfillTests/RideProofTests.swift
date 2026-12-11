@@ -31,8 +31,8 @@ func rideProofJPEG(time: String? = nil, zone: String? = nil, latitude: Double? =
 }
 
 private let pin = RideCoordinate(latitude: -27.1, longitude: -109.4)
-private func place(_ id: String, label: Bool = false) -> RidePlace {
-    RidePlace(id: id, name: id, notes: "Test notes", style: label ? "label" : "", coordinate: pin, order: 1)
+private func place(_ id: String, label: Bool = false, notes: String = "Test notes") -> RidePlace {
+    RidePlace(id: id, name: id, notes: notes, style: label ? "label" : "", coordinate: pin, order: 1)
 }
 
 @MainActor final class RideProofTests: XCTestCase {
@@ -94,7 +94,7 @@ private func place(_ id: String, label: Bool = false) -> RidePlace {
         XCTAssertTrue(store.attach(rideProofJPEG(time: "2026:12:10 14:02:05", latitude: -27.1, longitude: -109.4),
                                    assetID: "asset-1", to: "nm:68:101"))
         XCTAssertFalse(store.attach(rideProofJPEG(), assetID: "asset-1", to: "nm:68:101"), "the same picture twice")
-        store.setConditions(true, for: "nm:68:101")
+        store.setConditions(true, for: place("nm:68:101"))
         let photo = try XCTUnwrap(store.proof("nm:68:101").photos.first)
         XCTAssertTrue(FileManager.default.fileExists(atPath: store.thumbnailURL(photo).path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: directory.appendingPathComponent("ride-proofs.json").path))
@@ -104,11 +104,11 @@ private func place(_ id: String, label: Bool = false) -> RidePlace {
         XCTAssertEqual(reopened.proof("nm:68:101").photos.first?.assetID, "asset-1")
         XCTAssertTrue(reopened.proof("nm:68:101").conditionsDone)
         XCTAssertNotNil(reopened.proof("nm:68:101").conditionsAt)
-        XCTAssertEqual(reopened.proof("nm:68:101").status, .ready)
+        XCTAssertEqual(reopened.proof("nm:68:101").status(notes: "Test notes"), .ready)
 
         reopened.remove(photoID: photo.id, from: "nm:68:101")
         XCTAssertFalse(FileManager.default.fileExists(atPath: reopened.thumbnailURL(photo).path))
-        XCTAssertEqual(RideProofStore(directory: directory).proof("nm:68:101").status, .partial)
+        XCTAssertEqual(RideProofStore(directory: directory).proof("nm:68:101").status(notes: "Test notes"), .partial)
     }
     func testAsyncAttachReadsEveryPicture() async {
         let store = RideProofStore(directory: directory)
@@ -130,7 +130,7 @@ private func place(_ id: String, label: Bool = false) -> RidePlace {
         XCTAssertFalse(photo.hasLocation)
         XCTAssertFalse(photo.isScreenshot)
         XCTAssertFalse(store.proof("nm:68:101").conditionsDone)
-        XCTAssertEqual(store.proof("kml:abc").status, .partial)
+        XCTAssertEqual(store.proof("kml:abc").status(notes: "Test notes"), .partial)
         XCTAssertEqual(try JSONDecoder().decode(RideProofFile.self, from: Data("{}".utf8)), RideProofFile())
     }
     func testProofReadyPerPlaceAndPerStop() {
@@ -141,9 +141,9 @@ private func place(_ id: String, label: Bool = false) -> RidePlace {
         var photo = RidePlaceProof(); photo.photos = [RideProofPhoto(assetID: nil, metadata: RideProofMetadata(), attached: Date())]
         var ticked = RidePlaceProof(); ticked.conditionsDone = true
         var both = photo; both.conditionsDone = true
-        XCTAssertEqual(photo.status, .partial)
-        XCTAssertEqual(ticked.status, .partial)
-        XCTAssertEqual(both.status, .ready)
+        XCTAssertEqual(photo.status(notes: "Test notes"), .partial)
+        XCTAssertEqual(ticked.status(notes: "Test notes"), .partial)
+        XCTAssertEqual(both.status(notes: "Test notes"), .ready)
         file.places["a"] = both
         XCTAssertEqual(file.status(of: a), .ready)
         XCTAssertEqual(file.status(of: stop), .partial, "b has nothing yet")
@@ -158,7 +158,7 @@ private func place(_ id: String, label: Bool = false) -> RidePlace {
         // A revised import without nm:1:1: the file is keyed by place, and nothing prunes it.
         let stop = RideStop(id: "nm:2:2", order: 1, places: [place("nm:2:2")])
         XCTAssertEqual(store.file.status(of: stop), .partial)
-        store.setConditions(true, for: "nm:2:2")
+        store.setConditions(true, for: place("nm:2:2"))
         let reopened = RideProofStore(directory: directory)
         XCTAssertEqual(reopened.proof("nm:1:1").photos.map(\.assetID), ["gone"])
         XCTAssertEqual(reopened.file.status(of: stop), .ready)
@@ -176,12 +176,94 @@ private func place(_ id: String, label: Bool = false) -> RidePlace {
         let stop = try XCTUnwrap(model.stops.first)
         let store = RideProofStore.shared(for: model.directory)
         store.attach(rideProofJPEG(latitude: -27.1, longitude: -109.4), assetID: "x", to: stop.places[0].id)
-        store.setConditions(true, for: stop.places[0].id)
+        store.setConditions(true, for: stop.places[0])
         XCTAssertEqual(store.file.status(of: stop), .ready)
         XCTAssertEqual(model.progress(stop), .pending)
         model.setProgress(.done, for: stop)
-        store.setConditions(false, for: stop.places[0].id)
+        store.setConditions(false, for: stop.places[0])
         XCTAssertEqual(model.progress(stop), .done)
         XCTAssertTrue(RideProofStore.shared(for: model.directory) === store)
+    }
+
+    // MARK: a tick is given against the notes it was given for
+
+    func testChangedNotesUntickWithoutLosingPictures() throws {
+        let before = place("nm:68:101", notes: "Test (серия 68), id 101\nTicket at the gate\nостановка 1 из 3")
+        let after = place("nm:68:101", notes: "Test (серия 68), id 101\nGuide required from the ranger post\nостановка 1 из 3")
+        let stop = RideStop(id: after.id, order: 1, places: [after])
+        let store = RideProofStore(directory: directory)
+        store.attach(rideProofJPEG(), assetID: "a", to: before.id)
+        store.setConditions(true, for: before)
+        XCTAssertEqual(store.file.status(of: before), .ready)
+        // A revised import brings other access notes for the same place ID.
+        let reopened = RideProofStore(directory: directory)
+        let proof = reopened.proof(after.id)
+        XCTAssertEqual(proof.photos.count, 1, "the pictures stay")
+        XCTAssertFalse(proof.ticked(notes: after.notes))
+        XCTAssertTrue(proof.tickedOtherNotes(notes: after.notes))
+        XCTAssertNotNil(proof.conditionsAt, "when the old tick was made is still known")
+        XCTAssertEqual(reopened.file.status(of: after), .partial)
+        XCTAssertEqual(reopened.file.status(of: stop), .partial, "the badge falls back too")
+        reopened.adoptOldTicks(for: [after])
+        XCTAssertTrue(reopened.proof(after.id).tickedOtherNotes(notes: after.notes), "a hashed tick is never adopted")
+        // Ticking again records the new notes.
+        reopened.setConditions(true, for: after)
+        XCTAssertTrue(reopened.proof(after.id).ticked(notes: after.notes))
+        XCTAssertFalse(reopened.proof(after.id).ticked(notes: before.notes))
+        XCTAssertEqual(RideProofStore(directory: directory).file.status(of: stop), .ready)
+    }
+    func testReorderAndBookkeepingLinesDoNotUnsettleATick() {
+        let first = "Test (серия 68), id 101\nTicket at the gate\nостановка 1 из 3"
+        let moved = "Test (серия 68), id 101\n  Ticket at the gate \nостановка 4 из 9"
+        XCTAssertEqual(RidePlaceProof.notesHash(first), RidePlaceProof.notesHash(moved))
+        XCTAssertNotEqual(RidePlaceProof.notesHash(first), RidePlaceProof.notesHash("Test (серия 68), id 101\nNo ticket"))
+        let store = RideProofStore(directory: directory)
+        store.setConditions(true, for: place("p", notes: first))
+        XCTAssertTrue(store.proof("p").ticked(notes: moved))
+    }
+    func testTickFromAnOldFileCountsOnceForTheNotesAsTheyAreNow() throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let old = #"{"places":{"nm:68:101":{"photos":[{"id":"x"}],"conditionsDone":true,"conditionsAt":"2026-12-10T14:05:00Z"}}}"#
+        try Data(old.utf8).write(to: directory.appendingPathComponent("ride-proofs.json"))
+        let now = place("nm:68:101", notes: "Ticket at the gate")
+        let store = RideProofStore(directory: directory)
+        XCTAssertNil(store.proof(now.id).conditionsNotes)
+        XCTAssertEqual(store.file.status(of: now), .ready, "given for the notes as they are now")
+        store.adoptOldTicks(for: [now])
+        XCTAssertEqual(store.proof(now.id).conditionsNotes, RidePlaceProof.notesHash(now.notes))
+        let stored = try String(contentsOf: directory.appendingPathComponent("ride-proofs.json"), encoding: .utf8)
+        XCTAssertTrue(stored.contains(RidePlaceProof.notesHash(now.notes)), "the hash is written down")
+        // Once: later notes no longer match it.
+        let later = place(now.id, notes: "Closed for nesting season")
+        XCTAssertEqual(RideProofStore(directory: directory).file.status(of: later), .partial)
+    }
+
+    // MARK: one picture at a time
+
+    func testAttachLoadsOnePictureAtATimeAndGoesOnAfterAFailure() async {
+        let store = RideProofStore(directory: directory)
+        var loaded: [Int] = []
+        var seen: [RideProofReading?] = []
+        await store.attach(["a", "b", "c", "d"], to: "p") { index in
+            // The one before is already thumbnailed and stored when the next is asked for.
+            XCTAssertEqual(store.proof("p").photos.count, loaded.filter { $0 != 1 && $0 != 2 }.count)
+            loaded.append(index); seen.append(store.reading["p"])
+            switch index {
+            case 1: return nil                      // the library could not give it
+            case 2: return Data("broken".utf8)      // not a picture
+            default: return rideProofJPEG()
+            }
+        }
+        XCTAssertEqual(loaded, [0, 1, 2, 3])
+        XCTAssertEqual(seen.map { $0?.number }, [1, 2, 3, 4])
+        XCTAssertEqual(seen.map { $0?.total }, [4, 4, 4, 4])
+        XCTAssertEqual(store.proof("p").photos.map(\.assetID), ["a", "d"])
+        XCTAssertNotNil(store.error)
+        XCTAssertTrue(store.attaching.isEmpty)
+        XCTAssertNil(store.reading["p"])
+        // An asset already attached is skipped without loading it.
+        loaded = []
+        await store.attach(["a", "e"], to: "p") { index in loaded.append(index); return rideProofJPEG() }
+        XCTAssertEqual(loaded, [1])
     }
 }

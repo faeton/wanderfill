@@ -1,5 +1,6 @@
 #if DEBUG
 import CoreLocation
+import CryptoKit
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -25,7 +26,7 @@ struct RideProofFile: Codable, Equatable {
     }
 
     func proof(_ placeID: String) -> RidePlaceProof { places[placeID] ?? RidePlaceProof() }
-    func status(of place: RidePlace) -> RideProofStatus { proof(place.id).status }
+    func status(of place: RidePlace) -> RideProofStatus { proof(place.id).status(notes: place.notes) }
     /// Over the stop's arrival points; an area or event label asks for no proof.
     func status(of stop: RideStop) -> RideProofStatus {
         let statuses = stop.places.filter { !$0.isReference }.map { status(of: $0) }
@@ -39,22 +40,42 @@ struct RidePlaceProof: Codable, Equatable {
     var photos: [RideProofPhoto] = []
     var conditionsDone = false
     var conditionsAt: Date?
+    /// What the tick was given against: `notesHash` of the place's notes at that moment.
+    /// Nil in a file from before it was kept, read as given for the notes as they are now.
+    var conditionsNotes: String?
 
     init() {}
-    private enum CodingKeys: String, CodingKey { case photos, conditionsDone, conditionsAt }
+    private enum CodingKeys: String, CodingKey { case photos, conditionsDone, conditionsAt, conditionsNotes }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         photos = try values.decodeIfPresent([RideProofPhoto].self, forKey: .photos) ?? []
         conditionsDone = try values.decodeIfPresent(Bool.self, forKey: .conditionsDone) ?? false
         conditionsAt = try values.decodeIfPresent(Date.self, forKey: .conditionsAt)
+        conditionsNotes = try values.decodeIfPresent(String.self, forKey: .conditionsNotes)
     }
-    /// Ready is a picture and the tick, both. Either alone is partial. Never a visit.
-    var status: RideProofStatus {
-        switch (photos.isEmpty, conditionsDone) {
+    /// The tick, for these notes: one given against other notes (a revised import) is not.
+    func ticked(notes: String) -> Bool {
+        conditionsDone && (conditionsNotes == nil || conditionsNotes == Self.notesHash(notes))
+    }
+    /// A tick that was given against notes that have since changed.
+    func tickedOtherNotes(notes: String) -> Bool {
+        conditionsDone && conditionsNotes != nil && conditionsNotes != Self.notesHash(notes)
+    }
+    /// Ready is a picture and the tick for these notes, both. Either alone is partial. Never a visit.
+    func status(notes: String) -> RideProofStatus {
+        switch (photos.isEmpty, ticked(notes: notes)) {
         case (false, true): .ready
         case (true, false): .none
         default: .partial
         }
+    }
+}
+
+extension RidePlaceProof {
+    /// The notes as the replan compares them (`RidePlanDiff.normalizedNotes`: no stop number,
+    /// no day markers, no spacing), hashed, so a reorder does not unsettle a tick.
+    static func notesHash(_ notes: String) -> String {
+        SHA256.hash(data: Data(RidePlanDiff.normalizedNotes(notes).utf8)).map { String(format: "%02x", $0) }.joined()
     }
 }
 
@@ -216,6 +237,12 @@ struct RideProofMetadata: Equatable, Sendable {
     }
 }
 
+/// "Reading 3 of 10" while pictures are attached.
+struct RideProofReading: Equatable {
+    let number: Int
+    let total: Int
+}
+
 /// The photo the owner asked to remove, held here so a fold keeps the question open.
 struct RideProofRemoval: Equatable {
     let placeID: String
@@ -230,6 +257,8 @@ struct RideProofRemoval: Equatable {
     @Published var removal: RideProofRemoval?
     /// Places whose pictures are being read.
     @Published private(set) var attaching: Set<String> = []
+    /// Which picture of how many is being read, per place, while attaching.
+    @Published private(set) var reading: [String: RideProofReading] = [:]
     let directory: URL
     private let now: () -> Date
 
@@ -268,20 +297,30 @@ struct RideProofRemoval: Equatable {
         }
         return add(metadata: metadata, thumbnail: thumbnail, assetID: assetID, to: placeID)
     }
-    /// The same, reading the pictures off the main thread first.
+    /// Pictures already in memory (the tests' and the simulator feed's), one by one.
     func attach(_ pictures: [(data: Data, assetID: String?)], to placeID: String) async {
+        await attach(pictures.map(\.assetID), to: placeID) { pictures[$0].data }
+    }
+    /// Attaches pictures one at a time, in order: each is loaded, read, thumbnailed and let
+    /// go before the next is loaded, so ten large originals are never in memory together.
+    /// `load` returns a picture's bytes, or nil when the library could not give them; a
+    /// picture that fails is reported and the rest go on.
+    func attach(_ assetIDs: [String?], to placeID: String, load: (Int) async -> Data?) async {
         attaching.insert(placeID)
-        defer { attaching.remove(placeID) }
-        for picture in pictures {
-            if let assetID = picture.assetID, proof(placeID).photos.contains(where: { $0.assetID == assetID }) { continue }
-            let data = picture.data
+        defer { attaching.remove(placeID); reading[placeID] = nil }
+        for (index, assetID) in assetIDs.enumerated() {
+            reading[placeID] = RideProofReading(number: index + 1, total: assetIDs.count)
+            if let assetID, proof(placeID).photos.contains(where: { $0.assetID == assetID }) { continue }
+            guard let data = await load(index) else {
+                error = "A picture was not available from the library, so it was not attached."; continue
+            }
             let read = await Task.detached(priority: .userInitiated) {
                 (RideProofMetadata.read(data), RideProofMetadata.thumbnail(data))
             }.value
             guard let metadata = read.0, let thumbnail = read.1 else {
                 error = "A picture could not be read, so it was not attached."; continue
             }
-            add(metadata: metadata, thumbnail: thumbnail, assetID: picture.assetID, to: placeID)
+            add(metadata: metadata, thumbnail: thumbnail, assetID: assetID, to: placeID)
         }
     }
     @discardableResult
@@ -306,11 +345,23 @@ struct RideProofRemoval: Equatable {
     }
 
     /// The owner's own tick that the place's notes were followed. It never touches Done.
-    func setConditions(_ done: Bool, for placeID: String) {
+    /// The owner's own tick that the place's notes were followed, kept with the notes it was
+    /// given against. It never touches Done.
+    func setConditions(_ done: Bool, for place: RidePlace) {
         var next = file
-        next.places[placeID, default: RidePlaceProof()].conditionsDone = done
-        next.places[placeID, default: RidePlaceProof()].conditionsAt = done ? now() : nil
+        next.places[place.id, default: RidePlaceProof()].conditionsDone = done
+        next.places[place.id, default: RidePlaceProof()].conditionsAt = done ? now() : nil
+        next.places[place.id, default: RidePlaceProof()].conditionsNotes = done ? RidePlaceProof.notesHash(place.notes) : nil
         save(next)
+    }
+    /// A tick from a file written before the notes were kept with it counts once for the
+    /// notes as they are now, and from then on for those notes only.
+    func adoptOldTicks(for places: [RidePlace]) {
+        var next = file
+        for place in places where next.places[place.id]?.conditionsDone == true && next.places[place.id]?.conditionsNotes == nil {
+            next.places[place.id]?.conditionsNotes = RidePlaceProof.notesHash(place.notes)
+        }
+        if next != file { save(next) }
     }
 
     @discardableResult

@@ -13,6 +13,9 @@ struct RideProofBadge: View {
     }
 
     var body: some View {
+        Group { label }.onAppear(perform: adopt)
+    }
+    @ViewBuilder private var label: some View {
         switch store.file.status(of: stop) {
         case .ready:
             Label("Proof ready", systemImage: "checkmark.seal.fill")
@@ -28,5 +31,7 @@ struct RideProofBadge: View {
             EmptyView()
         }
     }
+    // An old tick counts for the notes as they are when it is first seen (RideProofStore).
+    private func adopt() { store.adoptOldTicks(for: stop.places.filter { !$0.isReference }) }
 }
 #endif

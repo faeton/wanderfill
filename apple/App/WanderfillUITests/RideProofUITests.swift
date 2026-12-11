@@ -9,6 +9,7 @@ import XCTest
 @MainActor final class RideProofUITests: XCTestCase {
     private let app = XCUIApplication()
     private let place = "nm:68:999"
+    private let tripID = UUID().uuidString
     private var ready: XCUIElement { app.descendants(matching: .any)["ride.proof.ready.\(place)"] }
 
     private func prepare(feed: Bool = false, largestText: Bool = false) throws {
@@ -27,7 +28,7 @@ import XCTest
         if largestText {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         }
-        app.launchEnvironment["RIDE_TEST_ID"] = UUID().uuidString
+        app.launchEnvironment["RIDE_TEST_ID"] = tripID
         app.launchEnvironment["RIDE_TEST_KML"] = """
         <kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Test ride</name>
         <Placemark><name>Test stop</name><description>Test (серия 68), id 999
@@ -105,6 +106,46 @@ import XCTest
         tapSwitch(toggle)
         XCTAssertTrue(reveal(ready).exists)
         capture("Proof ready at the largest text size")
+    }
+
+    /// A revised import with other access notes for the same place: the pictures stay, the
+    /// tick is no longer given, the state and the badge fall back, and ticking again holds.
+    func testChangedNotesTakeTheTickBack() throws {
+        try prepare(feed: true)
+        openStop()
+        reveal(app.buttons["ride.proof.feed.\(place)"]).tap()
+        XCTAssertTrue(app.images.matching(identifier: "ride.proof.photo").element(boundBy: 1).waitForExistence(timeout: 20))
+        tickAndCheckReady()
+        app.terminate()
+        app.launchEnvironment["RIDE_TEST_REVISION"] = """
+        <kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Test ride</name>
+        <Placemark><name>Test stop</name><description>Test (серия 68), id 999
+        Guide required; book at the ranger post the day before.
+        остановка 1 из 1</description><Point><coordinates>-109.4,-27.1,0</coordinates></Point></Placemark>
+        </Document></kml>
+        """
+        app.launch()
+        let save = app.buttons["ride.preview.save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 15))
+        save.tap()
+        XCTAssertTrue(app.buttons["ride.stop.1"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["ride.stop.1"].label.contains("Proof partial"), app.buttons["ride.stop.1"].label)
+        openStop()
+        let changed = reveal(app.descendants(matching: .any)["ride.proof.notesChanged.\(place)"])
+        XCTAssertTrue(changed.exists)
+        XCTAssertTrue(changed.label.hasPrefix("The notes changed since you ticked them ("), changed.label)
+        let toggle = app.switches["ride.proof.conditions.\(place)"]
+        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertTrue(reveal(app.descendants(matching: .any)["ride.proof.partial.\(place)"]).exists)
+        XCTAssertFalse(ready.exists)
+        // The pictures stay: the row's "Proof partial" needs one (a stale tick alone is no proof),
+        // and the list keeps at least the nearer row in its hierarchy.
+        XCTAssertGreaterThanOrEqual(app.images.matching(identifier: "ride.proof.photo").count, 1)
+        capture("Notes changed since the tick")
+        tapSwitch(reveal(toggle))
+        XCTAssertTrue(ready.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["ride.proof.notesChanged.\(place)"].exists)
+        capture("Ticked again for the new notes")
     }
 
     private func checkBothAttached() {
