@@ -20,6 +20,11 @@ enum RideEvent {
     case gpsFailed(String)
     /// A proximity alert was handed to iOS. `distances` is metres, in the order of `stops`.
     case alertSent(stops: [String], distances: [Double], accuracy: Double)
+    /// An arrival or leaving alert was handed to iOS (the approach is `alertSent`).
+    /// `distances` is metres, in the order of `stops`.
+    case followUpSent(kind: RideAlertKind, stops: [String], distances: [Double], accuracy: Double)
+    /// The owner tapped Done or Later on a trip alert; `progressChanged` follows.
+    case alertAnswered(stop: String, to: RideProgress)
     /// iOS refused the alert, or notifications were off.
     case alertFailed(stops: [String])
     /// The owner changed a stop's state. `distance` is to the stop at that moment, when a
