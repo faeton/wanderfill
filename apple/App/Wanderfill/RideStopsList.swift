@@ -56,6 +56,7 @@ struct RideStopsList: View {
                 Text(stop.name).foregroundStyle(.primary)
                 Text(stop.isReference ? "Area / event label · no alert" : model.progress(stop).rawValue)
                     .font(.caption).foregroundStyle(.secondary)
+                RideProofBadge(model: model, stop: stop)
                 if model.selectedDay.isEmpty { Text(model.dayTitle(model.day(for: stop))).font(.caption).foregroundStyle(.secondary) }
                 if let fix = model.fix {
                     Text(stop.distance(from: fix).formatted(.number.precision(.fractionLength(0))) + " m away")
