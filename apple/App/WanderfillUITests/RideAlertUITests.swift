@@ -71,8 +71,10 @@ import XCTest
         capture("Alert options row")
         row.tap()
         XCTAssertTrue(app.switches["ride.alert.leaving"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["ride.alert.timeSensitive"].exists)
         capture("Alert options sheet")
+        // Under the switches: below the fold of a medium sheet on the folded Duo.
+        if !app.staticTexts["ride.alert.timeSensitive"].exists { app.swipeUp() }
+        XCTAssertTrue(app.staticTexts["ride.alert.timeSensitive"].exists)
         app.swipeUp()
         capture("Alert options sheet, advice")
         app.buttons["ride.alert.close"].tap()

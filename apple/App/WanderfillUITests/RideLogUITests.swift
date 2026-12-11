@@ -68,7 +68,10 @@ import XCTest
         scroll(to: reason)
         XCTAssertTrue(reason.label.hasPrefix("No alert: The closest accepted fix was"), reason.label)
         XCTAssertTrue(reason.label.hasSuffix("the alert radius was 100 m."), reason.label)
-        XCTAssertTrue(app.staticTexts["ride.log.stop.1"].exists)
+        // Stop 1's row is above stop 2's; on a short list it can be scrolled out of view.
+        let first = app.staticTexts["ride.log.stop.1"]
+        for _ in 0..<6 where !(first.exists && first.isHittable) { RideUI.scrollList(app, up: false) }
+        XCTAssertTrue(first.exists)
         XCTAssertTrue(app.staticTexts["ride.log.facts.1"].label.hasPrefix("Alert "), app.staticTexts["ride.log.facts.1"].label)
         XCTAssertFalse(app.staticTexts["ride.log.reason.1"].exists)
         XCTAssertFalse(app.staticTexts["ride.log.stop.3"].exists)
