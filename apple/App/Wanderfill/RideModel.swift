@@ -88,13 +88,14 @@ import Foundation
         return RidePlan(title: plan.title, notes: plan.notes, places: plan.places.filter { ids.contains($0.id) },
                         routes: plan.routes, polygons: plan.polygons, routeNotes: plan.routeNotes, warnings: plan.warnings)
     }
-    private var dayFormatter: DateFormatter {
+    /// One formatter for the model's life: `day(for:)` runs for every stop at every fix.
+    private let dayFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = .current; formatter.dateFormat = "yyyy-MM-dd"
+        formatter.timeZone = .autoupdatingCurrent; formatter.dateFormat = "yyyy-MM-dd"
         return formatter
-    }
+    }()
     private func dayKey(_ date: Date) -> String { dayFormatter.string(from: date) }
     func dayTitle(_ day: String) -> String {
         if day.isEmpty { return "All" }
@@ -103,8 +104,9 @@ import Foundation
         return dayFormatter.date(from: day)?.formatted(.dateTime.month(.abbreviated).day()) ?? day
     }
     /// The owner's assignment, else the file's day marker, else the first day.
-    func day(for stop: RideStop) -> String {
-        saved.days[stop.id] ?? stop.fileDay.map { tripDays[$0 - 1] } ?? tripDays[0]
+    func day(for stop: RideStop) -> String { day(for: stop, in: tripDays) }
+    private func day(for stop: RideStop, in days: [String]) -> String {
+        saved.days[stop.id] ?? stop.fileDay.map { days[$0 - 1] } ?? days[0]
     }
     func selectDay(_ day: String) {
         guard !running, day.isEmpty || tripDays.contains(day) else { return }
@@ -282,21 +284,33 @@ import Foundation
         }
     }
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        // Every fix of a batch, oldest first: iOS can hand over several at once after a
+        // pause, and a stop passed in the earlier ones must not be skipped.
+        for location in locations { take(location) }
+    }
+    private func take(_ location: CLLocation) {
         guard running else { return }
-        guard let location = locations.last, RideAlertGate.usable(location, now: now()) else {
-            if let location = locations.last {
-                tell(.fixRejected(accuracy: location.horizontalAccuracy,
-                                  age: now().timeIntervalSince(location.timestamp), coordinate: location.coordinate))
-            }
-            fix = nil; gpsStatus = "Waiting for accurate GPS"; return
+        let radius = saved.radius, days = tripDays
+        let eligible: (RideStop) -> Bool = { [self] in
+            day(for: $0, in: days) == activeDay && progress($0) == .pending
+        }
+        guard RideAlertGate.usable(location, now: now()) else {
+            tell(.fixRejected(accuracy: location.horizontalAccuracy,
+                              age: now().timeIntervalSince(location.timestamp), coordinate: location.coordinate))
+            fix = nil; gpsStatus = "Waiting for accurate GPS"
+            // Too rough to show a distance, yet it can still prove a stop is within the radius.
+            let certain = RideAlertGate.certainlyWithin(stops, at: location, radius: radius, now: now(),
+                                                        notified: saved.notified, eligible: eligible)
+            alerts.track = RideAlertGate.track(alerts.track, afterRough: location, stops: stops, radius: radius, now: now())
+            let due = certain.filter { !sending.contains("\(RideAlertKind.approach.rawValue):\($0.id)") }
+            if !due.isEmpty { send(.approach, for: due, at: location, radius: radius) }
+            return
         }
         fix = location; gpsStatus = "Trip active · GPS ±\(Int(location.horizontalAccuracy)) m"
         tell(.fixAccepted(location))
-        let radius = saved.radius
         let decision = RideAlertGate.decide(stops, at: location, radius: radius, switches: alerts.switches,
-                                            notified: saved.notified, records: alerts.records, track: alerts.track) {
-            day(for: $0) == activeDay && progress($0) == .pending
-        }
+                                            notified: saved.notified, records: alerts.records, track: alerts.track,
+                                            eligible: eligible)
         alerts.track = decision.track
         for kind in RideAlertKind.allCases {
             let due = decision[kind].filter { !sending.contains("\(kind.rawValue):\($0.id)") }
