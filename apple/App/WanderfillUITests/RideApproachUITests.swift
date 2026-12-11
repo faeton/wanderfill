@@ -73,7 +73,11 @@ import XCTest
         let control = app.buttons["ride.stop"].exists ? app.buttons["ride.stop"] : app.buttons["ride.start"]
         for _ in 0..<20 {
             if element.exists && element.isHittable && element.frame.maxY < control.frame.minY - 10 { return }
-            drag(from: 0.72, to: 0.62)
+            // On the stops list itself: a fixed fraction of the window can land on the trip
+            // controls, which do not scroll.
+            let list = app.collectionViews["ride.list"]
+            let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+            start.press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
         }
     }
     /// A drag inside the window, from and to fractions of its height: a list under a map

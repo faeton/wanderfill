@@ -200,6 +200,56 @@ import XCTest
         print(rows.joined(separator: "\n"))
     }
 
+    // MARK: the other lanes' screens, in the layout: alert options, a stop's approach and
+    // proof, the revised-plan preview, the trip log; default text and Accessibility L
+
+    func testOtherLanesScreensInEachShape() throws {
+        let revised = RideFixture.kml.replacingOccurrences(of: "Old fishermen's chapel and its bell",
+                                                            with: "Old fishermen's chapel, its bell and the boat shed")
+        for shape in shapes() {
+            for size in [nil, "UICTContentSizeCategoryAccessibilityL"] {
+                let tag = size == nil ? "" : ", Accessibility L"
+                RideUI.launch(app, shape, RideLaunch(textSize: size))
+                waitForTrip()
+                // Alert options: at accessibility sizes the row is a section of the list.
+                let options = app.buttons["ride.alertOptions"]
+                for _ in 0..<10 where !(options.exists && options.isHittable) { app.collectionViews["ride.list"].swipeUp() }
+                if options.waitForExistence(timeout: 5) {
+                    options.tap()
+                    XCTAssertTrue(app.buttons["ride.alert.close"].waitForExistence(timeout: 5), "\(shape)\(tag): alert options open")
+                    RideUI.shot(shape, "alert options\(tag)", in: self)
+                    app.buttons["ride.alert.close"].tap()
+                } else { XCTFail("\(shape)\(tag): no alert options row") }
+                // A stop's detail, scrolled to its approach and proof sections.
+                let row = app.buttons["ride.stop.2"]
+                for _ in 0..<12 where !(row.exists && row.isHittable) { app.collectionViews["ride.list"].swipeDown() }
+                row.tap()
+                XCTAssertTrue(app.segmentedControls["ride.progress"].waitForExistence(timeout: 5), "\(shape)\(tag)")
+                RideUI.shot(shape, "stop 2 detail, top\(tag)", in: self)
+                // Up the sheet (or the column): a drag on the progress control's level and below.
+                let progress = app.segmentedControls["ride.progress"]
+                for _ in 0..<3 {
+                    let from = progress.exists ? progress.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 4))
+                                               : app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+                    from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -260)))
+                }
+                RideUI.shot(shape, "stop 2 detail, approach and proof\(tag)", in: self)
+                if app.buttons["ride.closeDetail"].exists { app.buttons["ride.closeDetail"].tap() }
+                else if app.navigationBars.buttons.firstMatch.exists { app.navigationBars.buttons.firstMatch.tap() }
+                // The trip log, at the end of the list.
+                let log = app.staticTexts["ride.log"]
+                for _ in 0..<12 where !(log.exists && log.isHittable) { app.collectionViews["ride.list"].swipeUp() }
+                app.collectionViews["ride.list"].swipeUp()
+                RideUI.shot(shape, "trip log section\(tag)", in: self)
+            }
+            // A revised plan's preview over a saved trip.
+            RideUI.launch(app, shape, RideLaunch(preview: revised))
+            XCTAssertTrue(app.buttons["ride.preview.save"].waitForExistence(timeout: 20), "\(shape)")
+            RideUI.shot(shape, "revised-plan preview", in: self)
+            try look(shape, "revised-plan preview")
+        }
+    }
+
     // MARK: the Explore map's photo card (the photo lane's), placed in each shape
 
     /// The Map tab with the offline base (no tiles fetched), the photo button and its card:
@@ -275,7 +325,11 @@ import XCTest
             RideUI.shot(shape, "after pan, pinch and list scroll", in: self)
             // With a stop open, the map stays usable and the sheet (or column) stays.
             let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'ride.stop.'")).allElementsBoundByIndex
-            (rows.first(where: { $0.isHittable }) ?? rows[0]).tap()
+            // One wholly above the controls bar (the list runs on under it).
+            let bar = ["ride.start", "ride.enableNotifications", "ride.openSettings", "ride.stop"]
+                .map { app.buttons[$0] }.first(where: { $0.exists })?.frame.minY ?? .greatestFiniteMagnitude
+            (rows.first(where: { $0.isHittable && $0.frame.maxY < bar - 4 && ($0.frame.minY > map.frame.maxY || $0.frame.minX >= map.frame.maxX) })
+                ?? rows.first(where: { $0.isHittable }) ?? rows[0]).tap()
             XCTAssertTrue(app.segmentedControls["ride.progress"].waitForExistence(timeout: 5))
             let v3 = map.value as? String ?? ""
             let free = map.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3))
