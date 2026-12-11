@@ -161,6 +161,49 @@ private let stopC = RideLogStop(id: "c", order: 3, name: "Third \"quoted\"", day
         XCTAssertEqual(summary.sessions.count, 1)
     }
 
+    func testARotationInTheMiddleOfATripContinuesItEvenInTheNewerFileAlone() throws {
+        let log = makeLog(rotateBytes: 2_500)
+        log.record(.sessionStarted(day: "2026-12-10", radius: 100, pending: 2), at: at(0))
+        for index in 0..<40 { fix(log, -27.2 - Double(index) * 0.001, at: Double(index) * 20 + 1) }
+        log.record(.progressChanged(stop: "b", to: .done, distance: 900, accuracy: 5), at: at(900))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: log.oldFileURL.path))
+        let current = try lines()
+        XCTAssertEqual(current.first?["rotated"] as? Bool, true)
+        let continued = try XCTUnwrap(current.first { $0["e"] as? String == "sessionContinued" })
+        XCTAssertEqual(continued["day"] as? String, "2026-12-10")
+        XCTAssertEqual(continued["hadFix"] as? Bool, true)
+        XCTAssertEqual(continued["batteryStart"] as? Int, 80)
+        XCTAssertEqual(current[2]["e"] as? String, "plan")
+        for files in [[log.fileURL], log.files] {
+            let summary = RideLogSummary.make(lines: RideLog.lines(in: files), radius: 100)
+            XCTAssertEqual(summary.sessions.count, 1)
+            XCTAssertEqual(summary.sessions[0].start, at(0))
+            XCTAssertEqual(summary.sessions[0].batteryStart, 80)
+            let reason = try XCTUnwrap(summary.stops.first { $0.id == "b" }?.reason)
+            XCTAssertTrue(reason.hasPrefix("The closest accepted fix was"), reason)
+        }
+    }
+
+    func testACharacterTornInTheMiddleSpoilsOnlyItsOwnLine() throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appendingPathComponent(RideLog.fileName)
+        let good = #"{"t":"2026-12-10T09:00:00.000+00:00","e":"sessionStarted","day":"2026-12-10","radius":100}"#
+        let cyrillic = Data(#"{"t":"2026-12-10T09:01:00.000+00:00","e":"dayAssigned","stop":"a","name":"Северный"#.utf8)
+        var bytes = Data((good + "\n").utf8)
+        bytes.append(cyrillic.prefix(cyrillic.count - 1))       // the last letter cut in half
+        bytes.append(Data("\n".utf8))
+        bytes.append(Data(#"{"t":"2026-12-10T09:02:00.000+00:00","e":"sessionStopped","reason":"stop"}"#.utf8))
+        bytes.append(Data("\n".utf8))
+        try bytes.write(to: url)
+        XCTAssertNil(try? String(contentsOf: url, encoding: .utf8))
+        let read = RideLog.lines(in: [url])
+        XCTAssertEqual(read.count, 3)
+        let summary = RideLogSummary.make(lines: read, radius: 100)
+        XCTAssertEqual(summary.unreadable, 1)
+        XCTAssertEqual(summary.sessions.count, 1)
+        XCTAssertNotNil(summary.sessions[0].stop)
+    }
+
     func testRotationKeepsOneOldFile() throws {
         let log = makeLog(rotateBytes: 1_500)
         for index in 0..<60 { log.record(.dayAssigned(stop: "a", day: "2026-12-1\(index % 2)"), at: at(Double(index))) }
@@ -486,6 +529,63 @@ final class RideLogSummaryTests: XCTestCase {
     func testOnlyTheLastMarkCountsAndLaterHasNoReason() {
         let later = line("09:40:00", "progress", #""stop":"b","to":"later","running":true"#)
         XCTAssertNil(reason([start(), plan, fix("09:01:00"), done("09:35:00", "b"), approach("09:35:00", "b", closest: 400), later]))
+    }
+
+    func testFollowUpsCountAsAlertsAndRepeatsAreCountedPerKind() {
+        let lines = [
+            start(), plan, fix("09:01:00"),
+            line("09:05:00", "alert", #""stops":["a"],"names":["First"],"dist":[78],"acc":5"#),
+            line("09:06:00", "followUp", #""kind":"arrival","stops":["a"],"dist":[21],"acc":5"#),
+            line("09:06:30", "followUp", #""kind":"arrival","stops":["a"],"dist":[19],"acc":5"#),
+            line("09:07:00", "alertAnswered", #""stop":"a","to":"done""#),
+            done("09:07:00", "a", dist: 12), approach("09:07:00", "a", closest: 8),
+            // b: an approach, To go, then another approach: not a repeat.
+            line("09:10:00", "alert", #""stops":["b"],"dist":[90],"acc":5"#),
+            line("09:11:00", "progress", #""stop":"b","to":"pending","running":true"#),
+            line("09:12:00", "alert", #""stops":["b"],"dist":[95],"acc":5"#),
+            // d: only a leaving alert, then Done in the list.
+            line("09:20:00", "followUp", #""kind":"leaving","stops":["d"],"names":["Fourth"],"dist":[260],"acc":5"#),
+            done("09:30:00", "d", dist: 400), approach("09:30:00", "d", closest: 30),
+        ]
+        let summary = RideLogSummary.make(lines: lines, radius: 100)
+        let a = summary.stops.first { $0.id == "a" }!, b = summary.stops.first { $0.id == "b" }!
+        let d = summary.stops.first { $0.id == "d" }!
+        XCTAssertNil(a.reason); XCTAssertNil(d.reason)
+        XCTAssertEqual(a.repeats, ["arrival": 2])
+        XCTAssertTrue(b.repeats.isEmpty)
+        XCTAssertEqual(summary.alerts, 6)
+        XCTAssertEqual(summary.alertLine, "6 alerts; repeated: stop 1 arrival ×2")
+        let clock: (Date) -> String = { date in
+            let formatter = DateFormatter(); formatter.dateFormat = "HH:mm"
+            formatter.timeZone = TimeZone(secondsFromGMT: 7200); return formatter.string(from: date)
+        }
+        XCTAssertEqual(a.facts(time: clock), "Approach 09:05 at 78 m · Arrival 09:06 at 21 m · Arrival 09:06 at 19 m"
+                       + " · Done 09:07 at 12 m, from the alert · closest accepted fix 8 m")
+        XCTAssertEqual(d.facts(time: clock), "Leaving 09:20 at 260 m · Done 09:30 at 400 m · closest accepted fix 30 m")
+    }
+
+    func testAnAlertAnyTimeInTheLinesReadMeansNoReason() {
+        // Done first, then an arrival alert later the same day: the stop had an alert.
+        XCTAssertNil(reason([start(), plan, fix("09:01:00"), done("09:35:00", "b"), approach("09:35:00", "b", closest: 300),
+                             line("09:40:00", "followUp", #""kind":"arrival","stops":["b"],"dist":[15],"acc":5"#)]))
+    }
+
+    func testARotatedOpenDoesNotEndTheTripAndAContinuationOpensIt() {
+        let rotated = line("09:20:00", "logOpened", #""v":1,"rotated":true"#)
+        XCTAssertEqual(reason([start(), plan, fix("09:01:00"), rotated, done("09:35:00", "b"), approach("09:35:00", "b", closest: 130)]),
+                       "The closest accepted fix was 130 m from it; the alert radius was 100 m.")
+        let continued = line("09:20:00", "sessionContinued",
+                             #""day":"2026-12-10","radius":50,"started":"2026-12-10T09:00:00.000+02:00","app":"foreground","hadFix":true,"batteryStart":90"#)
+        let newer = [rotated, continued, plan, done("09:35:00", "b"), approach("09:35:00", "b", closest: 130),
+                     line("10:00:00", "sessionStopped", #""reason":"stop""#)]
+        let summary = RideLogSummary.make(lines: newer, radius: 100)
+        XCTAssertEqual(summary.sessions.count, 1)
+        XCTAssertEqual(summary.sessions[0].duration, 3600)
+        XCTAssertEqual(summary.sessions[0].batteryStart, 90)
+        XCTAssertEqual(summary.stops.first { $0.id == "b" }?.reason,
+                       "The closest accepted fix was 130 m from it; the alert radius was 50 m.")
+        // With the older file too, the continuation adds nothing.
+        XCTAssertEqual(RideLogSummary.make(lines: [start(), plan, fix("09:01:00")] + newer, radius: 100).sessions.count, 1)
     }
 
     func testDayFilterAndUnreadableLines() {
