@@ -230,15 +230,17 @@ import XCTest
     /// does with its swipes; true when the first stop's row is clear of the controls.
     private func scrollToRow() -> Bool {
         let row = app.buttons["ride.stop.1"]
-        let controls = app.buttons["ride.start"]
-        let list = app.collectionViews.firstMatch
-        func clear() -> Bool { row.exists && row.isHittable && row.frame.maxY < controls.frame.minY - 15 }
+        let list = app.collectionViews["ride.list"]
+        // The controls bar's top: Start, or what stands in its place (Turn on alerts, Settings).
+        func barTop() -> CGFloat {
+            ["ride.start", "ride.enableNotifications", "ride.openSettings", "ride.stop"]
+                .map { app.buttons[$0] }.first(where: { $0.exists })?.frame.minY ?? list.frame.maxY
+        }
+        func clear() -> Bool { row.exists && row.isHittable && row.frame.maxY < barTop() - 15 }
         for _ in 0..<6 where !clear() {
-            let top = list.frame.minY, bottom = min(controls.frame.minY, list.frame.maxY)
-            guard bottom - top > 60 else { break }
-            let origin = list.coordinate(withNormalizedOffset: .zero)
-            origin.withOffset(CGVector(dx: 200, dy: bottom - top - 15))
-                .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: 200, dy: 15)))
+            guard min(barTop(), list.frame.maxY) - list.frame.minY > 60 else { break }
+            // Toward the row: back up when it is above the list's top, on down otherwise.
+            RideUI.scrollList(app, up: !(row.exists && row.frame.minY < list.frame.minY))
         }
         return clear()
     }
@@ -248,8 +250,7 @@ import XCTest
         let window = app.windows.firstMatch
         for _ in 0..<8 {
             // Above the sheet's navigation bar or under it (hittable, but a tap lands on the bar): back down.
-            let close = app.buttons["ride.closeDetail"]
-            let top = close.exists ? close.frame.maxY + 8 : window.frame.minY
+            let top = sheetTop()
             if element.exists && element.frame.minY < top {
                 window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
                     .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)))
@@ -262,6 +263,15 @@ import XCTest
                 .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
         }
         return element
+    }
+    /// Where the stop sheet's content starts being tappable: below its navigation bar
+    /// ("Stop N", with Close, where the chrome is on top), else below its grabber (the folded
+    /// Duo: no bar there, Close is in the system column, and a scrolled sheet has no bar).
+    private func sheetTop() -> CGFloat {
+        let bar = app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'Stop '")).firstMatch
+        if bar.exists { return bar.frame.maxY + 8 }
+        let grabber = app.buttons["Sheet Grabber"]
+        return grabber.exists ? grabber.frame.maxY + 8 : app.windows.firstMatch.frame.minY
     }
     private func capture(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
