@@ -46,7 +46,7 @@ import XCTest
     func testRevisedPlanKeepsDoneAndDayOnSaveAndCancelChangesNothing() throws {
         let id = UUID().uuidString
         launch(id: id)
-        XCTAssertTrue(app.staticTexts["3 places · 3 stops"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.segmentedControls["ride.day"].waitForExistence(timeout: 15))
         openStop(1); app.segmentedControls["ride.progress"].buttons["Done"].tap(); app.buttons["Close"].tap()
         openStop(2); app.segmentedControls["ride.assignDay"].buttons["Tomorrow"].tap(); app.buttons["Close"].tap()
         app.terminate()
@@ -67,7 +67,7 @@ import XCTest
         capture("Revised plan preview, scrolled")
         app.buttons["ride.preview.save"].tap()
 
-        XCTAssertTrue(app.staticTexts["3 places · 3 stops"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.segmentedControls["ride.day"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["ride.stop.1"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["ride.stop.1"].label.contains("Upper terrace viewpoint"))
         XCTAssertTrue(app.buttons["ride.stop.1"].label.contains("Done"))
@@ -87,7 +87,7 @@ import XCTest
         app.terminate()
 
         launch(id: id)
-        XCTAssertTrue(app.staticTexts["3 places · 3 stops"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.segmentedControls["ride.day"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["ride.stop.1"].label.contains("Done"))
         app.segmentedControls["ride.day"].buttons["Tomorrow"].tap()
         XCTAssertTrue(app.buttons["ride.stop.2"].waitForExistence(timeout: 5))
@@ -96,7 +96,7 @@ import XCTest
 
     func testPasteIntoThePreviewAndShareTheStatus() throws {
         launch(id: UUID().uuidString)
-        XCTAssertTrue(app.staticTexts["3 places · 3 stops"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.segmentedControls["ride.day"].waitForExistence(timeout: 15))
         UIPasteboard.general.string = "Here is the plan:\n```xml\n" + revision + "\n```"
         app.buttons["ride.fileMenu"].tap()
         capture("Trip file menu")

@@ -41,7 +41,7 @@ import XCTest
         XCUIDevice.shared.orientation = .portrait
         move(lat: southLat)
         app.launch()
-        XCTAssertTrue(app.staticTexts["1 places · 1 stops"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.segmentedControls["ride.day"].waitForExistence(timeout: 15))
     }
     override func tearDownWithError() throws {
         #if targetEnvironment(simulator)
@@ -73,7 +73,13 @@ import XCTest
         let control = app.buttons["ride.stop"].exists ? app.buttons["ride.stop"] : app.buttons["ride.start"]
         for _ in 0..<20 {
             if element.exists && element.isHittable && element.frame.maxY < control.frame.minY - 10 { return }
-            drag(from: 0.72, to: 0.62)
+            // On the stops list itself: a fixed fraction of the window can land on the trip
+            // controls, which do not scroll.
+            let list = app.collectionViews["ride.list"]
+            let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+            // Slowly and held at the end: no fling past a short list's visible part.
+            start.press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)),
+                        withVelocity: .slow, thenHoldForDuration: 0.3)
         }
     }
     /// A drag inside the window, from and to fractions of its height: a list under a map
@@ -88,7 +94,10 @@ import XCTest
         let control = app.buttons["ride.stop"].exists ? app.buttons["ride.stop"] : app.buttons["ride.start"]
         for _ in 0..<12 {
             if row.exists && row.isHittable && row.frame.maxY < control.frame.minY - 15 { break }
-            drag(from: 0.47, to: 0.74)
+            // Down the stops list itself (a fixed point of the window can be the map).
+            let list = app.collectionViews["ride.list"]
+            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1))
+                .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
         }
         row.tap()
         XCTAssertTrue(app.segmentedControls["ride.assignDay"].waitForExistence(timeout: 5))

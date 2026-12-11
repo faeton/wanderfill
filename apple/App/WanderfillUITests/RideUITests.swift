@@ -21,7 +21,8 @@ import XCTest
         XCUIDevice.shared.orientation = .portrait
         move(lat: -27.11)
         app.launch()
-        XCTAssertTrue(app.staticTexts["1 places · 1 stops"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.segmentedControls["ride.day"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["ride.stop.1"].waitForExistence(timeout: 5))
     }
     override func tearDownWithError() throws {
         #if targetEnvironment(simulator)
@@ -57,7 +58,10 @@ import XCTest
         app.segmentedControls["ride.progress"].buttons["Done"].tap()
         app.buttons["Close"].tap()
         app.buttons["ride.stop"].tap()
-        XCTAssertTrue(app.staticTexts["Trip stopped"].exists)
+        // Stop asks once (a pocket must not end the alerts).
+        XCTAssertTrue(RideUI.stopConfirm(app).waitForExistence(timeout: 5))
+        RideUI.stopConfirm(app).tap()
+        XCTAssertTrue(app.staticTexts["Trip stopped"].waitForExistence(timeout: 5))
         app.terminate(); app.launch()
         XCTAssertTrue(app.staticTexts["Done"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Trip stopped"].exists)

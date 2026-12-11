@@ -168,8 +168,9 @@ import XCTest
         XCTAssertTrue(reveal(app.descendants(matching: .any)["ride.proof.footer"]).exists)
         capture("Proof ready")
         app.buttons["Close"].tap()
-        // Proof is not Done: the row still says To go.
-        XCTAssertTrue(app.buttons["ride.stop.1"].label.contains("To go"), app.buttons["ride.stop.1"].label)
+        // Proof is not Done: the row is still To go (a To go row carries no word; Done and Later do).
+        let rowLabel = app.buttons["ride.stop.1"].label
+        XCTAssertFalse(rowLabel.contains("Done") || rowLabel.contains("Later"), rowLabel)
         XCTAssertTrue(app.buttons["ride.stop.1"].label.contains("Proof ready"), app.buttons["ride.stop.1"].label)
         capture("Stop row with its proof badge")
     }

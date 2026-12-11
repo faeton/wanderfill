@@ -24,16 +24,31 @@ struct WanderfillApp: App {
         #endif
     }
 
+    #if DEBUG
+    private var debugRoot: some View {
+        RootView().environment(model)
+            .environmentObject(ride)
+            // A trip alert was opened: show Trips, where its stop's detail opens.
+            .onReceive(ride.alerts.opened) { model.tab = .trips }
+    }
+    #endif
+
     var body: some Scene {
         WindowGroup {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-nearbyProbe") {
                 NearbyProbe()
             } else {
-                RootView().environment(model)
-                    .environmentObject(ride)
-                    // A trip alert was opened: show Trips, where its stop's detail opens.
-                    .onReceive(ride.alerts.opened) { model.tab = .trips }
+                #if targetEnvironment(simulator)
+                if let posture = Posture.launch {
+                    // The posture harness (Posture.swift): the same root in an emulated screen.
+                    PostureHost(posture: posture) { AnyView(debugRoot) }
+                } else {
+                    debugRoot
+                }
+                #else
+                debugRoot
+                #endif
             }
             #else
             RootView().environment(model)

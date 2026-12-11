@@ -29,6 +29,10 @@ import Foundation
     @Published private(set) var useFileDays = false
     @Published var cameraRequest = 0
     @Published var showPosition = false
+    /// Where the map was looking: a fold makes a new map, which opens here. Not published.
+    var mapCamera: RideCamera?
+    /// The first stop in view in the list, by id: a fold makes a new list, which opens here.
+    var listAnchor: String?
     @Published private(set) var mapRevision = UUID()
     let notifications: ProbeNotifications
     /// The follow-up alerts' switches and history (`RideNotifications.swift`).
@@ -130,6 +134,22 @@ import Foundation
         }
         persist(); mapRevision = UUID()
     }
+    /// The other trip day's unfinished stops (not Done), which `moveUnfinished(to:)` would bring.
+    func unfinished(notOn day: String) -> [RideStop] {
+        stops.filter { self.day(for: $0) != day && progress($0) != .done }
+    }
+    /// Brings the other day's unfinished stops to `day`: the owner's tap on a day that has
+    /// nothing left (the morning after a first day). Done stops stay where they were.
+    func moveUnfinished(to day: String) {
+        guard !running, tripDays.contains(day) else { return }
+        for stop in unfinished(notOn: day) {
+            saved.days[stop.id] = day
+            saved.notified.remove(stop.id)
+            if progress(stop) == .later { saved.progress[stop.id] = .pending }
+            tell(.dayAssigned(stop: stop.id, day: day))
+        }
+        persist(); mapRevision = UUID()
+    }
     private func initializeDays() {
         if saved.firstDay == nil { saved.firstDay = dayKey(now()); persist() }
         let today = dayKey(now())
@@ -153,6 +173,15 @@ import Foundation
                !FileManager.default.fileExists(atPath: directory.appendingPathComponent("ride.kml").path),
                let fixture = ProcessInfo.processInfo.environment["RIDE_TEST_KML"] {
                 try prepareImport(Data(fixture.utf8)); confirmImport()
+                // A saved state to start from (yesterday's first day, stops already Done).
+                if let state = ProcessInfo.processInfo.environment["RIDE_TEST_STATE"] {
+                    try Data(state.utf8).write(to: directory.appendingPathComponent("ride-state.json"), options: .atomic)
+                }
+            }
+            // A KML chosen for import, as if picked in Files: opens the import preview.
+            if ProcessInfo.processInfo.arguments.contains("-rideUITest"),
+               let chosen = ProcessInfo.processInfo.environment["RIDE_TEST_PREVIEW_KML"] {
+                try prepareImport(Data(chosen.utf8))
             }
             // A revised file to preview over the trip already there (the Files picker cannot
             // be driven by a test). Only previewed: the test chooses Save or Cancel.
@@ -249,7 +278,7 @@ import Foundation
         }
     }
     private func adopt(_ preview: RidePlan) {
-        plan = preview; selectedID = nil; showPosition = false; cameraRequest += 1
+        plan = preview; selectedID = nil; showPosition = false; cameraRequest += 1; mapCamera = nil
         initializeDays()
         mapRevision = UUID()
         self.preview = nil; previewData = nil; importDiff = nil; useFileDays = false

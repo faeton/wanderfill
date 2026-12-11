@@ -39,7 +39,7 @@ import XCTest
         XCUIDevice.shared.orientation = .portrait
         move(lat: -27.105)
         app.launch()
-        XCTAssertTrue(app.staticTexts["3 places · 3 stops"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.segmentedControls["ride.day"].waitForExistence(timeout: 15))
         if app.buttons["ride.enableNotifications"].waitForExistence(timeout: 2) {
             app.buttons["ride.enableNotifications"].tap()
             if springboard.buttons["Allow"].waitForExistence(timeout: 5) { springboard.buttons["Allow"].tap() }
@@ -60,13 +60,18 @@ import XCTest
         // Stop 2 marked Done from about 3 km away, never having come near.
         mark(2)
         app.buttons["ride.stop"].tap()
+        // Stop asks once (the layout's guard against a pocket tap).
+        if RideUI.stopConfirm(app).waitForExistence(timeout: 5) { RideUI.stopConfirm(app).tap() }
         XCTAssertTrue(app.staticTexts["Trip stopped"].waitForExistence(timeout: 5))
 
         let reason = app.staticTexts["ride.log.reason.2"]
         scroll(to: reason)
         XCTAssertTrue(reason.label.hasPrefix("No alert: The closest accepted fix was"), reason.label)
         XCTAssertTrue(reason.label.hasSuffix("the alert radius was 100 m."), reason.label)
-        XCTAssertTrue(app.staticTexts["ride.log.stop.1"].exists)
+        // Stop 1's row is above stop 2's; on a short list it can be scrolled out of view.
+        let first = app.staticTexts["ride.log.stop.1"]
+        for _ in 0..<6 where !(first.exists && first.isHittable) { RideUI.scrollList(app, up: false) }
+        XCTAssertTrue(first.exists)
         XCTAssertTrue(app.staticTexts["ride.log.facts.1"].label.hasPrefix("Alert "), app.staticTexts["ride.log.facts.1"].label)
         XCTAssertFalse(app.staticTexts["ride.log.reason.1"].exists)
         XCTAssertFalse(app.staticTexts["ride.log.stop.3"].exists)
@@ -90,17 +95,20 @@ import XCTest
         return control.frame.minY
     }
     private func scroll(to element: XCUIElement) {
-        for _ in 0..<10 {
+        for _ in 0..<30 {
             if element.exists && element.isHittable && element.frame.maxY < controlsTop() - 10 { return }
-            app.collectionViews.firstMatch.swipeUp()
+            // On the stops list, slowly: its visible part can be short (the folded Duo).
+            RideUI.scrollList(app)
         }
         XCTAssertTrue(element.exists && element.isHittable, "\(element) not reachable")
     }
     private func mark(_ order: Int) {
         let row = app.buttons["ride.stop.\(order)"]
         for _ in 0..<6 {
-            if row.isHittable && row.frame.maxY < controlsTop() - 15 { break }
-            app.collectionViews.firstMatch.swipeUp()
+            if row.exists && row.isHittable && row.frame.maxY < controlsTop() - 15 { break }
+            // Toward the row: the list may open scrolled (to the selection, or where it was).
+            let list = app.collectionViews["ride.list"]
+            if !row.exists || row.frame.minY < list.frame.minY { list.swipeDown() } else { list.swipeUp() }
         }
         row.tap()
         XCTAssertTrue(app.segmentedControls["ride.progress"].waitForExistence(timeout: 5))
