@@ -86,8 +86,9 @@ private struct CompactRoot: View {
             }
             .overlay {
                 CornerControl(sheetHeight: model.pick == nil ? 0 : model.sheetHeight,
-                              aboveTabs: true) { LocateButton() }
+                              aboveTabs: true) { MapCornerButtons() }
             }
+            .overlay { PhotoLayerCard(sheetHeight: model.pick == nil ? 0 : model.sheetHeight) }
             // One sheet that stays up while the pick changes: `sheet(item:)` dismissed and
             // presented it again on every new region, and it came back nearly full height.
             .sheet(isPresented: Binding(get: { model.pick != nil },
@@ -233,7 +234,8 @@ private struct PrimaryAndDetail: View {
                     ExploreMap()
                         .ignoresSafeArea(edges: model.pick == nil ? [.bottom, .trailing]
                                                                     : [.bottom])
-                        .overlay { CornerControl(aboveTabs: true) { LocateButton() } }
+                        .overlay { CornerControl(aboveTabs: true) { MapCornerButtons() } }
+                        .overlay { PhotoLayerCard() }
                     MapChrome().frame(maxWidth: 520).padding(.top, 8)
                 }
                 if let pick = model.pick {
@@ -299,6 +301,7 @@ struct ExploreMap: View {
         let _ = model.places.version  // a new file regroups the map
         MapPane(area: $model.exploreArea, pick: $model.pick, marks: model.marks,
                 flyRequest: model.flyRequest, here: model.here,
-                showsUser: model.location.status == .allowed, coveredBottom: coveredBottom)
+                showsUser: model.location.status == .allowed, coveredBottom: coveredBottom,
+                photoDots: model.photos.mapDots)
     }
 }
