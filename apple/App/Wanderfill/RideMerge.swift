@@ -297,9 +297,10 @@ struct RideTripStatus: Codable, Equatable {
         guard status.format == formatName else { throw RideImportError("Not a Wanderfill trip status.") }
         return status
     }
-    /// A one-line account of what is shared, for the share screen.
+    /// What is shared, for the share screen's title line: short, the privacy fact first,
+    /// because the sheet cuts it to one line (seen on the iPhone 18 Pro simulator).
     var summary: String {
-        "Trip status · \(stops.count) stops: names, pins, days, Done/Later. No position, log or account."
+        "No position or log · \(stops.count) stops, days, Done/Later"
     }
 }
 #endif
