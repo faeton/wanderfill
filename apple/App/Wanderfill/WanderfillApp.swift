@@ -6,7 +6,7 @@ import SwiftUI
 struct WanderfillApp: App {
     @State private var model = AppModel()
     #if DEBUG
-    @StateObject private var ride = RideModel()
+    @StateObject private var ride = RideModel.withTripLog()
     #endif
 
     var body: some Scene {

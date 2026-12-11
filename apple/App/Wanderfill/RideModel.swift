@@ -229,7 +229,7 @@ import Foundation
         guard let location = locations.last, RideAlertGate.usable(location, now: now()) else {
             if let location = locations.last {
                 tell(.fixRejected(accuracy: location.horizontalAccuracy,
-                                  age: now().timeIntervalSince(location.timestamp)))
+                                  age: now().timeIntervalSince(location.timestamp), coordinate: location.coordinate))
             }
             fix = nil; gpsStatus = "Waiting for accurate GPS"; return
         }
