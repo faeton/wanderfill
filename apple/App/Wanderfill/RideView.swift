@@ -140,7 +140,8 @@ struct RideView: View {
     private var controls: some View {
         RideControls(model: model)
             .background(Brand.sheet)
-            .overlay(alignment: .top) { Divider() }
+            // A hairline, not Divider(): inside the columns HStack a Divider stands upright.
+            .overlay(alignment: .top) { Rectangle().fill(Brand.contour).frame(height: 0.5) }
     }
 
     private var empty: some View {
