@@ -63,7 +63,10 @@ struct RideStopsList: View {
             }
             // A fold makes a new list: it opens on the selection, or where the last one was.
             .onAppear {
-                if let id = model.selectedID ?? model.listAnchor { scroller.scrollTo(id, anchor: model.selectedID == nil ? .top : nil) }
+                // The selection only while its detail is open: once closed, the owner may
+                // have scrolled on, and the list opens where they were reading.
+                let open = model.detailShown ? model.selectedID : nil
+                if let id = open ?? model.listAnchor ?? model.selectedID { scroller.scrollTo(id, anchor: open == nil ? .top : nil) }
             }
         }
     }

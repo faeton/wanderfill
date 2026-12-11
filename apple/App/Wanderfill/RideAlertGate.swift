@@ -79,16 +79,18 @@ enum RideAlertGate {
     /// The session's track after such a rough fix. A stop it proves within the radius is
     /// near, and no longer left behind; a stop it cannot prove beyond the leaving distance
     /// (distance - error) may have been come back to, so its wait to be told "Leaving"
-    /// starts again. A stale fix, or one with no error reported, says nothing.
+    /// starts again. A stale fix, one with no error reported, or one rougher than
+    /// `roughestAccuracy` says nothing: it could put the wait off for as long as it repeats.
     static func track(_ track: RideAlertTrack, afterRough location: CLLocation, stops: [RideStop],
                       radius: Double, now: Date) -> RideAlertTrack {
         let error = location.horizontalAccuracy
-        guard error > worstAccuracy, abs(location.timestamp.timeIntervalSince(now)) <= oldestFix else { return track }
+        guard error > worstAccuracy, error <= roughestAccuracy,
+              abs(location.timestamp.timeIntervalSince(now)) <= oldestFix else { return track }
         var track = track
         let leaving = leavingDistance(radius: radius)
         for stop in stops where !stop.isReference {
             let distance = stop.distance(from: location)
-            if error <= roughestAccuracy, distance + error <= radius { track.near.insert(stop.id) }
+            if distance + error <= radius { track.near.insert(stop.id) }
             if distance - error <= leaving { track.beyondSince[stop.id] = nil }
         }
         return track

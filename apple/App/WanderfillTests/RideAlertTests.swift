@@ -160,9 +160,12 @@ final class RideAlertGateTests: XCTestCase {
         XCTAssertEqual(after(north(170, accuracy: 40)), RideAlertTrack())
         // 40 m give or take 40 is within the radius for certain.
         XCTAssertEqual(after(north(40, accuracy: 40)), RideAlertTrack(near: [stopA.id]))
-        // An error too large to prove nearness still restarts the wait; a usable, a stale
-        // and an unmeasured fix are not this rule's and change nothing.
-        XCTAssertEqual(after(north(300, accuracy: 400)), RideAlertTrack())
+        // An error too large to prove nearness still restarts the wait, up to the roughest
+        // fix that counts; past it a fix says nothing, or a run of them in a pocket would
+        // put Leaving off for ever. A usable, a stale and an unmeasured fix are not this
+        // rule's and change nothing.
+        XCTAssertEqual(after(north(300, accuracy: 250)), RideAlertTrack())
+        XCTAssertEqual(after(north(300, accuracy: 400)), before)
         XCTAssertEqual(after(north(40, accuracy: 10)), before)
         XCTAssertEqual(after(north(40, at: -16, accuracy: 40)), before)
         XCTAssertEqual(after(north(40, accuracy: -1)), before)

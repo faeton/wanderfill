@@ -34,9 +34,10 @@ struct RideMapPane: View {
         }
     }
 
-    /// A new map (and style) only for a new trip; a new day or a new selection moves the camera.
+    /// A new map (and style) only for a new trip or a revised file; a new day or a new
+    /// selection moves the camera.
     private var identity: String {
-        "\(plan.title)|\(plan.places.count)|\(plan.routes.count)|\(plan.polygons.count)|\(plan.places.first?.id ?? "")"
+        "\(model.planToken)|\(plan.title)|\(plan.places.count)|\(plan.routes.count)|\(plan.polygons.count)|\(plan.places.first?.id ?? "")"
     }
 
     /// What floats over the map, measured from the map view's own edges (it runs under the

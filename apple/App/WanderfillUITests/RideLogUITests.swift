@@ -72,7 +72,8 @@ import XCTest
         let first = app.staticTexts["ride.log.stop.1"]
         for _ in 0..<6 where !(first.exists && first.isHittable) { RideUI.scrollList(app, up: false) }
         XCTAssertTrue(first.exists)
-        XCTAssertTrue(app.staticTexts["ride.log.facts.1"].label.hasPrefix("Alert "), app.staticTexts["ride.log.facts.1"].label)
+        // The facts name the alert's stage first: approach, arrival or leaving.
+        XCTAssertTrue(app.staticTexts["ride.log.facts.1"].label.hasPrefix("Approach "), app.staticTexts["ride.log.facts.1"].label)
         XCTAssertFalse(app.staticTexts["ride.log.reason.1"].exists)
         XCTAssertFalse(app.staticTexts["ride.log.stop.3"].exists)
         capture("Trip log after the trip")

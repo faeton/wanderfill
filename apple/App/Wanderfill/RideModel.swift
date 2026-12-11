@@ -10,7 +10,10 @@ import Foundation
 /// listener (`RideEvents.swift`). The views read it and hold no state of their own that a
 /// change of layout could lose.
 @MainActor final class RideModel: NSObject, ObservableObject, @preconcurrency CLLocationManagerDelegate {
-    @Published private(set) var plan: RidePlan?
+    @Published private(set) var plan: RidePlan? { didSet { planToken += 1 } }
+    /// Counts the plans given: a revised file can move a pin or redraw the route under the
+    /// same title and counts, and the map must then be made again from the new one.
+    private(set) var planToken = 0
     @Published private(set) var saved = RideSavedState()
     @Published private(set) var running = false
     @Published private(set) var fix: CLLocation?

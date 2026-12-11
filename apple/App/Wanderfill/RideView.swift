@@ -90,6 +90,15 @@ struct RideView: View {
                     .navigationDestination(for: String.self) { id in
                         if let stop = model.stops.first(where: { $0.id == id }) {
                             RideStopDetail(model: model, stop: stop)
+                                // Its own Close, trailing: the tab bar floats over the top
+                                // of a wide window and covers the column's leading corner,
+                                // where the system's Back would be.
+                                .toolbar {
+                                    ToolbarItem(placement: .topBarTrailing) {
+                                        Button("Close", systemImage: "xmark", action: closeDetail)
+                                            .accessibilityIdentifier("ride.closeDetail")
+                                    }
+                                }
                         }
                     }
             }
