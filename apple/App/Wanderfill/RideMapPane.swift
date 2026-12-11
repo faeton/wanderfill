@@ -1,32 +1,105 @@
 #if DEBUG
 import SwiftUI
 
-/// The trip's map with what floats on it: the offline note and the two camera buttons.
+/// The trip's map with what floats on it: what it is (a sketch, and whether the detailed map
+/// is saved), the camera buttons stacked at the bottom-trailing corner, and the attribution.
+/// The camera fits and centres in what those leave free (`RideMap.overlayInsets`), so no pin
+/// sits under a control.
 struct RideMapPane: View {
     @ObservedObject var model: RideModel
     let plan: RidePlan
+    /// Edges on which the map runs under the system's bars; its controls stay inside.
+    var bleed: Edge.Set = []
+
+    /// The camera buttons' column: 44 pt buttons, 8 pt apart, 8 pt from the edges.
+    private static let button: CGFloat = 44, gap: CGFloat = 8
 
     var body: some View {
-        RideMap(plan: model.visiblePlan ?? plan, offlineMap: model.offlineMap, progress: model.saved.progress,
-                selected: model.selected, cameraRequest: model.cameraRequest,
-                showPosition: model.showPosition, location: model.fix, running: model.running) { id in
-            model.selectedID = id; model.detailShown = true
-        }
-        .id(model.mapRevision)
-        .overlay {
-            if model.visibleStops.isEmpty { Text("No stops assigned to this day").padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12)) }
-        }
-        .overlay(alignment: .topLeading) {
-            Text(model.offlineMap == nil ? "Places saved · detailed map missing" : "Map saved offline")
-                .font(.caption).padding(7).background(.regularMaterial, in: Capsule()).padding(8)
-        }
-        .overlay(alignment: .bottomTrailing) {
-            HStack {
-                Button("All stops", systemImage: "arrow.up.left.and.arrow.down.right") { model.focus(nil) }
-                Button("My position", systemImage: "location.fill") { model.locate() }.disabled(model.fix == nil)
+        GeometryReader { geo in
+            let safe = geo.safeAreaInsets
+            ZStack {
+                RideMap(plan: model.visiblePlan ?? plan, offlineMap: model.offlineMap, progress: model.saved.progress,
+                        selected: model.selected, cameraRequest: model.cameraRequest, revision: model.mapRevision,
+                        showPosition: model.showPosition, location: model.fix, running: model.running,
+                        overlayInsets: overlayInsets(safe), savedCamera: model.mapCamera,
+                        onCamera: { model.mapCamera = $0 }) { id in
+                    model.selectedID = id; model.detailShown = true
+                }
+                .id(identity)
+                .ignoresSafeArea(edges: bleed)
+                overlays
             }
-            .labelStyle(.iconOnly).buttonStyle(.borderedProminent).padding(8).padding(.bottom, 30)
         }
+    }
+
+    /// A new map (and style) only for a new trip; a new day or a new selection moves the camera.
+    private var identity: String {
+        "\(plan.title)|\(plan.places.count)|\(plan.routes.count)|\(plan.polygons.count)|\(plan.places.first?.id ?? "")"
+    }
+
+    /// What floats over the map, measured from the map view's own edges (it runs under the
+    /// bars on the `bleed` edges): the caption at the top, the buttons' strip on the trailing
+    /// side, the attribution at the bottom.
+    private func overlayInsets(_ safe: EdgeInsets) -> UIEdgeInsets {
+        let top = bleed.contains(.top) ? safe.top : 0
+        let bottom = bleed.contains(.bottom) ? safe.bottom : 0
+        let leading = bleed.contains(.leading) ? safe.leading : 0
+        let trailing = bleed.contains(.trailing) ? safe.trailing : 0
+        return UIEdgeInsets(top: top + Self.gap + 28, left: leading,
+                            bottom: bottom + 22, right: trailing + Self.gap + Self.button)
+    }
+
+    private var overlays: some View {
+        ZStack {
+            if model.visibleStops.isEmpty {
+                Text("No stops on \(model.dayTitle(model.selectedDay))")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(.regularMaterial, in: Capsule())
+                    .accessibilityIdentifier("ride.mapEmpty")
+            }
+            VStack(spacing: 0) {
+                HStack {
+                    Label(model.offlineMap == nil ? "Sketch · detailed map missing" : "Sketch · map saved offline",
+                          systemImage: model.offlineMap == nil ? "exclamationmark.triangle" : "checkmark.circle")
+                        .font(.caption).lineLimit(1).minimumScaleFactor(0.8)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(.regularMaterial, in: Capsule())
+                        .accessibilityIdentifier("ride.mapCaption")
+                    Spacer(minLength: 0)
+                }
+                Spacer(minLength: 0)
+                // The camera buttons by the thumb, at the bottom-trailing corner, stacked so
+                // that they take a narrow strip of the map rather than a row of it.
+                HStack(alignment: .bottom) {
+                    Text("© OpenStreetMap · Protomaps")
+                        .font(.caption2).foregroundStyle(.secondary)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
+                        .accessibilityLabel("Map data © OpenStreetMap contributors, Protomaps")
+                    Spacer()
+                    VStack(spacing: Self.gap) {
+                        if model.running {
+                            mapButton("My position", "location.fill", id: "ride.myPosition") { model.locate() }
+                                .disabled(model.fix == nil)
+                        }
+                        mapButton("Show all stops", "arrow.up.left.and.arrow.down.right", id: "ride.fitAll") { model.focus(nil) }
+                    }
+                }
+            }
+            .padding(Self.gap)
+        }
+    }
+
+    private func mapButton(_ title: String, _ symbol: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.body.weight(.semibold))
+                .frame(width: Self.button, height: Self.button)
+                .background(.regularMaterial, in: Circle())
+        }
+        .foregroundStyle(Brand.river)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(id)
     }
 }
 #endif

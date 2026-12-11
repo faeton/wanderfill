@@ -25,6 +25,10 @@ import Foundation
     @Published var preview: RidePlan?
     @Published var cameraRequest = 0
     @Published var showPosition = false
+    /// Where the map was looking: a fold makes a new map, which opens here. Not published.
+    var mapCamera: RideCamera?
+    /// The first stop in view in the list, by id: a fold makes a new list, which opens here.
+    var listAnchor: String?
     @Published private(set) var mapRevision = UUID()
     let notifications: ProbeNotifications
     let directory: URL
@@ -108,6 +112,22 @@ import Foundation
         }
         persist(); mapRevision = UUID()
     }
+    /// The other trip day's unfinished stops (not Done), which `moveUnfinished(to:)` would bring.
+    func unfinished(notOn day: String) -> [RideStop] {
+        stops.filter { self.day(for: $0) != day && progress($0) != .done }
+    }
+    /// Brings the other day's unfinished stops to `day`: the owner's tap on a day that has
+    /// nothing left (the morning after a first day). Done stops stay where they were.
+    func moveUnfinished(to day: String) {
+        guard !running, tripDays.contains(day) else { return }
+        for stop in unfinished(notOn: day) {
+            saved.days[stop.id] = day
+            saved.notified.remove(stop.id)
+            if progress(stop) == .later { saved.progress[stop.id] = .pending }
+            tell(.dayAssigned(stop: stop.id, day: day))
+        }
+        persist(); mapRevision = UUID()
+    }
     private func initializeDays() {
         if saved.firstDay == nil { saved.firstDay = dayKey(now()); persist() }
         let today = dayKey(now())
@@ -136,6 +156,11 @@ import Foundation
                     try Data(state.utf8).write(to: directory.appendingPathComponent("ride-state.json"), options: .atomic)
                 }
             }
+            // A KML chosen for import, as if picked in Files: opens the import preview.
+            if ProcessInfo.processInfo.arguments.contains("-rideUITest"),
+               let chosen = ProcessInfo.processInfo.environment["RIDE_TEST_PREVIEW_KML"] {
+                try prepareImport(Data(chosen.utf8))
+            }
             #endif
             let stateURL = directory.appendingPathComponent("ride-state.json")
             if FileManager.default.fileExists(atPath: stateURL.path) {
@@ -163,7 +188,7 @@ import Foundation
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try data.write(to: directory.appendingPathComponent("ride.kml"), options: .atomic)
-            plan = preview; selectedID = nil; showPosition = false; cameraRequest += 1
+            plan = preview; selectedID = nil; showPosition = false; cameraRequest += 1; mapCamera = nil
             initializeDays()
             mapRevision = UUID()
             self.preview = nil; previewData = nil; error = nil
