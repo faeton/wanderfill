@@ -201,25 +201,63 @@ import Foundation
             RidePlanDiff(active: plan, saved: saved, incoming: $0, tripDays: tripDays, useFileDays: useFileDays)
         }
     }
+    /// Writes one of the trip's files, atomically. Tests replace it to make a write fail, or
+    /// to look at the directory between the two writes of a save.
+    var writeFile: (Data, URL) throws -> Void = { data, url in try data.write(to: url, options: .atomic) }
+
+    /// Saves the previewed plan. Over a trip already here it is three writes, each atomic:
+    /// the interim state (`RidePlanDiff.interim`, which reads correctly with the old KML and
+    /// with the new one), the KML, then the final state. A failed write puts back what it
+    /// can, leaves the trip in memory as it was, keeps the preview open and says so; only a
+    /// save whose writes all succeeded reports `.imported` and `.replanned`.
     func confirmImport() {
         guard let data = previewData, let preview else { return }
         stop(reason: "import")
         // Worked out again against the state as it is now, not as it was when previewed.
         let diff = RidePlanDiff(active: plan, saved: saved, incoming: preview, tripDays: tripDays, useFileDays: useFileDays)
+        let kmlURL = directory.appendingPathComponent("ride.kml")
+        let stateURL = directory.appendingPathComponent("ride-state.json")
+        let oldKML = try? Data(contentsOf: kmlURL), oldState = try? Data(contentsOf: stateURL)
+        var stage = "the trip"
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try data.write(to: directory.appendingPathComponent("ride.kml"), options: .atomic)
-            if !diff.isFirst { saved = diff.saved; persist() }
-            plan = preview; selectedID = nil; showPosition = false; cameraRequest += 1
-            initializeDays()
-            mapRevision = UUID()
-            self.preview = nil; previewData = nil; importDiff = nil; useFileDays = false; error = nil
-            tell(.imported(places: preview.places.count, stops: preview.stops.count))
+            if !diff.isFirst { stage = "progress"; try writeFile(JSONEncoder().encode(diff.interim), stateURL) }
+            do { stage = "the route"; try writeFile(data, kmlURL) }
+            catch { putBack(oldState, stateURL); throw error }
             if !diff.isFirst {
-                tell(.replanned(added: diff.added.map(\.id), changed: diff.changed.map(\.id),
-                                gone: diff.gone.map(\.id), regrouped: diff.regrouped))
+                do { stage = "progress"; try writeFile(JSONEncoder().encode(diff.saved), stateURL) }
+                catch {
+                    // The new KML with the interim state reads correctly, but say nothing
+                    // changed only if the old KML could be put back.
+                    if putBack(oldKML, kmlURL) { putBack(oldState, stateURL); throw error }
+                    saved = diff.interim; adopt(preview)
+                    self.error = "The new plan was saved, but some day changes were not: \(error.localizedDescription)"
+                    return
+                }
             }
-        } catch { self.error = "Could not save ride: \(error.localizedDescription)" }
+        } catch {
+            self.error = "Could not save \(stage); the trip is as it was: \(error.localizedDescription)"
+            return
+        }
+        if !diff.isFirst { saved = diff.saved }
+        adopt(preview)
+        error = nil
+        tell(.imported(places: preview.places.count, stops: preview.stops.count))
+        if !diff.isFirst {
+            tell(.replanned(added: diff.added.map(\.id), changed: diff.changed.map(\.id),
+                            gone: diff.gone.map(\.id), regrouped: diff.regrouped))
+        }
+    }
+    private func adopt(_ preview: RidePlan) {
+        plan = preview; selectedID = nil; showPosition = false; cameraRequest += 1
+        initializeDays()
+        mapRevision = UUID()
+        self.preview = nil; previewData = nil; importDiff = nil; useFileDays = false
+    }
+    /// Puts a file back as it was before a save (removes it if there was none). Best effort.
+    @discardableResult private func putBack(_ old: Data?, _ url: URL) -> Bool {
+        if let old { return (try? writeFile(old, url)) != nil }
+        return (try? FileManager.default.removeItem(at: url)) != nil || !FileManager.default.fileExists(atPath: url.path)
     }
     func cancelImport() { preview = nil; previewData = nil; importDiff = nil; useFileDays = false }
     /// The trip status an agent needs to revise the plan (`RideTripStatus`), nil with no trip.

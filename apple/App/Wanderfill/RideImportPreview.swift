@@ -76,13 +76,14 @@ struct RideImportPreview: View {
             if diff.isFirst {
                 Text("Saved on this phone as your trip. Nothing goes to your profile.")
                     .font(.callout).foregroundStyle(.secondary)
-            } else if diff.identical {
+            } else if diff.changesNothing {
                 Text("Same content as the trip on this phone. Saving changes nothing.")
                     .font(.callout).accessibilityIdentifier("ride.preview.identical")
             } else {
                 Text("\(diff.added.count) new · \(diff.changed.count) changed · \(diff.gone.count) gone · \(diff.unchanged.count) unchanged")
                     .font(.callout.weight(.semibold)).accessibilityIdentifier("ride.preview.counts")
-                Text("Replaces the trip's plan. Done, Later, days and alerts stay with their stops.")
+                Text(diff.identical ? "The plan is the same as on this phone; only the days and marks listed below change."
+                     : "Replaces the trip's plan. Done, Later, days and alerts stay with their stops.")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
@@ -140,6 +141,7 @@ struct RideImportPreview: View {
         case .kept(let progress): parts.append(gone ? progress.rawValue : "\(progress.rawValue), kept")
         case .restored(let progress): parts.append("\(progress.rawValue), from an earlier file")
         case .carried(let progress): parts.append("\(progress.rawValue), carried over")
+        case .laterMoved: parts.append("To go (was Later; its day changes)")
         case .reset(let was):
             let marks = Set(was.filter { $0 != .pending }.map(\.rawValue)).sorted().joined(separator: " and ")
             parts.append("To go (\(marks) not carried)")
