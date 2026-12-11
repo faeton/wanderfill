@@ -1,6 +1,7 @@
 import Foundation
 import WanderGeo
 import WanderModel
+import WanderPhotosLibrary
 import WanderRead
 import WanderReview
 
@@ -9,8 +10,8 @@ import WanderReview
 /// owner claims and what the library can prove, and writes only local files.
 ///
 /// The library is read through a `PhotoSource`. On a Mac that is the Photos database
-/// (the Mac's `PhotosLibrarySource`); this target has none of its own, so the command
-/// refuses on a platform without one rather than reading nothing.
+/// (`PhotosLibrarySource`, in WanderPhotosLibrary); on a platform without SQLite there is
+/// none, and the command refuses rather than reading nothing.
 struct EvidenceOptions {
     var out = "evidence"
     var library: String
@@ -365,10 +366,11 @@ enum CoordResolution {
     }
 }
 
-/// The readers of a Photos library this build has. The Mac's `PhotosLibrarySource` goes in
-/// here; until it is, there is none, and `evidence` says so rather than reading nothing.
+/// The readers of a Photos library this build has: on a Mac the Photos database
+/// (`PhotosLibrarySource`); where there is no SQLite (Linux) none, and `evidence` says so
+/// rather than reading nothing.
 enum PhotoLibraries {
-    static func open(_ path: String) -> (any PhotoSource)? { nil }
+    static func open(_ path: String) -> (any PhotoSource)? { PhotosLibraries.reader(path) }
 }
 
 extension CLI {

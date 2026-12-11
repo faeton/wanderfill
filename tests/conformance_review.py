@@ -75,6 +75,23 @@ What is recorded so far:
   from the recorded list; a run whose output is not what the test saw, its instants the fixed
   one as the list's are, is not recorded.
   Replayed, Swift renders the page from the same list and node runs the same harness on it.
+- ``photos_library``: a reading of ``PhotosAppSource`` (``assets``, ``points`` or
+  ``without_location``) as ``{"fn", "since", "until", "precision", "origins",
+  "database"}``: the window as days, the origins sorted or null, and the database as it
+  stood when the test read it, written down as its schema (the ``sql`` of every table and
+  index, in the order they were made) and each table's rows with their rowids and every
+  value's storage class (a BLOB as ``{"blob": base64}``); as ``{"raw": bytes}`` where the
+  file is not a database SQLite can read, and null where there was none. A test whose
+  library holds the time it ran is not recorded (``PHOTOS_UNSTABLE``).
+  Not as its bytes: a database file carries the version of the SQLite that wrote it. The
+  database is made again under ``/conformance-root/library`` and read by Python: out is the
+  reading (a photo with all its fields and ``origin``; a point as ``[day, lat, lon,
+  weight]``; a photo with no place as ``[uuid, day, origin, by_capture]``) and what the
+  source learnt of the library's columns, or the error: the reader's own and SQLite's in
+  their words, anything else ``accidental``. Swift makes the same database with its SQLite
+  and reads it with ``PhotosLibrarySource``. ``ROUND`` is SQLite's, and SQLite 3.53 rounds
+  a decimal half (1.9355) otherwise than 3.49 did: a point at such a coordinate
+  depends on the SQLite linked, so the tests use exact binary halves only.
 
 Two kinds of input are left out. A list of fixes that is not a list (a generator would be
 used up by being looked at). And fixes whose clocks are some with a zone and some without:
@@ -98,7 +115,7 @@ from pathlib import Path
 from conformance_reads import Unrecordable, error_of, plain
 
 KINDS = ("review_fn", "track_file", "evidence", "review_shots", "trips",
-         "series_candidates", "trip_list", "series_list", "ask", "page_dom")
+         "series_candidates", "trip_list", "series_list", "ask", "page_dom", "photos_library")
 PER_FN = 400
 # A kind whose inputs are whole libraries of photos: a test about it keeps its first
 # `PER_TEST` inputs to each function, any other test adds up to `PER_FN_BOUNDED` of them,
@@ -1250,6 +1267,8 @@ def run(name: str, value: dict, tmp: Path):
         return _series_list(value, tmp)
     if name == "page_dom":
         return _page_dom(value, tmp)
+    if name == "photos_library":
+        return _photos_library(value, tmp)
     fn, a = value["fn"], value["args"]
     try:
         if fn == "grade":
@@ -1672,6 +1691,192 @@ def install(rec, wrap) -> None:
     wrap(files.load_every, lambda path: track("load_every", path))
     listed = install_series_list(rec, wrap, keep)
     install_page_dom(rec, keep, list_bytes, listed)
+    install_photos_library(rec)
+
+
+# -- photos_library: the reader of the Mac's Photos database ---------------------------------
+
+PHOTOS_READINGS = ("assets", "points", "without_location")
+# Tests whose library holds the time they ran, which no two recordings share.
+PHOTOS_UNSTABLE = ("tests/test_quirks.py::test_unset_bounds_are_open",)
+# What a test library may hold before it is not kept: the tests build a few dozen photos.
+MAX_DATABASE_ROWS = 2_000
+
+
+def _sql_value(v):
+    """A value of the database as JSON holds it: a REAL stays a float and an INTEGER an int,
+    and a BLOB is ``{"blob": base64}``."""
+    import base64
+
+    if v is None or isinstance(v, (int, str)):
+        return v
+    if isinstance(v, float):
+        return v
+    if isinstance(v, bytes):
+        return {"blob": base64.b64encode(v).decode()}
+    raise Unrecordable
+
+
+def _database(db: Path) -> dict:
+    """What a database holds, so it can be made again anywhere: the ``sql`` of every table
+    and index in the order they were made, and each table's rows with their rowids, every
+    value with its storage class. Not its bytes, which carry the version of the SQLite that
+    wrote them and would make a fixture differ between the machine that records and CI."""
+    import sqlite3
+
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        schema, tables = [], {}
+        for kind, name, sql in con.execute(
+                "SELECT type, name, sql FROM sqlite_master ORDER BY rowid"):
+            if sql is None or name.startswith("sqlite_"):
+                continue
+            schema.append(sql)
+            if kind != "table":
+                continue
+            cur = con.execute(f'SELECT rowid, * FROM "{name}" ORDER BY rowid')
+            columns = [d[0] for d in cur.description][1:]
+            rows = [[_sql_value(v) for v in row] for row in cur.fetchall()]
+            if len(rows) > MAX_DATABASE_ROWS:
+                raise Unrecordable
+            tables[name] = {"columns": columns, "rows": rows}
+        return {"schema": schema, "tables": tables}
+    except sqlite3.Error:
+        # Not a database, or a damaged one: kept as the bytes it is, where they are few.
+        data = db.read_bytes()
+        if len(data) > 65_536:
+            raise Unrecordable from None
+        from conformance import pack
+        return {"raw": pack(data)}
+    finally:
+        con.close()
+
+
+def _make_database(spec: dict, db: Path) -> None:
+    """The database ``_database`` described, at ``db``."""
+    import base64
+    import sqlite3
+
+    from conformance import unpack
+
+    def value(v):
+        return base64.b64decode(v["blob"]) if isinstance(v, dict) else v
+
+    db.parent.mkdir(parents=True)
+    if "raw" in spec:
+        db.write_bytes(unpack(spec["raw"]))
+        return
+    con = sqlite3.connect(db)
+    try:
+        for sql in spec["schema"]:
+            con.execute(sql)
+        for name, table in spec["tables"].items():
+            cols = ", ".join(["rowid", *(f'"{c}"' for c in table["columns"])])
+            marks = ", ".join("?" * (len(table["columns"]) + 1))
+            con.executemany(f'INSERT INTO "{name}" ({cols}) VALUES ({marks})',
+                            [[value(v) for v in row] for row in table["rows"]])
+        con.commit()
+    finally:
+        con.close()
+
+
+def _photos_call(src, fn: str) -> dict:
+    """One reading as it was asked for: the database as it stood when it was asked, or null
+    where there was none, and the source's settings."""
+    import tempfile
+
+    from wanderfill.sources import photos_app as pa
+
+    origins = src.origins
+    if origins is not None:
+        if not isinstance(origins, (set, frozenset)) or not pa.ORIGINS.issuperset(origins):
+            raise Unrecordable  # a typo: Swift's origins cannot be one
+        origins = sorted(origins)
+    if type(src.since) not in (type(None), dt.date) or type(src.until) not in (
+            type(None), dt.date):
+        raise Unrecordable
+    value = {"fn": fn, "since": None if src.since is None else src.since.isoformat(),
+             "until": None if src.until is None else src.until.isoformat(),
+             "precision": src.precision if type(src.precision) is int else _unrecordable(),
+             "origins": origins, "database": None}
+    if (Path(src.library) / "database" / "Photos.sqlite").exists():
+        with tempfile.TemporaryDirectory(prefix="wf-conformance-photos-") as tmp:
+            value["database"] = _database(src._copy_database(Path(tmp)))
+    return plain(value)
+
+
+def _photos_error(exc: BaseException, tmp: Path) -> dict:
+    """A refusal of the reader: its own (no database, no origin named) or SQLite's, both in
+    their words; anything else is Python falling over a value, and Swift fails there too."""
+    import sqlite3
+
+    out = {"error": type(exc).__name__, "message": str(exc).replace(str(tmp), ROOT)}
+    if not isinstance(exc, (ValueError, FileNotFoundError, sqlite3.DatabaseError)):
+        out["accidental"] = True
+    return out
+
+
+def _photos_library(value: dict, tmp: Path):
+    import shutil
+
+    from wanderfill.sources.photos_app import PhotosAppSource
+
+    library = tmp / "library"
+    shutil.rmtree(library, ignore_errors=True)
+    if value["database"] is not None:
+        _make_database(value["database"], library / "database" / "Photos.sqlite")
+    day = dt.date.fromisoformat
+    try:
+        src = PhotosAppSource(
+            library=library, since=value["since"] and day(value["since"]),
+            until=value["until"] and day(value["until"]), precision=value["precision"],
+            origins=None if value["origins"] is None else frozenset(value["origins"]))
+        fn = value["fn"]
+        if fn == "assets":
+            out = [{"uuid": a.uuid, "taken": a.taken.isoformat(),
+                    "taken_utc": _utc_text(a.taken_utc), "zone": a.zone, "lat": a.lat,
+                    "lon": a.lon, "directory": a.directory, "filename": a.filename,
+                    "original_name": a.original_name, "place": a.place, "selfie": a.selfie,
+                    "favorite": a.favorite, "video": a.video, "importer": a.importer,
+                    "captured": a.captured, "camera": a.camera, "origin": a.origin}
+                   for a in src.assets()]
+        elif fn == "points":
+            out = [[p.date.isoformat(), p.lat, p.lon, p.weight] for p in src.points()]
+        elif fn == "without_location":
+            out = [[p.uuid, p.date.isoformat(), p.origin, p.by_capture]
+                   for p in src.without_location()]
+        else:
+            raise KeyError(fn)
+        return value, {"value": plain(out), "importer_column": src.importer_column,
+                       "capture_column": src.capture_column,
+                       "records_origin": src.records_origin}
+    except Unrecordable:
+        raise
+    except Exception as exc:
+        return value, _photos_error(exc, tmp)
+    finally:
+        shutil.rmtree(library, ignore_errors=True)
+
+
+def install_photos_library(rec) -> None:
+    """``photos_library``: each reading of ``PhotosAppSource`` a test makes, with the
+    database it read. The methods are wrapped on the class, since the readers are made
+    anywhere."""
+    from wanderfill.sources import photos_app as pa
+
+    def wrapped(fn: str, original):
+        def reading(self):
+            if rec.recording and rec.test not in PHOTOS_UNSTABLE:
+                try:
+                    rec.add("photos_library", _photos_call(self, fn))
+                except Exception:  # recording never changes what a test sees
+                    pass
+            return original(self)
+        reading.__wrapped__ = original
+        return reading
+
+    for fn in PHOTOS_READINGS:
+        setattr(pa.PhotosAppSource, fn, wrapped(fn, getattr(pa.PhotosAppSource, fn)))
 
 
 def install_series_list(rec, wrap, keep):

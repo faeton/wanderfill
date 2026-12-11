@@ -1,7 +1,8 @@
 // swift-tools-version: 6.0
 //
 // The Swift core and CLI of wanderfill. Builds on macOS and Linux; nothing here imports an
-// Apple-only framework (docs/swift-rebuild.md, R3). The module graph is the authority graph
+// Apple-only framework (docs/swift-rebuild.md, R3). The one system library beside zlib is
+// SQLite, for WanderPhotosLibrary, imported only where the SDK has a `SQLite3` module. The module graph is the authority graph
 // of section 4.2: the planner cannot reach a write, the executor cannot reach the review
 // code, and only the CLI links the undo coordinators. `Tools/check-graph.py` asserts it.
 //
@@ -48,6 +49,12 @@ let package = Package(
         .target(name: "WanderRead", dependencies: ["WanderModel"], swiftSettings: strict),
         .target(name: "WanderPlan", dependencies: ["WanderModel", "WanderRead", "WanderReview"],
                 swiftSettings: strict),
+        // The Mac's Photos database (`sources/photos_app.py`), read with the system's SQLite:
+        // the `SQLite3` module of the macOS SDK, which is no dependency of ours (section 4.3).
+        // Where there is no such module (Linux) it builds and holds only a reader that
+        // answers nil. Not in a product: the CLI links it, and the Mac app may later.
+        .target(name: "WanderPhotosLibrary", dependencies: ["WanderModel", "WanderReview"],
+                swiftSettings: strict),
         // Not Geo, Review or Plan: the executor computes nothing (R2).
         .target(name: "WanderWrite", dependencies: ["WanderModel", "WanderRead"],
                 swiftSettings: strict),
@@ -56,7 +63,7 @@ let package = Package(
         .executableTarget(name: "WanderCLI",
                           // Geo for `series-objects`, which reads the public tiles.
                           dependencies: ["WanderModel", "WanderGeo", "WanderRead", "WanderReview",
-                                         "WanderPlan", "WanderWrite", "WanderUndo",
+                                         "WanderPlan", "WanderWrite", "WanderUndo", "WanderPhotosLibrary",
                                          .product(name: "ArgumentParser",
                                                   package: "swift-argument-parser")],
                           swiftSettings: strict),
@@ -73,9 +80,12 @@ let package = Package(
         // Every fixture the Python suite recorded (tests/conformance.py), run in Swift.
         .testTarget(name: "ConformanceTests",
                     dependencies: ["WanderModel", "WanderRead", "WanderGeo", "WanderReview",
-                                   "WanderCLI"],
+                                   "WanderPhotosLibrary", "WanderCLI"],
                     swiftSettings: strict),
         .testTarget(name: "WanderReviewTests", dependencies: ["WanderReview"],
+                    swiftSettings: strict),
+        .testTarget(name: "WanderPhotosLibraryTests",
+                    dependencies: ["WanderPhotosLibrary", "WanderReview", "WanderModel"],
                     swiftSettings: strict),
         .testTarget(name: "WanderWriteTests", dependencies: ["WanderWrite"],
                     swiftSettings: strict),
