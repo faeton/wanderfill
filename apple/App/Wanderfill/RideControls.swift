@@ -122,6 +122,26 @@ struct RideStatusLine: View {
     }
 
     var body: some View {
+        if let hint {
+            // On one line where there is room; in a narrow column the hint goes under the
+            // status, not beside it in a third column of its own.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    status
+                    Text("· " + hint).font(.footnote).foregroundStyle(Brand.muted).lineLimit(1).fixedSize()
+                }
+                VStack(alignment: .trailing, spacing: 2) {
+                    status
+                    Text(hint).font(.footnote).foregroundStyle(Brand.muted)
+                        .multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        } else {
+            status
+        }
+    }
+
+    private var status: some View {
         HStack(spacing: 6) {
             Circle().fill(model.fix != nil ? Color.green : model.running ? Color.orange : Brand.unread)
                 .frame(width: 9, height: 9).accessibilityHidden(true)
@@ -129,10 +149,6 @@ struct RideStatusLine: View {
                 .foregroundStyle(Brand.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("ride.status")
-            if let hint {
-                Text("· " + hint).font(.footnote).foregroundStyle(Brand.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         }
     }
 }

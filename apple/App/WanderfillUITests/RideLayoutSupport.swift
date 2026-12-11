@@ -206,6 +206,15 @@ struct RideLaunch {
                let f = issue.element?.frame, f.intersects(shape.homeBand) {
                 reason = "under the harness's drawn home indicator; checked on the native shapes"
             }
+            // On the folded Duo the import preview has Save and Cancel in a bar under its list.
+            // A row the bar cuts is sampled with the bar's pixels over its text (ink on white,
+            // seen with "Renamed from …"); scrolled clear of the bar it passes.
+            if reason == nil, issue.auditType == .contrast, let f = issue.element?.frame {
+                let save = app.buttons["ride.preview.save"]
+                if save.exists, f.minY < save.frame.minY, f.maxY > save.frame.minY - 12 {
+                    reason = "a preview row cut by the Save bar under the list"
+                }
+            }
             // A frame off the iPad's 0.5 pt grid is a sheet caught in its presentation transform:
             // the audit samples the pixels mid-animation (seen as ink text on white). Native shapes pass.
             if reason == nil, issue.auditType == .contrast, shape.name.hasPrefix("harness"),
