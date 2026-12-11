@@ -3,30 +3,12 @@ import Combine
 import CoreLocation
 import Foundation
 
-enum RideProgress: String, Codable, CaseIterable {
-    case pending = "To go", done = "Done", later = "Later"
-}
-
-struct RideSavedState: Codable {
-    var progress: [String: RideProgress] = [:]
-    var notified: Set<String> = []
-    var radius: Double = 100
-    var firstDay: String?
-    var days: [String: String] = [:]
-
-    init() {}
-    private enum CodingKeys: String, CodingKey { case progress, notified, radius, firstDay, days }
-    init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        progress = try values.decodeIfPresent([String: RideProgress].self, forKey: .progress) ?? [:]
-        notified = try values.decodeIfPresent(Set<String>.self, forKey: .notified) ?? []
-        radius = try values.decodeIfPresent(Double.self, forKey: .radius) ?? 100
-        firstDay = try values.decodeIfPresent(String.self, forKey: .firstDay)
-        days = try values.decodeIfPresent([String: String].self, forKey: .days) ?? [:]
-    }
-}
-
 /// Local route progress, never evidence of a visit and never sent to a profile.
+///
+/// The trip screen's one model. Its parts live beside it: what is saved
+/// (`RideState.swift`), the alert rules (`RideAlertGate.swift`), and what it tells a
+/// listener (`RideEvents.swift`). The views read it and hold no state of their own that a
+/// change of layout could lose.
 @MainActor final class RideModel: NSObject, ObservableObject, @preconcurrency CLLocationManagerDelegate {
     @Published private(set) var plan: RidePlan?
     @Published private(set) var saved = RideSavedState()
@@ -38,12 +20,16 @@ struct RideSavedState: Codable {
     @Published private(set) var activeDay: String?
     @Published var error: String?
     @Published var selectedID: String?
+    /// Whether the selected stop's detail is open: here, so a fold keeps it open.
+    @Published var detailShown = false
     @Published var preview: RidePlan?
     @Published var cameraRequest = 0
     @Published var showPosition = false
     @Published private(set) var mapRevision = UUID()
     let notifications: ProbeNotifications
     let directory: URL
+    /// Told what happens in a session; nil is a trip nobody records.
+    var events: (any RideEventSink)?
     private let manager: any ProbeLocationManaging
     private let now: () -> Date
     private var previewData: Data?
@@ -67,6 +53,10 @@ struct RideSavedState: Codable {
         #endif
         return FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
+    private func tell(_ event: RideEvent) { events?.record(event, at: now()) }
+
+    // MARK: the plan, the days and what is shown
+
     var stops: [RideStop] { plan?.stops ?? [] }
     var tripDays: [String] {
         let first = saved.firstDay ?? dayKey(now())
@@ -106,6 +96,7 @@ struct RideSavedState: Codable {
         saved.notified.remove(stop.id)
         if progress(stop) == .later { saved.progress[stop.id] = .pending }
         persist(); mapRevision = UUID()
+        tell(.dayAssigned(stop: stop.id, day: day))
     }
     func moveUnfinishedToSecondDay() {
         guard !running else { return }
@@ -113,6 +104,7 @@ struct RideSavedState: Codable {
             saved.days[stop.id] = tripDays[1]
             saved.notified.remove(stop.id)
             if progress(stop) == .later { saved.progress[stop.id] = .pending }
+            tell(.dayAssigned(stop: stop.id, day: tripDays[1]))
         }
         persist(); mapRevision = UUID()
     }
@@ -127,6 +119,9 @@ struct RideSavedState: Codable {
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
     func progress(_ stop: RideStop) -> RideProgress { saved.progress[stop.id] ?? .pending }
+
+    // MARK: files
+
     func load() {
         guard !loaded else { return }; loaded = true
         do {
@@ -141,7 +136,7 @@ struct RideSavedState: Codable {
             let stateURL = directory.appendingPathComponent("ride-state.json")
             if FileManager.default.fileExists(atPath: stateURL.path) {
                 saved = try JSONDecoder().decode(RideSavedState.self, from: Data(contentsOf: stateURL))
-                if ![20.0, 50, 100, 200].contains(saved.radius) { saved.radius = 100 }
+                if !RideSavedState.radii.contains(saved.radius) { saved.radius = 100 }
             }
             let file = directory.appendingPathComponent("ride.kml")
             if FileManager.default.fileExists(atPath: file.path) { plan = try RidePlan.parse(Data(contentsOf: file)) }
@@ -160,7 +155,7 @@ struct RideSavedState: Codable {
     }
     func confirmImport() {
         guard let data = previewData, let preview else { return }
-        stop()
+        stop(reason: "import")
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try data.write(to: directory.appendingPathComponent("ride.kml"), options: .atomic)
@@ -168,6 +163,7 @@ struct RideSavedState: Codable {
             initializeDays()
             mapRevision = UUID()
             self.preview = nil; previewData = nil; error = nil
+            tell(.imported(places: preview.places.count, stops: preview.stops.count))
         } catch { self.error = "Could not save ride: \(error.localizedDescription)" }
     }
     func cancelImport() { preview = nil; previewData = nil }
@@ -176,9 +172,11 @@ struct RideSavedState: Codable {
         // Explicitly choosing To go permits another proximity alert for this stop.
         if progress == .pending { saved.notified.remove(stop.id) }
         persist()
+        tell(.progressChanged(stop: stop.id, to: progress, distance: fix.map { stop.distance(from: $0) },
+                              accuracy: fix?.horizontalAccuracy))
     }
     func setRadius(_ radius: Double) {
-        guard [20.0, 50, 100, 200].contains(radius) else { return }
+        guard RideSavedState.radii.contains(radius) else { return }
         saved.radius = radius; persist()
     }
     private func persist() {
@@ -187,20 +185,32 @@ struct RideSavedState: Codable {
             try JSONEncoder().encode(saved).write(to: directory.appendingPathComponent("ride-state.json"), options: .atomic)
         } catch { self.error = "Progress could not be saved: \(error.localizedDescription)" }
     }
+
+    // MARK: the session
+
+    /// Whether Start trip has anything to do for the day shown.
+    var canStart: Bool {
+        plan != nil && notifications.enabled && !selectedDay.isEmpty
+            && visibleStops.contains { !$0.isReference && progress($0) == .pending }
+    }
     func start() {
-        guard plan != nil, notifications.enabled, !selectedDay.isEmpty,
-              visibleStops.contains(where: { !$0.isReference && progress($0) == .pending }) else { return }
+        guard canStart else { return }
         activeDay = selectedDay
         running = true; gpsStatus = "Waiting for GPS"
         manager.desiredAccuracy = kCLLocationAccuracyBest
         manager.activityType = .otherNavigation
         manager.pausesLocationUpdatesAutomatically = false
         manager.showsBackgroundLocationIndicator = true
+        tell(.sessionStarted(day: selectedDay, radius: saved.radius,
+                             pending: visibleStops.filter { !$0.isReference && progress($0) == .pending }.count))
         authorizationChanged()
     }
-    func stop() {
+    func stop() { stop(reason: "stop") }
+    private func stop(reason: String) {
+        let was = running
         running = false; activeDay = nil; fix = nil; gpsStatus = "Trip stopped"
         manager.stopUpdatingLocation(); manager.allowsBackgroundLocationUpdates = false
+        if was { tell(.sessionStopped(reason: reason)) }
     }
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) { authorizationChanged() }
     private func authorizationChanged() {
@@ -211,19 +221,24 @@ struct RideSavedState: Codable {
             manager.allowsBackgroundLocationUpdates = true
             manager.startUpdatingLocation()
         default:
-            stop(); gpsStatus = "Location off — enable precise location in Settings"
+            stop(reason: "location off"); gpsStatus = "Location off — enable precise location in Settings"
         }
     }
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard running else { return }
-        guard let location = locations.last, (0...20).contains(location.horizontalAccuracy),
-              abs(location.timestamp.timeIntervalSince(now())) <= 15 else {
+        guard let location = locations.last, RideAlertGate.usable(location, now: now()) else {
+            if let location = locations.last {
+                tell(.fixRejected(accuracy: location.horizontalAccuracy,
+                                  age: now().timeIntervalSince(location.timestamp)))
+            }
             fix = nil; gpsStatus = "Waiting for accurate GPS"; return
         }
         fix = location; gpsStatus = "Trip active · GPS ±\(Int(location.horizontalAccuracy)) m"
-        let nearby = stops.filter {
-            day(for: $0) == activeDay && !$0.isReference && progress($0) == .pending && !saved.notified.contains($0.id)
-            && !sending.contains($0.id) && $0.distance(from: location) <= saved.radius
+        tell(.fixAccepted(location))
+        let radius = saved.radius
+        let nearby = RideAlertGate.due(stops, at: location, radius: radius) {
+            day(for: $0) == activeDay && progress($0) == .pending
+                && !saved.notified.contains($0.id) && !sending.contains($0.id)
         }
         guard !nearby.isEmpty else { return }
         let ids = Set(nearby.map(\.id))
@@ -231,21 +246,29 @@ struct RideSavedState: Codable {
         Task {
             defer { sending.subtract(ids) }
             guard running else { return }
-            let title = nearby.count == 1 ? "Nearby: \(nearby[0].name)" : "\(nearby.count) trip stops nearby"
-            let body = nearby.count == 1 ? "Within \(Int(saved.radius)) m. Open Trips for access notes."
-                : nearby.map(\.name).joined(separator: " · ")
-            if await notifications.send(title: title, body: body) {
+            let message = RideAlertGate.message(for: nearby, radius: radius)
+            if await notifications.send(title: message.title, body: message.body) {
                 saved.notified.formUnion(ids); persist()
+                tell(.alertSent(stops: nearby.map(\.id), distances: nearby.map { $0.distance(from: location) },
+                                accuracy: location.horizontalAccuracy))
+            } else {
+                tell(.alertFailed(stops: nearby.map(\.id)))
             }
         }
     }
     func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
         guard running else { return }
         fix = nil; gpsStatus = "GPS unavailable: \(error.localizedDescription)"
+        tell(.gpsFailed(error.localizedDescription))
     }
+
+    // MARK: the map's camera
+
     func focus(_ stop: RideStop?) {
         selectedID = stop?.id; showPosition = false; cameraRequest += 1
     }
     func locate() { showPosition = true; cameraRequest += 1 }
+    /// A pin or a row was chosen: its detail opens.
+    func open(_ stop: RideStop) { focus(stop); detailShown = true }
 }
 #endif
