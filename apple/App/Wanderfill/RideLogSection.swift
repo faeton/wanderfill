@@ -30,7 +30,8 @@ private struct RideLogRows: View {
                 Text(error).font(.caption).foregroundStyle(Brand.parcel).accessibilityIdentifier("ride.log.error")
             }
             HStack(spacing: 12) {
-                ShareLink(items: log.files) {
+                ShareLink(items: log.files, subject: Text("Wanderfill trip log: GPS positions with times"),
+                          message: Text("This trip log holds the GPS positions this phone recorded during trips, with their times.")) {
                     Label("Share log", systemImage: "square.and.arrow.up").frame(minHeight: 44)
                 }
                 .disabled(log.files.isEmpty)
@@ -50,7 +51,7 @@ private struct RideLogRows: View {
             } message: {
                 Text("Removes the log of every trip on this phone. Done, Later and the alerts already sent are kept.")
             }
-            Text("Kept on this phone. Times, distances and GPS of trips; not a record of visits.")
+            Text("The log holds where this phone was during each trip: its GPS positions with their times. It stays on this phone unless you share it. It is not a record of visits.")
                 .font(.caption2).foregroundStyle(Brand.muted)
         } header: {
             Text("Trip log").accessibilityIdentifier("ride.log")
@@ -125,24 +126,8 @@ private struct RideLogRows: View {
         return parts.joined(separator: " · ")
     }
 
-    private func alertLine(_ summary: RideLogSummary) -> String {
-        let count = "\(summary.alerts) \(summary.alerts == 1 ? "alert" : "alerts")"
-        let repeated = summary.repeated
-        if repeated.isEmpty { return summary.alerts == 0 ? count : count + ", none repeated" }
-        let which = repeated.map { "stop \($0.order.map(String.init) ?? $0.name) ×\($0.alerts.count)" }
-        return count + "; repeated: " + which.joined(separator: ", ")
-    }
+    private func alertLine(_ summary: RideLogSummary) -> String { summary.alertLine }
 
-    private func stopFacts(_ stop: RideLogSummary.Stop) -> String {
-        var parts = stop.alerts.map { alert in
-            "Alert \(time(alert.time))" + (alert.distance.map { " at \(RideLogSummary.metres($0))" } ?? "")
-        }
-        if let mark = stop.lastMark {
-            let label = ["done": "Done", "later": "Later", "pending": "To go"][mark.to] ?? mark.to
-            parts.append("\(label) \(time(mark.time))" + (mark.distance.map { " at \(RideLogSummary.metres($0))" } ?? ""))
-        }
-        if let closest = stop.closest { parts.append("closest accepted fix \(RideLogSummary.metres(closest))") }
-        return parts.joined(separator: " · ")
-    }
+    private func stopFacts(_ stop: RideLogSummary.Stop) -> String { stop.facts(time: time) }
 }
 #endif
