@@ -403,6 +403,242 @@ final class RideDayMarkerTests: XCTestCase {
     }
 }
 
+/// What the preview says is what Save does, and a save interrupted between its two files
+/// leaves something each plan reads correctly.
+final class RidePlanDiffPromiseTests: XCTestCase {
+    /// Every regroup case of `RidePlanDiff`'s rule, plus a gone stop, a day move and a rename.
+    private func scenarios() throws -> [(name: String, old: RidePlan, saved: RideSavedState, new: RidePlan, fileDays: Bool)] {
+        var all: [(String, RidePlan, RideSavedState, RidePlan, Bool)] = []
+        let split = try RidePlan.parse(kml([mark("A", id: 1, lon: -109.40, stop: 1), mark("B", id: 2, lon: -109.40, stop: 1)]))
+        var done = RideSavedState(); done.progress[stopID(1, 2)] = .done; done.notified = [stopID(1, 2)]; done.days[stopID(1, 2)] = days[1]
+        all.append(("split", split, done, try RidePlan.parse(kml([mark("A", id: 1, lon: -109.40, stop: 1), mark("B", id: 2, lon: -109.40, stop: 2)])), false))
+        let four = try RidePlan.parse(kml([
+            mark("A", id: 1, lon: -109.40, stop: 1), mark("B", id: 2, lon: -109.41, stop: 2),
+            mark("C", id: 3, lon: -109.42, stop: 3), mark("D", id: 4, lon: -109.43, stop: 4, extra: ["day 1"]),
+        ]))
+        var marks = RideSavedState()
+        marks.progress = [stopID(1): .done, stopID(2): .done, stopID(3): .later, stopID(4): .later]
+        marks.notified = [stopID(1), stopID(3)]; marks.days = [stopID(1): days[1], stopID(2): days[1]]
+        all.append(("merge of two Done", four, marks, try RidePlan.parse(kml([
+            mark("A", id: 1, lon: -109.40, stop: 1), mark("B", id: 2, lon: -109.41, stop: 1),
+            mark("C", id: 3, lon: -109.42, stop: 2), mark("D", id: 4, lon: -109.43, stop: 3, extra: ["day 2"]),
+        ])), false))
+        all.append(("merge of Done and Later, a new place, a gone stop", four, marks, try RidePlan.parse(kml([
+            mark("A", id: 1, lon: -109.40, stop: 1), mark("C", id: 3, lon: -109.40, stop: 1),
+            mark("B", id: 2, lon: -109.41, stop: 2), mark("New", id: 9, lon: -109.41, stop: 2),
+        ])), false))
+        all.append(("rename and the file's days over the owner's", four, marks, try RidePlan.parse(kml([
+            mark("A renamed", id: 1, lon: -109.40, stop: 1, extra: ["day 1"]), mark("B", id: 2, lon: -109.41, stop: 2),
+            mark("C", id: 3, lon: -109.42, stop: 3, extra: ["day 2"]), mark("D", id: 4, lon: -109.43, stop: 4, extra: ["day 1"]),
+        ])), true))
+        return all
+    }
+
+    func testInterimStateReadsAsBeforeWithTheOldPlanAndCarriesRegroupedStopsWithTheNew() throws {
+        for (name, old, saved, new, fileDays) in try scenarios() {
+            let diff = RidePlanDiff(active: old, saved: saved, incoming: new, tripDays: days, useFileDays: fileDays)
+            for stop in old.stops {
+                XCTAssertEqual(diff.interim.progress[stop.id], saved.progress[stop.id], "\(name): \(stop.name)")
+                XCTAssertEqual(diff.interim.days[stop.id], saved.days[stop.id], "\(name): \(stop.name)")
+                XCTAssertEqual(diff.interim.notified.contains(stop.id), saved.notified.contains(stop.id), "\(name): \(stop.name)")
+            }
+            let oldIDs = Set(old.stops.map(\.id))
+            for stop in new.stops where !oldIDs.contains(stop.id) {
+                XCTAssertEqual(diff.interim.progress[stop.id], diff.saved.progress[stop.id], "\(name): \(stop.name)")
+                XCTAssertEqual(diff.interim.days[stop.id], diff.saved.days[stop.id], "\(name): \(stop.name)")
+                XCTAssertEqual(diff.interim.notified.contains(stop.id), diff.saved.notified.contains(stop.id), "\(name): \(stop.name)")
+            }
+        }
+    }
+
+    func testEveryRowSaysTheProgressAndDaySaveLeaves() throws {
+        for (name, old, saved, new, fileDays) in try scenarios() {
+            let diff = RidePlanDiff(active: old, saved: saved, incoming: new, tripDays: days, useFileDays: fileDays)
+            for entry in diff.incoming {
+                let stop = try XCTUnwrap(new.stops.first { $0.id == entry.id })
+                XCTAssertEqual(entry.state.progress, diff.saved.progress[entry.id] ?? .pending, "\(name): \(entry.name)")
+                let effective = diff.saved.days[entry.id].flatMap { days.firstIndex(of: $0) } ?? stop.fileDay.map { $0 - 1 } ?? 0
+                XCTAssertEqual(entry.day, effective, "\(name): \(entry.name)")
+            }
+        }
+    }
+
+    func testLaterMovedToAnotherDayIsShownAsToGo() throws {
+        let old = try RidePlan.parse(kml([mark("A", id: 1, lon: -109.40, stop: 1, extra: ["day 1"])]))
+        var saved = RideSavedState(); saved.progress[stopID(1)] = .later; saved.notified = [stopID(1)]
+        let new = try RidePlan.parse(kml([mark("A", id: 1, lon: -109.40, stop: 1, extra: ["day 2"])]))
+        let diff = RidePlanDiff(active: old, saved: saved, incoming: new, tripDays: days, useFileDays: false)
+        let entry = try XCTUnwrap(diff.changed.first)
+        XCTAssertEqual(entry.changes, [.day(from: 0, to: 1)])
+        XCTAssertEqual(entry.state, .laterMoved)
+        XCTAssertEqual(diff.saved.progress[stopID(1)], .pending)
+        XCTAssertFalse(diff.saved.notified.contains(stopID(1)))
+    }
+
+    func testTheSamePlanWithTheFilesDaysIsNotANoChange() throws {
+        let plan = try RidePlan.parse(kml([mark("A", id: 1, lon: -109.40, stop: 1, extra: ["day 2"]),
+                                           mark("B", id: 2, lon: -109.41, stop: 2, extra: ["day 1"])]))
+        var saved = RideSavedState(); saved.days[stopID(1)] = days[0]; saved.progress[stopID(1)] = .later
+        let kept = RidePlanDiff(active: plan, saved: saved, incoming: plan, tripDays: days, useFileDays: false)
+        XCTAssertTrue(kept.identical); XCTAssertTrue(kept.changesNothing)
+        let fileDays = RidePlanDiff(active: plan, saved: saved, incoming: plan, tripDays: days, useFileDays: true)
+        XCTAssertTrue(fileDays.identical)
+        XCTAssertFalse(fileDays.changesNothing, "the owner's day and Later change")
+        XCTAssertEqual(fileDays.changed.map(\.id), [stopID(1)])
+        XCTAssertEqual(fileDays.changed.first?.state, .laterMoved)
+        // The file's day equal to the owner's: nothing to change, so nothing is dropped.
+        var same = RideSavedState(); same.days[stopID(2)] = days[0]
+        XCTAssertTrue(RidePlanDiff(active: plan, saved: same, incoming: plan, tripDays: days, useFileDays: true).changesNothing)
+    }
+}
+
+/// A save that fails or dies between its writes.
+@MainActor final class RideReplanSaveTests: XCTestCase {
+    private var root: URL!
+    private var directory: URL { root.appendingPathComponent("trip") }
+    private var snapshot: URL { root.appendingPathComponent("at-death") }
+    override func setUp() {
+        root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    }
+    override func tearDown() {
+        try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path)
+        try? FileManager.default.removeItem(at: root)
+    }
+    private struct Died: Error {}
+
+    private let splitBefore = kml([mark("A", id: 1, lon: -109.40, stop: 1), mark("B", id: 2, lon: -109.40, stop: 1),
+                                   mark("C", id: 3, lon: -109.42, stop: 2)])
+    private let splitAfter = kml([mark("A", id: 1, lon: -109.40, stop: 1), mark("B", id: 2, lon: -109.40, stop: 2),
+                                  mark("C", id: 3, lon: -109.42, stop: 3)])
+    private let mergeBefore = kml([mark("A", id: 1, lon: -109.40, stop: 1), mark("B", id: 2, lon: -109.41, stop: 2),
+                                   mark("C", id: 3, lon: -109.42, stop: 3)])
+    private let mergeAfter = kml([mark("A", id: 1, lon: -109.40, stop: 1), mark("B", id: 2, lon: -109.41, stop: 1),
+                                  mark("C", id: 3, lon: -109.42, stop: 2)])
+
+    /// A trip from `before` with every stop of `done` marked Done, and a sink.
+    private func makeTrip(_ before: Data, done: [String]) throws -> (RideModel, ReplanSink) {
+        let model = RideModel(directory: directory, manager: ReplanManager())
+        let sink = ReplanSink(); model.events = sink
+        model.load()
+        try model.prepareImport(before); model.confirmImport()
+        for id in done { model.setProgress(.done, for: try XCTUnwrap(model.stops.first { $0.id == id })) }
+        return (model, sink)
+    }
+    /// Copies the directory as it is at that moment, then fails the write: a phone that died there.
+    private func dieAt(_ model: RideModel, file: String, call: Int) {
+        var calls = 0
+        model.writeFile = { [directory, snapshot] data, url in
+            if url.lastPathComponent == file {
+                calls += 1
+                if calls == call {
+                    try FileManager.default.copyItem(at: directory, to: snapshot)
+                    throw Died()
+                }
+            }
+            try data.write(to: url, options: .atomic)
+        }
+    }
+    private func reopened(_ url: URL) -> RideModel {
+        let model = RideModel(directory: url, manager: ReplanManager()); model.load(); return model
+    }
+    private func progress(_ model: RideModel, _ ids: Int...) -> RideProgress? {
+        model.stops.first { $0.id == stopID(ids) }.map { model.progress($0) }
+    }
+    private func stopID(_ ids: [Int]) -> String { ids.map { "nm:68:\($0)" }.sorted().joined(separator: "+") }
+
+    private func assertUnchanged(_ model: RideModel, _ sink: ReplanSink, stops: Int, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertNotNil(model.error, file: file, line: line)
+        XCTAssertNotNil(model.preview, "the preview stays open", file: file, line: line)
+        XCTAssertEqual(model.stops.count, stops, file: file, line: line)
+        XCTAssertFalse(sink.events.contains { if case .replanned = $0 { true } else { false } }, file: file, line: line)
+        XCTAssertEqual(sink.events.filter { if case .imported = $0 { true } else { false } }.count, 1, "only the first import",
+                       file: file, line: line)
+    }
+
+    func testSplitDyingBeforeTheKMLKeepsTheOldTripAndItsDone() throws {
+        let (model, sink) = try makeTrip(splitBefore, done: [stopID([1, 2])])
+        try model.prepareImport(splitAfter)
+        dieAt(model, file: "ride.kml", call: 1)
+        model.confirmImport()
+        assertUnchanged(model, sink, stops: 2)
+        XCTAssertEqual(progress(model, 1, 2), .done)
+        for url in [snapshot, directory] {
+            let fresh = reopened(url)
+            XCTAssertEqual(fresh.stops.count, 2, url.lastPathComponent)
+            XCTAssertEqual(progress(fresh, 1, 2), .done, url.lastPathComponent)
+        }
+    }
+
+    func testSplitDyingAfterTheKMLGivesBothHalvesDone() throws {
+        let (model, sink) = try makeTrip(splitBefore, done: [stopID([1, 2])])
+        try model.prepareImport(splitAfter)
+        dieAt(model, file: "ride-state.json", call: 2)
+        model.confirmImport()
+        assertUnchanged(model, sink, stops: 2)
+        let died = reopened(snapshot)
+        XCTAssertEqual(died.stops.count, 3, "the new KML was written")
+        XCTAssertEqual(progress(died, 1), .done); XCTAssertEqual(progress(died, 2), .done)
+        let rolledBack = reopened(directory)
+        XCTAssertEqual(rolledBack.stops.count, 2, "the save put the old KML back")
+        XCTAssertEqual(progress(rolledBack, 1, 2), .done)
+    }
+
+    func testMergeDyingAtEitherPointKeepsDone() throws {
+        for (file, call, stopsAtDeath) in [("ride.kml", 1, 3), ("ride-state.json", 2, 2)] {
+            try? FileManager.default.removeItem(at: root)
+            let (model, sink) = try makeTrip(mergeBefore, done: [stopID([1]), stopID([2])])
+            try model.prepareImport(mergeAfter)
+            dieAt(model, file: file, call: call)
+            model.confirmImport()
+            assertUnchanged(model, sink, stops: 3)
+            let died = reopened(snapshot)
+            XCTAssertEqual(died.stops.count, stopsAtDeath, file)
+            if stopsAtDeath == 3 {
+                XCTAssertEqual(progress(died, 1), .done); XCTAssertEqual(progress(died, 2), .done)
+            } else {
+                XCTAssertEqual(progress(died, 1, 2), .done, file)
+            }
+            XCTAssertEqual(reopened(directory).stops.count, 3, file)
+            XCTAssertEqual(progress(reopened(directory), 1), .done, file)
+        }
+    }
+
+    func testAReadOnlyDirectoryRefusesTheSaveAndChangesNothing() throws {
+        let (model, sink) = try makeTrip(splitBefore, done: [stopID([1, 2])])
+        let kml = try Data(contentsOf: directory.appendingPathComponent("ride.kml"))
+        let state = try Data(contentsOf: directory.appendingPathComponent("ride-state.json"))
+        try model.prepareImport(splitAfter)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path)
+        model.confirmImport()
+        assertUnchanged(model, sink, stops: 2)
+        XCTAssertEqual(try Data(contentsOf: directory.appendingPathComponent("ride.kml")), kml)
+        XCTAssertEqual(try Data(contentsOf: directory.appendingPathComponent("ride-state.json")), state)
+        // Writable again, the same preview saves.
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path)
+        model.confirmImport()
+        XCTAssertNil(model.error)
+        XCTAssertEqual(progress(model, 1), .done); XCTAssertEqual(progress(model, 2), .done)
+        XCTAssertTrue(sink.events.contains { if case .replanned = $0 { true } else { false } })
+    }
+
+    func testAFailedFinalStateWriteWhoseRollbackFailsAdoptsTheNewPlanAndSaysSo() throws {
+        let (model, sink) = try makeTrip(splitBefore, done: [stopID([1, 2])])
+        try model.prepareImport(splitAfter)
+        var stateWrites = 0, kmlWrites = 0
+        model.writeFile = { data, url in
+            if url.lastPathComponent == "ride-state.json" { stateWrites += 1; if stateWrites == 2 { throw Died() } }
+            if url.lastPathComponent == "ride.kml" { kmlWrites += 1; if kmlWrites == 2 { throw Died() } }
+            try data.write(to: url, options: .atomic)
+        }
+        model.confirmImport()
+        XCTAssertNotNil(model.error)
+        XCTAssertEqual(model.stops.count, 3, "memory matches the KML on disk")
+        XCTAssertEqual(progress(model, 1), .done); XCTAssertEqual(progress(model, 2), .done)
+        XCTAssertFalse(sink.events.contains { if case .replanned = $0 { true } else { false } })
+        XCTAssertEqual(reopened(directory).stops.count, 3)
+    }
+}
+
 @MainActor private final class ReplanSink: RideEventSink {
     var events: [RideEvent] = []
     func record(_ event: RideEvent, at time: Date) { events.append(event) }
