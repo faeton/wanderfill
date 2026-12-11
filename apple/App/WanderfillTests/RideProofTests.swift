@@ -53,7 +53,7 @@ private func place(_ id: String, label: Bool = false) -> RidePlace {
         let photo = RideProofPhoto(assetID: nil, metadata: metadata, attached: Date())
         // 14:02 at UTC-5 is 19:02 UTC, whatever zone the phone is in.
         XCTAssertEqual(photo.captured, ISO8601DateFormatter().date(from: "2026-12-10T19:02:05Z"))
-        XCTAssertEqual(photo.facts(pin: pin), "Taken 10 Dec 14:02 UTC-05:00 · 33 m from the pin")
+        XCTAssertEqual(photo.facts(pin: pin), "Taken 10 Dec 14:02 UTC-05:00 · 33\u{00A0}m from the pin")
     }
     func testMetadataWithoutLocationOrZone() throws {
         let metadata = try XCTUnwrap(RideProofMetadata.read(rideProofJPEG(time: "2026:12:10 09:15:00")))
@@ -74,13 +74,13 @@ private func place(_ id: String, label: Bool = false) -> RidePlace {
         XCTAssertNil(RideProofMetadata.read(Data("not a picture".utf8)))
     }
     func testDistanceFactsAreStatedNotJudged() {
-        XCTAssertEqual(RideProofPhoto.distanceText(40.4), "40 m")
-        XCTAssertEqual(RideProofPhoto.distanceText(999.4), "999 m")
-        XCTAssertEqual(RideProofPhoto.distanceText(3_140), "3.1 km")
-        XCTAssertEqual(RideProofPhoto.distanceText(312_400), "312 km")
+        XCTAssertEqual(RideProofPhoto.distanceText(40.4), "40\u{00A0}m")
+        XCTAssertEqual(RideProofPhoto.distanceText(999.4), "999\u{00A0}m")
+        XCTAssertEqual(RideProofPhoto.distanceText(3_140), "3.1\u{00A0}km")
+        XCTAssertEqual(RideProofPhoto.distanceText(312_400), "312\u{00A0}km")
         var far = RideProofMetadata(); far.latitude = -27.1; far.longitude = -109.3683
         let photo = RideProofPhoto(assetID: nil, metadata: far, attached: Date())
-        XCTAssertEqual(photo.facts(pin: pin), "No capture time in this picture · 3.1 km from the pin")
+        XCTAssertEqual(photo.facts(pin: pin), "No capture time in this picture · 3.1\u{00A0}km from the pin")
     }
     func testBadZoneIsDropped() throws {
         let metadata = try XCTUnwrap(RideProofMetadata.read(rideProofJPEG(time: "2026:12:10 09:15:00", zone: "garbage")))

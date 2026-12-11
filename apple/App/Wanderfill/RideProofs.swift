@@ -125,9 +125,10 @@ struct RideProofPhoto: Codable, Equatable, Identifiable {
         return text.prefix(1).uppercased() + text.dropFirst()
     }
     static func distanceText(_ metres: Double) -> String {
-        if metres < 1000 { return "\(Int(metres.rounded())) m" }
-        if metres < 100_000 { return String(format: "%.1f km", metres / 1000) }
-        return "\(Int((metres / 1000).rounded())) km"
+        // A no-break space, so a number never wraps away from its unit.
+        if metres < 1000 { return "\(Int(metres.rounded()))\u{00A0}m" }
+        if metres < 100_000 { return String(format: "%.1f\u{00A0}km", metres / 1000) }
+        return "\(Int((metres / 1000).rounded()))\u{00A0}km"
     }
 }
 

@@ -40,6 +40,11 @@ private struct RideProofPlace: View {
             ForEach(proof.photos) { photo in
                 RideProofRow(store: store, place: place, photo: photo)
             }
+            if let error = store.error, last {
+                Label(error, systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(Brand.parcel)
+                    .accessibilityIdentifier("ride.proof.error")
+                    .onTapGesture { store.error = nil }
+            }
             if store.attaching.contains(place.id) {
                 HStack { ProgressView(); Text("Reading the pictures…").foregroundStyle(.secondary) }
             }
@@ -107,7 +112,7 @@ private struct RideProofPlace: View {
 }
 
 /// One attached picture: its thumbnail, its facts and Remove.
-private struct RideProofRow: View {
+struct RideProofRow: View {
     @ObservedObject var store: RideProofStore
     let place: RidePlace
     let photo: RideProofPhoto
