@@ -157,6 +157,48 @@ final class RideNearbyTests: XCTestCase {
         XCTAssertTrue(RideReach.counts(plan.stops, routes: []).reached.allSatisfy { $0.stops == 0 })
     }
 
+    func testAFarPointIsNotOnARoutePieceAcrossTheAntimeridian() {
+        let route = [RideCoordinate(latitude: 0, longitude: 179.99), RideCoordinate(latitude: 0, longitude: -179.99)]
+        XCTAssertGreaterThan(RideNearby.offRoute(0, 0, routes: [route]), 1_000_000)
+        XCTAssertEqual(RideNearby.offRoute(0.001, 180, routes: [route]), 111, accuracy: 1)
+        XCTAssertEqual(RideNearby.offRoute(0.001, -179.995, routes: [route]), 111, accuracy: 1)
+        XCTAssertGreaterThan(RideNearby.offRoute(0, 179.0, routes: [route]), 100_000)
+    }
+
+    func testReachReadoutOnARouteAcrossTheAntimeridian() throws {
+        let kml = """
+        <kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Dateline</name>
+        <Placemark><name>Near</name><description>остановка 1 из 3</description><Point><coordinates>180.0,-16.0008,0</coordinates></Point></Placemark>
+        <Placemark><name>Other side</name><description>остановка 2 из 3</description><Point><coordinates>-179.995,-15.9985,0</coordinates></Point></Placemark>
+        <Placemark><name>Far</name><description>остановка 3 из 3</description><Point><coordinates>0.0,-16.0,0</coordinates></Point></Placemark>
+        <Placemark><name>Route</name><LineString><coordinates>179.98,-16 -179.98,-16</coordinates></LineString></Placemark>
+        </Document></kml>
+        """
+        let plan = try RidePlan.parse(Data(kml.utf8))
+        let counts = RideReach.counts(plan.stops, routes: plan.routes, radii: [50, 100, 200, 1_000])
+        XCTAssertEqual(counts.total, 3)
+        XCTAssertEqual(counts.reached.map(\.stops), [0, 1, 2, 2], "the stop at 0° is never on a route at 180°")
+        XCTAssertEqual(RideReach.summary(total: counts.total, reached: counts.reached),
+                       "At 50 m the drawn route reaches 0 of 3 stops; at 100 m, 1; at 200 m, 2; at 1 km, 2.")
+    }
+
+    @MainActor func testPlanKeyChangesWithAMiddleVertexOrAMovedStop() throws {
+        func plan(_ middle: String, _ stop: String) throws -> RidePlan {
+            try RidePlan.parse(Data("""
+            <kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>K</name>
+            <Placemark><name>A</name><description>Test (серия 68), id 101</description><Point><coordinates>\(stop),0</coordinates></Point></Placemark>
+            <Placemark><name>Route</name><LineString><coordinates>-109.4,-27.2 \(middle) -109.4,-27.0</coordinates></LineString></Placemark>
+            </Document></kml>
+            """.utf8))
+        }
+        let base = try plan("-109.4,-27.1", "-109.4,-27.1")
+        XCTAssertEqual(RideNearbyStore.planKey(base), RideNearbyStore.planKey(try plan("-109.4,-27.1", "-109.4,-27.1")))
+        XCTAssertNotEqual(RideNearbyStore.planKey(base), RideNearbyStore.planKey(try plan("-109.41,-27.1", "-109.4,-27.1")))
+        let moved = try plan("-109.4,-27.1", "-109.4,-27.15")
+        XCTAssertEqual(moved.places[0].id, base.places[0].id, "a stable id")
+        XCTAssertNotEqual(RideNearbyStore.planKey(base), RideNearbyStore.planKey(moved))
+    }
+
     func testTestObjectsParse() {
         XCTAssertEqual(RideNearby.parseTestObjects("68,501,-27.1,-109.4; bad;26,7,1,2"),
                        [RideCatalogObject(id: 501, series: 68, lat: -27.1, lon: -109.4),

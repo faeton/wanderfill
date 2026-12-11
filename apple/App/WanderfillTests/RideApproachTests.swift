@@ -80,9 +80,63 @@ final class RideApproachTests: XCTestCase {
         XCTAssertEqual(RideApproach.decimals(0.00001), 5)
         XCTAssertEqual(RideApproach.decimals(.nan), 0)
         XCTAssertEqual(RideApproach.decimals(latitude: -27.12345, longitude: -109.432), 3)
-        XCTAssertEqual(RideApproach.precisionText(decimals: 3), "Given to 3 decimals: good to about a hundred metres at best")
-        XCTAssertEqual(RideApproach.precisionText(decimals: 1), "Given to 1 decimal: good to about ten kilometres at best")
-        XCTAssertEqual(RideApproach.precisionMetres(decimals: 3), 111.195, accuracy: 0.001)
+    }
+
+    func testFewerThanFourDecimalsSayNothingAboutTheNumber() {
+        // 27.000000 arrives as 27.0: its trailing zeros are lost, so nothing is claimed.
+        XCTAssertNil(RideApproach.resolutionText(decimals: RideApproach.decimals(27.000000)))
+        XCTAssertNil(RideApproach.resolutionText(decimals: 3))
+        XCTAssertNil(RideApproach.resolutionMetres(decimals: 0))
+        XCTAssertEqual(RideApproach.resolutionMetres(decimals: 4) ?? 0, 11.1195, accuracy: 0.001)
+        let four = RideApproach.resolutionText(decimals: 4) ?? ""
+        XCTAssertTrue(four.hasPrefix("Written to 4 decimals: a resolution of about 10 m at best."), four)
+        XCTAssertTrue(four.contains("not how well the pin was placed"))
+        XCTAssertFalse(four.contains("good to"))
+        XCTAssertTrue((RideApproach.resolutionText(decimals: 7) ?? "").contains("under a metre"))
+    }
+
+    func testOnlyATrueHeadingTurnsTheArrow() {
+        let trueHeading = RideHeading.from(trueHeading: 90, magneticHeading: 70, accuracy: 5)
+        XCTAssertEqual(trueHeading, RideHeading(degrees: 90, accuracy: 5, isTrue: true))
+        XCTAssertEqual(RideApproach.arrowHeading(trueHeading, upright: true), 90)
+        XCTAssertNil(RideApproach.arrowHeading(trueHeading, upright: false))
+        // No true north (Core Location's negative trueHeading): magnetic, marked, no arrow.
+        let magnetic = RideHeading.from(trueHeading: -1, magneticHeading: 70, accuracy: 5)
+        XCTAssertEqual(magnetic, RideHeading(degrees: 70, accuracy: 5, isTrue: false))
+        XCTAssertNil(RideApproach.arrowHeading(magnetic, upright: true))
+        XCTAssertNil(RideHeading.from(trueHeading: 90, magneticHeading: 70, accuracy: -1))
+        XCTAssertNil(RideHeading.from(trueHeading: -1, magneticHeading: -1, accuracy: 5))
+        // With only the magnetic heading the reading keeps its words and has no arrow.
+        let reading = RideApproach.reading(fixLatitude: -27.1027, fixLongitude: -109.4, accuracy: 5, age: 1,
+                                           place: RideCoordinate(latitude: -27.1, longitude: -109.4),
+                                           heading: RideApproach.arrowHeading(magnetic, upright: true))
+        XCTAssertEqual(reading.word, "north"); XCTAssertNil(reading.arrow)
+    }
+
+    func testCompassRunsOnlyOnScreenDuringATripWithTheSceneActive() {
+        XCTAssertTrue(RideHeadingTracker.shouldRun(visible: true, running: true, sceneActive: true))
+        XCTAssertFalse(RideHeadingTracker.shouldRun(visible: true, running: true, sceneActive: false))
+        XCTAssertFalse(RideHeadingTracker.shouldRun(visible: true, running: false, sceneActive: true))
+        XCTAssertFalse(RideHeadingTracker.shouldRun(visible: false, running: true, sceneActive: true))
+    }
+
+    @MainActor func testTrackerStopsTheSourceWhenTheSceneLeavesAndStartsItOnReturn() {
+        final class Counting: RideHeadingSource {
+            var onHeading: ((RideHeading?) -> Void)?
+            var starts = 0, stops = 0
+            func start() { starts += 1; onHeading?(RideHeading(degrees: 10, accuracy: 5, isTrue: true)) }
+            func stop() { stops += 1; onHeading?(nil) }
+        }
+        let source = Counting()
+        let tracker = RideHeadingTracker(source: source)
+        tracker.update(visible: true, running: true, sceneActive: true)
+        XCTAssertEqual(source.starts, 1); XCTAssertNotNil(tracker.heading)
+        tracker.update(visible: true, running: true, sceneActive: false)   // locked
+        XCTAssertEqual(source.stops, 1); XCTAssertNil(tracker.heading)
+        tracker.update(visible: true, running: true, sceneActive: false)
+        XCTAssertEqual(source.stops, 1, "no second stop")
+        tracker.update(visible: true, running: true, sceneActive: true)    // back
+        XCTAssertEqual(source.starts, 2)
     }
 
     func testTargetsMergeOnePinAndPutTheNearestFirst() {

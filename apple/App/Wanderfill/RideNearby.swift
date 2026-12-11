@@ -166,8 +166,14 @@ enum RideNearby {
         -> (distance: Double, along: Double) {
         let k = RideApproach.earthRadius * .pi / 180
         let c = cos(lat * .pi / 180)
-        let ax = wrapped(a.longitude - lon) * k * c, ay = (a.latitude - lat) * k
-        let bx = wrapped(b.longitude - lon) * k * c, by = (b.latitude - lat) * k
+        // The piece's ends unwrapped against each other, then the point against the piece:
+        // wrapping each end against the point alone put the two ends of a piece across 180°
+        // on opposite sides of a point at 0°, and drew the piece through it.
+        let aLon = a.longitude, bLon = aLon + wrapped(b.longitude - aLon)
+        let mid = (aLon + bLon) / 2
+        let pLon = mid + wrapped(lon - mid)
+        let ax = (aLon - pLon) * k * c, ay = (a.latitude - lat) * k
+        let bx = (bLon - pLon) * k * c, by = (b.latitude - lat) * k
         let vx = bx - ax, vy = by - ay
         let len2 = vx * vx + vy * vy
         let t = len2 == 0 ? 0 : max(0, min(1, -(ax * vx + ay * vy) / len2))

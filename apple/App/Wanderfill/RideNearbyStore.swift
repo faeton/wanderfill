@@ -126,11 +126,23 @@ import WanderGeo
         }
     }
 
-    private static func planKey(_ plan: RidePlan) -> String {
-        let points = plan.routes.map(\.count).map(String.init).joined(separator: ",")
-        let ends = plan.routes.compactMap { [$0.first, $0.last] }.flatMap { $0 }
-            .compactMap { $0.map { "\($0.latitude),\($0.longitude)" } }.joined(separator: ";")
-        return "\(plan.places.map(\.id).sorted().joined(separator: ","))|\(points)|\(ends)"
+    /// Everything the lists and the reach depend on: every place's id and coordinate and
+    /// every coordinate of every route line, in order. A moved middle vertex or a moved stop
+    /// with a stable id makes a new key. Kept in memory only, so the process's hash seed
+    /// does not matter.
+    static func planKey(_ plan: RidePlan) -> String {
+        var h = Hasher()
+        h.combine(plan.places.count)
+        for place in plan.places {
+            h.combine(place.id); h.combine(place.style)
+            h.combine(place.coordinate.latitude); h.combine(place.coordinate.longitude)
+        }
+        h.combine(plan.routes.count)
+        for line in plan.routes {
+            h.combine(line.count)
+            for point in line { h.combine(point.latitude); h.combine(point.longitude) }
+        }
+        return String(h.finalize())
     }
 }
 #endif

@@ -11,6 +11,19 @@ struct RideHeading: Equatable {
     let accuracy: Double
     /// From true north (Core Location had a position), else magnetic north.
     let isTrue: Bool
+
+    /// A Core Location reading as this takes it. `headingAccuracy` negative is no heading
+    /// (CLHeading.h). `trueHeading` is documented there only as 0.0-359.9 from true north;
+    /// Core Location gives it as negative when it cannot tell true north (no position), so
+    /// anything outside that range is taken as not true, and the magnetic one is kept, marked.
+    static func from(trueHeading: Double, magneticHeading: Double, accuracy: Double) -> RideHeading? {
+        guard accuracy >= 0 else { return nil }
+        if (0..<360).contains(trueHeading) {
+            return RideHeading(degrees: trueHeading, accuracy: accuracy, isTrue: true)
+        }
+        guard (0..<360).contains(magneticHeading) else { return nil }
+        return RideHeading(degrees: magneticHeading, accuracy: accuracy, isTrue: false)
+    }
 }
 
 /// A source of headings, so that a simulator (which has no compass) and the tests can be
@@ -42,10 +55,8 @@ struct RideHeading: Equatable {
         onHeading?(nil)
     }
     func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
-        guard newHeading.headingAccuracy >= 0 else { onHeading?(nil); return }
-        let isTrue = newHeading.trueHeading >= 0
-        onHeading?(RideHeading(degrees: isTrue ? newHeading.trueHeading : newHeading.magneticHeading,
-                               accuracy: newHeading.headingAccuracy, isTrue: isTrue))
+        onHeading?(RideHeading.from(trueHeading: newHeading.trueHeading, magneticHeading: newHeading.magneticHeading,
+                                    accuracy: newHeading.headingAccuracy))
     }
     func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) { onHeading?(nil) }
     /// No calibration screen over the trip: the section says when the compass is unsure.
@@ -77,6 +88,17 @@ struct RideHeading: Equatable {
         self.source.onHeading = { [weak self] in self?.heading = $0 }
     }
 
+    /// Whether the compass should run: the section on screen, a trip running and the
+    /// scene active. Inactive or in the background (the phone locked with the detail open)
+    /// it stops, and it starts again on return.
+    nonisolated static func shouldRun(visible: Bool, running: Bool, sceneActive: Bool) -> Bool {
+        visible && running && sceneActive
+    }
+
+    func update(visible: Bool, running: Bool, sceneActive: Bool) {
+        set(active: Self.shouldRun(visible: visible, running: running, sceneActive: sceneActive))
+    }
+
     func set(active on: Bool) {
         guard on != active else { return }
         active = on
@@ -102,7 +124,9 @@ struct RideHeading: Equatable {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-rideUITest"), let i = args.firstIndex(of: "-rideHeading"), i + 1 < args.count,
            let degrees = Double(args[i + 1]) {
-            return FixedHeadingSource(RideHeading(degrees: degrees, accuracy: 5, isTrue: true))
+            // `-rideHeadingMagnetic`: a compass with no true north, as with no position.
+            return FixedHeadingSource(RideHeading(degrees: degrees, accuracy: 5,
+                                                  isTrue: !args.contains("-rideHeadingMagnetic")))
         }
         #endif
         return CompassHeadingSource()
