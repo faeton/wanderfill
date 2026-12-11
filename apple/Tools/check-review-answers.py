@@ -3,7 +3,8 @@
 
     PYTHONPATH=src python3 apple/Tools/check-review-answers.py <simulator UDID> [list ...]
 
-Finds the app's Documents/Review on that simulator (`simctl get_app_container`, by UDID),
+Finds the app's Documents/Review on that simulator (`simctl get_app_container`, by UDID, or
+on the disk where the simulator is shut down: it is never booted for this),
 and for every answers file there reads it as the CLI does, against the list it answers:
 
 - a trips answers file: `TripList.load` and `read_answers`, as `trips plan` does, then
@@ -32,10 +33,18 @@ LISTS = ROOT / "apple/App/WanderfillTests/ReviewLists"
 
 
 def main(udid: str, lists: list[str]) -> int:
-    container = subprocess.run(
+    got = subprocess.run(
         ["xcrun", "simctl", "get_app_container", udid, "com.faeton.wanderfill", "data"],
-        check=True, capture_output=True, text=True).stdout.strip()
-    review = Path(container) / "Documents/Review"
+        capture_output=True, text=True)
+    if got.returncode == 0:
+        review = Path(got.stdout.strip()) / "Documents/Review"
+    else:  # a simulator that is shut down keeps its containers on the disk; it is not booted
+        found = sorted(Path.home().glob(f"Library/Developer/CoreSimulator/Devices/{udid}/data/"
+                                        "Containers/Data/Application/*/Documents/Review"))
+        if len(found) != 1:
+            print(f"the app's Documents/Review on {udid}: {len(found)} found")
+            return 1
+        review = found[0]
     known = [Path(p) for p in lists] or sorted(LISTS.glob("*.json"))
     by_sha = {json.loads(p.read_text(encoding="utf-8"))["sha256"][:12]: p for p in known}
     files = sorted(review.glob("*.answers.json"))
@@ -61,8 +70,8 @@ def main(udid: str, lists: list[str]) -> int:
                       f"{sum(len(v) for v in answers.get('said', {}).values())} replies kept; "
                       f"done {q['done']}; group makes {len(drafts)} trip(s), {len(not_made)} not made")
                 for d in drafts:
-                    print("   trip:", [(r.region if hasattr(r, "region") else r) for r in
-                                       getattr(d, "runs", [])])
+                    print(f"   trip {d.date_from} to {d.date_to}: {len(d.rows)} row(s), "
+                          f"members {', '.join(d.members)}")
             else:
                 m = Manifest.load(lst)
                 answers, digest, said = read_answers_said(f, m)
