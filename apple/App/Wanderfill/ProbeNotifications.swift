@@ -6,6 +6,8 @@ struct ProbeNotificationAccess {
     let status: UNAuthorizationStatus
     let alerts: Bool
     let sound: Bool
+    /// Whether iOS lets the app's time-sensitive notifications through a Focus.
+    var timeSensitive: UNNotificationSetting = .notSupported
     var enabled: Bool { status == .authorized && alerts }
 }
 
@@ -14,6 +16,11 @@ struct ProbeNotificationAccess {
     func access() async -> ProbeNotificationAccess
     func requestAccess() async throws
     func add(_ request: UNNotificationRequest) async throws
+    func setCategories(_ categories: Set<UNNotificationCategory>)
+}
+
+extension ProbeNotificationDelivering {
+    func setCategories(_ categories: Set<UNNotificationCategory>) {}
 }
 
 @MainActor private final class SystemProbeNotifications: ProbeNotificationDelivering {
@@ -26,12 +33,14 @@ struct ProbeNotificationAccess {
         let settings = await center.notificationSettings()
         return ProbeNotificationAccess(status: settings.authorizationStatus,
                                        alerts: settings.alertSetting == .enabled,
-                                       sound: settings.soundSetting == .enabled)
+                                       sound: settings.soundSetting == .enabled,
+                                       timeSensitive: settings.timeSensitiveSetting)
     }
     func requestAccess() async throws {
         _ = try await center.requestAuthorization(options: [.alert, .sound])
     }
     func add(_ request: UNNotificationRequest) async throws { try await center.add(request) }
+    func setCategories(_ categories: Set<UNNotificationCategory>) { center.setNotificationCategories(categories) }
 }
 
 /// Local notifications only; no server, coordinates or account data enter a request.
@@ -41,6 +50,11 @@ struct ProbeNotificationAccess {
     @Published private(set) var needsSettings = false
     @Published private(set) var status = "Checking notifications…"
     @Published private(set) var lastError: String?
+    @Published private(set) var timeSensitive = UNNotificationSetting.notSupported
+    /// Another feature's notifications (the trip's): how one shows in front, by identifier
+    /// (nil: not theirs), and the owner's answer to one (identifier, action, string userInfo).
+    var presenter: ((String) -> UNNotificationPresentationOptions?)?
+    var responder: ((String, String, [String: String]) -> Void)?
     private let delivery: any ProbeNotificationDelivering
 
     init(delivery: (any ProbeNotificationDelivering)? = nil) {
@@ -52,6 +66,7 @@ struct ProbeNotificationAccess {
     func refresh() async {
         let access = await delivery.access()
         enabled = access.enabled
+        timeSensitive = access.timeSensitive
         needsSettings = access.status == .denied || (access.status == .authorized && !access.alerts)
         status = enabled ? (access.sound ? "Notifications enabled" : "Notifications enabled; sound is off in Settings")
                          : (needsSettings ? "Notifications off — enable alerts in Settings" : "Enable notifications before starting")
@@ -83,18 +98,24 @@ struct ProbeNotificationAccess {
     }
 
     @discardableResult func send(title: String, body: String) async -> Bool {
-        await refresh()
-        guard enabled else {
-            lastError = "Alert not sent: notifications are disabled."
-            return false
-        }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         content.sound = .default
         content.threadIdentifier = "wanderfill-nearby-probe"
-        let request = UNNotificationRequest(identifier: "nearby-probe-\(UUID().uuidString)",
-                                            content: content, trigger: nil)
+        return await add(UNNotificationRequest(identifier: "nearby-probe-\(UUID().uuidString)",
+                                               content: content, trigger: nil))
+    }
+
+    func setCategories(_ categories: Set<UNNotificationCategory>) { delivery.setCategories(categories) }
+
+    /// Hands a request to iOS when notifications are on; false, with `lastError`, otherwise.
+    @discardableResult func add(_ request: UNNotificationRequest) async -> Bool {
+        await refresh()
+        guard enabled else {
+            lastError = "Alert not sent: notifications are disabled."
+            return false
+        }
         do {
             try await delivery.add(request)
             lastError = nil
@@ -109,7 +130,32 @@ struct ProbeNotificationAccess {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions {
-        notification.request.identifier.hasPrefix("nearby-probe-") ? [.banner, .list, .sound] : []
+        let identifier = notification.request.identifier
+        if identifier.hasPrefix("nearby-probe-") { return [.banner, .list, .sound] }
+        return await present(identifier) ?? []
+    }
+    private func present(_ identifier: String) -> UNNotificationPresentationOptions? { presenter?(identifier) }
+
+    // Not the async form: UIKit asserts that the completion is called on the main thread,
+    // and the async form's thunk calls it from wherever the task ended (a crash, seen on
+    // the iOS 27.2 simulator when a banner's action was tapped).
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
+        let request = response.notification.request
+        let identifier = request.identifier, action = response.actionIdentifier
+        var info: [String: String] = [:]
+        for (key, value) in request.content.userInfo {
+            if let key = key as? String, let value = value as? String { info[key] = value }
+        }
+        nonisolated(unsafe) let finish = completionHandler
+        Task { @MainActor in
+            self.respond(identifier, action, info)
+            finish()
+        }
+    }
+    private func respond(_ identifier: String, _ action: String, _ info: [String: String]) {
+        responder?(identifier, action, info)
     }
 }
 #endif

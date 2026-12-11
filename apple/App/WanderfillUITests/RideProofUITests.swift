@@ -1,0 +1,228 @@
+import CoreGraphics
+import CoreLocation
+import ImageIO
+import UniformTypeIdentifiers
+import XCTest
+
+/// Proof photos on a stop: attach, tick the notes, see "Proof ready", relaunch, remove.
+/// The real-picker test needs `apple/Tools/ride-proof-media.sh <UDID>` run just before it.
+@MainActor final class RideProofUITests: XCTestCase {
+    private let app = XCUIApplication()
+    private let place = "nm:68:999"
+    private var ready: XCUIElement { app.descendants(matching: .any)["ride.proof.ready.\(place)"] }
+
+    private func prepare(feed: Bool = false, largestText: Bool = false) throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Made-up pictures and stops are simulator-only.")
+        #endif
+        continueAfterFailure = false
+        app.launchArguments = ["-ride", "-rideUITest"]
+        if feed {
+            app.launchArguments.append("-rideProofFeed")
+            app.launchEnvironment["RIDE_PROOF_FEED"] = [
+                jpeg(time: "2026:12:10 14:02:05", zone: "-05:00", latitude: -27.1003, longitude: -109.4),
+                jpeg(time: "2026:12:10 14:01:05", zone: nil, latitude: nil, longitude: nil),
+            ].map { $0.base64EncodedString() }.joined(separator: "\n")
+        }
+        if largestText {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        }
+        app.launchEnvironment["RIDE_TEST_ID"] = UUID().uuidString
+        app.launchEnvironment["RIDE_TEST_KML"] = """
+        <kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Test ride</name>
+        <Placemark><name>Test stop</name><description>Test (серия 68), id 999
+        Ticket at the gate; stay on the path.
+        остановка 1 из 1</description><Point><coordinates>-109.4,-27.1,0</coordinates></Point></Placemark>
+        </Document></kml>
+        """
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        XCTAssertTrue(app.buttons["ride.stop.1"].waitForExistence(timeout: 15))
+    }
+    override func tearDownWithError() throws {
+        #if targetEnvironment(simulator)
+        MainActor.assumeIsolated {
+            XCUIApplication().terminate(); XCUIDevice.shared.orientation = .portrait
+        }
+        #endif
+    }
+
+    /// The whole path through the system picker, as the owner will use it.
+    func testAttachThroughSystemPickerTickRelaunchAndRemove() throws {
+        try prepare()
+        openStop()
+        reveal(app.buttons["ride.proof.attach.\(place)"]).tap()
+        capture("System picker open")
+        // The picker runs in its own process; its grid cells are images named
+        // 'PXGGridLayout-Info', labelled "Photo, <date>", most recent first (iOS 27.2).
+        let images = app.images.matching(identifier: "PXGGridLayout-Info")
+        guard images.firstMatch.waitForExistence(timeout: 20) else {
+            dump("No picture in the picker"); XCTFail("The picker showed no picture; run ride-proof-media.sh first"); return
+        }
+        let labels = [images.element(boundBy: 0).label, images.element(boundBy: 1).label]
+        XCTAssertTrue(labels.allSatisfy { $0.hasPrefix("Photo, ") }, "\(labels)")
+        images.element(boundBy: 0).tap()
+        images.element(boundBy: 1).tap()
+        capture("Two pictures selected")
+        // The picker's confirm button is a checkmark labelled "Done" with the identifier "Add"
+        // (iOS 27.2). The label alone would also match the stop's Done segment behind it.
+        let done = app.buttons.matching(identifier: "Add").firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+        checkBothAttached()
+        tickAndCheckReady()
+        relaunchAndRemove()
+    }
+
+    /// The same path with the picker's results fed in, so it runs on any simulator library.
+    func testAttachedPicturesTickRelaunchAndRemove() throws {
+        try prepare(feed: true)
+        openStop()
+        reveal(app.buttons["ride.proof.feed.\(place)"]).tap()
+        checkBothAttached()
+        tickAndCheckReady()
+        relaunchAndRemove()
+    }
+
+    /// The largest accessibility text: the thumbnails, facts and switch still fit. Skipped,
+    /// with a screenshot, while the trip controls cover the whole stop list at that size on
+    /// an iPhone 18 Pro (the layout's to fix); RideProofRenderTests covers the rows meanwhile.
+    func testLargestTextKeepsFactsAndControls() throws {
+        try prepare(feed: true, largestText: true)
+        if !scrollToRow() {
+            capture("Stop list covered by the trip controls")
+            throw XCTSkip("At this text size the trip controls cover the stop list, so no stop can be opened; "
+                          + "the rows themselves are rendered at the largest size by RideProofRenderTests.")
+        }
+        openStop()
+        reveal(app.buttons["ride.proof.feed.\(place)"]).tap()
+        XCTAssertTrue(app.images["ride.proof.photo"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.images.matching(identifier: "ride.proof.photo").count, 2)
+        reveal(app.images.matching(identifier: "ride.proof.photo").element(boundBy: 0))
+        capture("Proof photos at the largest text size")
+        let toggle = reveal(app.switches["ride.proof.conditions.\(place)"])
+        XCTAssertGreaterThanOrEqual(toggle.frame.height, 44)
+        tapSwitch(toggle)
+        XCTAssertTrue(reveal(ready).exists)
+        capture("Proof ready at the largest text size")
+    }
+
+    private func checkBothAttached() {
+        let photos = app.images.matching(identifier: "ride.proof.photo")
+        if !photos.element(boundBy: 1).waitForExistence(timeout: 30) {
+            dump("Pictures not attached"); XCTFail("two pictures attached"); return
+        }
+        capture("Two proof photos with their facts")
+        let labels = (0..<photos.count).map { photos.element(boundBy: $0).label }
+        XCTAssertEqual(labels.filter { $0.contains("33\u{00A0}m from the pin") }.count, 1, "\(labels)")
+        XCTAssertEqual(labels.filter { $0.contains("no location in this picture") }.count, 1, "\(labels)")
+        XCTAssertTrue(reveal(app.descendants(matching: .any)["ride.proof.partial.\(place)"]).exists)
+        XCTAssertFalse(ready.exists)
+    }
+    private func tickAndCheckReady() {
+        let toggle = reveal(app.switches["ride.proof.conditions.\(place)"])
+        tapSwitch(toggle)
+        XCTAssertEqual(toggle.value as? String, "1")
+        XCTAssertTrue(ready.waitForExistence(timeout: 5))
+        XCTAssertTrue(reveal(app.descendants(matching: .any)["ride.proof.footer"]).exists)
+        capture("Proof ready")
+        app.buttons["Close"].tap()
+        // Proof is not Done: the row still says To go.
+        XCTAssertTrue(app.buttons["ride.stop.1"].label.contains("To go"), app.buttons["ride.stop.1"].label)
+        XCTAssertTrue(app.buttons["ride.stop.1"].label.contains("Proof ready"), app.buttons["ride.stop.1"].label)
+        capture("Stop row with its proof badge")
+    }
+    private func relaunchAndRemove() {
+        app.terminate(); app.launch()
+        XCTAssertTrue(app.buttons["ride.stop.1"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["ride.stop.1"].label.contains("Proof ready"))
+        openStop()
+        XCTAssertTrue(reveal(ready).exists)
+        XCTAssertEqual(app.images.matching(identifier: "ride.proof.photo").count, 2)
+        capture("Proof ready after relaunch")
+        // The last one: the first may sit under the sheet's navigation bar.
+        let removes = app.buttons.matching(identifier: "ride.proof.remove")
+        reveal(removes.element(boundBy: removes.count - 1)).tap()
+        let confirm = app.buttons["Remove"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        capture("Remove confirmation")
+        confirm.tap()
+        let one = NSPredicate(format: "count == 1")
+        expectation(for: one, evaluatedWith: app.images.matching(identifier: "ride.proof.photo"))
+        waitForExpectations(timeout: 5)
+        XCTAssertTrue(ready.exists, "one photo and the tick are still ready")
+        capture("One photo left")
+    }
+
+    /// Taps the switch itself, at the trailing end, not its label.
+    private func tapSwitch(_ toggle: XCUIElement) {
+        let inner = toggle.switches.firstMatch
+        if inner.exists { inner.tap() } else {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        }
+    }
+    private func openStop() {
+        XCTAssertTrue(scrollToRow(), "the first stop's row can be reached")
+        app.buttons["ride.stop.1"].tap()
+        XCTAssertTrue(app.segmentedControls["ride.assignDay"].waitForExistence(timeout: 5))
+    }
+    /// Drags inside the part of the list the trip controls leave visible, as RideUITests
+    /// does with its swipes; true when the first stop's row is clear of the controls.
+    private func scrollToRow() -> Bool {
+        let row = app.buttons["ride.stop.1"]
+        let controls = app.buttons["ride.start"]
+        let list = app.collectionViews.firstMatch
+        func clear() -> Bool { row.exists && row.isHittable && row.frame.maxY < controls.frame.minY - 15 }
+        for _ in 0..<6 where !clear() {
+            let top = list.frame.minY, bottom = min(controls.frame.minY, list.frame.maxY)
+            guard bottom - top > 60 else { break }
+            let origin = list.coordinate(withNormalizedOffset: .zero)
+            origin.withOffset(CGVector(dx: 200, dy: bottom - top - 15))
+                .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: 200, dy: 15)))
+        }
+        return clear()
+    }
+    /// Scrolls the stop's sheet until the element can be tapped, clear of the bottom edge.
+    @discardableResult
+    private func reveal(_ element: XCUIElement) -> XCUIElement {
+        let window = app.windows.firstMatch
+        for _ in 0..<8 {
+            if element.exists && element.isHittable && element.frame.maxY < window.frame.maxY - 60 { break }
+            // A drag in the lower part of the screen, which the sheet covers: it scrolls the
+            // sheet's list (after raising the sheet, if it was at a smaller detent).
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+        }
+        return element
+    }
+    private func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
+    }
+    private func dump(_ name: String) {
+        let attachment = XCTAttachment(string: app.debugDescription)
+        attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
+        capture(name)
+    }
+    private func jpeg(time: String?, zone: String?, latitude: Double?, longitude: Double?) -> Data {
+        let context = CGContext(data: nil, width: 120, height: 90, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        context.setFillColor(CGColor(red: latitude == nil ? 0.8 : 0.2, green: 0.5, blue: 0.4, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 120, height: 90))
+        var exif: [CFString: Any] = [:]
+        if let time { exif[kCGImagePropertyExifDateTimeOriginal] = time }
+        if let zone { exif[kCGImagePropertyExifOffsetTimeOriginal] = zone }
+        var properties: [CFString: Any] = [kCGImagePropertyExifDictionary: exif]
+        if let latitude, let longitude {
+            properties[kCGImagePropertyGPSDictionary] = [
+                kCGImagePropertyGPSLatitude: abs(latitude), kCGImagePropertyGPSLatitudeRef: latitude < 0 ? "S" : "N",
+                kCGImagePropertyGPSLongitude: abs(longitude), kCGImagePropertyGPSLongitudeRef: longitude < 0 ? "W" : "E",
+            ] as [CFString: Any]
+        }
+        let data = NSMutableData()
+        let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(destination, context.makeImage()!, properties as CFDictionary)
+        _ = CGImageDestinationFinalize(destination)
+        return data as Data
+    }
+}

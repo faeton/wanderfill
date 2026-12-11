@@ -6,7 +6,16 @@ import SwiftUI
 struct WanderfillApp: App {
     @State private var model = AppModel()
     #if DEBUG
-    @StateObject private var ride = RideModel()
+    @StateObject private var ride = RideModel.withTripLog()
+    #endif
+
+    #if DEBUG
+    private var debugRoot: some View {
+        RootView().environment(model)
+            .environmentObject(ride)
+            // A trip alert was opened: show Trips, where its stop's detail opens.
+            .onReceive(ride.alerts.opened) { model.tab = .trips }
+    }
     #endif
 
     var body: some Scene {
@@ -18,12 +27,12 @@ struct WanderfillApp: App {
                 #if targetEnvironment(simulator)
                 if let posture = Posture.launch {
                     // The posture harness (Posture.swift): the same root in an emulated screen.
-                    PostureHost(posture: posture) { AnyView(RootView().environment(model).environmentObject(ride)) }
+                    PostureHost(posture: posture) { AnyView(debugRoot) }
                 } else {
-                    RootView().environment(model).environmentObject(ride)
+                    debugRoot
                 }
                 #else
-                RootView().environment(model).environmentObject(ride)
+                debugRoot
                 #endif
             }
             #else

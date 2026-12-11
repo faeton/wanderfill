@@ -113,8 +113,25 @@ struct RideView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
-            Button("Import KML", systemImage: "square.and.arrow.down") { importing = true }
-                .disabled(model.running)
+            // Lane B: import from Files or the clipboard into the same preview, or share
+            // the trip's status for an agent to revise. Paste reads only on its tap.
+            Menu {
+                Button("Import from Files", systemImage: "folder") { importing = true }
+                    .disabled(model.running).accessibilityIdentifier("ride.importFile")
+                Section("Paste KML") {
+                    PasteButton(payloadType: String.self) { texts in
+                        Task { @MainActor in model.preparePaste(texts.first) }
+                    }.disabled(model.running).accessibilityIdentifier("ride.pasteKML")
+                }
+                if let status = model.tripStatus {
+                    ShareLink(item: status.text, subject: Text("Trip status"),
+                              preview: SharePreview(status.summary)) {
+                        Label("Share trip status", systemImage: "square.and.arrow.up")
+                    }.accessibilityIdentifier("ride.shareStatus")
+                }
+            } label: {
+                Label("Trip file", systemImage: "square.and.arrow.down")
+            }.accessibilityIdentifier("ride.fileMenu")
         }
     }
 

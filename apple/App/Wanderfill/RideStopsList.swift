@@ -111,6 +111,8 @@ struct RideStopsList: View {
                     Text(second.joined(separator: " · ")).font(.footnote).foregroundStyle(Brand.muted)
                         .lineLimit(type.isAccessibilitySize ? 3 : 1)
                 }
+                // The proof lane: one line when the stop has a photo or a note kept as proof.
+                RideProofBadge(model: model, stop: stop)
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 2) {

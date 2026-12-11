@@ -23,6 +23,10 @@ import Foundation
     /// Whether the selected stop's detail is open: here, so a fold keeps it open.
     @Published var detailShown = false
     @Published var preview: RidePlan?
+    /// What saving `preview` would change, against the active trip (`RideMerge.swift`).
+    @Published private(set) var importDiff: RidePlanDiff?
+    /// The preview's "use the file's days": the file's day markers over the owner's.
+    @Published private(set) var useFileDays = false
     @Published var cameraRequest = 0
     @Published var showPosition = false
     /// Where the map was looking: a fold makes a new map, which opens here. Not published.
@@ -31,6 +35,8 @@ import Foundation
     var listAnchor: String?
     @Published private(set) var mapRevision = UUID()
     let notifications: ProbeNotifications
+    /// The follow-up alerts' switches and history (`RideNotifications.swift`).
+    let alerts: RideAlerts
     let directory: URL
     /// Told what happens in a session; nil is a trip nobody records.
     var events: (any RideEventSink)?
@@ -45,8 +51,19 @@ import Foundation
          notifications: ProbeNotifications? = nil, now: @escaping () -> Date = Date.init) {
         self.directory = directory ?? Self.defaultDirectory(); self.manager = manager; self.now = now
         self.notifications = notifications ?? ProbeNotifications()
+        alerts = RideAlerts(directory: self.directory)
         super.init()
         manager.delegate = self
+        self.notifications.setCategories(RideNotifications.categories)
+        self.notifications.presenter = { identifier in
+            guard let options = RideNotifications.presentation(for: identifier) else { return nil }
+            RideNotifications.foregroundHaptic()
+            return options
+        }
+        self.notifications.responder = { [weak self] identifier, action, info in
+            guard let reply = RideNotificationReply(identifier: identifier, action: action, userInfo: info) else { return }
+            self?.answer(reply)
+        }
     }
     private static func defaultDirectory() -> URL {
         #if targetEnvironment(simulator)
@@ -89,7 +106,10 @@ import Foundation
         if let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: now()), day == dayKey(tomorrow) { return "Tomorrow" }
         return dayFormatter.date(from: day)?.formatted(.dateTime.month(.abbreviated).day()) ?? day
     }
-    func day(for stop: RideStop) -> String { saved.days[stop.id] ?? tripDays[0] }
+    /// The owner's assignment, else the file's day marker, else the first day.
+    func day(for stop: RideStop) -> String {
+        saved.days[stop.id] ?? stop.fileDay.map { tripDays[$0 - 1] } ?? tripDays[0]
+    }
     func selectDay(_ day: String) {
         guard !running, day.isEmpty || tripDays.contains(day) else { return }
         selectedDay = day; selectedID = nil; showPosition = false; mapRevision = UUID()
@@ -161,6 +181,10 @@ import Foundation
                let chosen = ProcessInfo.processInfo.environment["RIDE_TEST_PREVIEW_KML"] {
                 try prepareImport(Data(chosen.utf8))
             }
+            // A revised file to preview over the trip already there (the Files picker cannot
+            // be driven by a test). Only previewed: the test chooses Save or Cancel.
+            let revision = ProcessInfo.processInfo.arguments.contains("-rideUITest")
+                ? ProcessInfo.processInfo.environment["RIDE_TEST_REVISION"] : nil
             #endif
             let stateURL = directory.appendingPathComponent("ride-state.json")
             if FileManager.default.fileExists(atPath: stateURL.path) {
@@ -170,6 +194,9 @@ import Foundation
             let file = directory.appendingPathComponent("ride.kml")
             if FileManager.default.fileExists(atPath: file.path) { plan = try RidePlan.parse(Data(contentsOf: file)) }
             initializeDays()
+            #if targetEnvironment(simulator)
+            if let revision { try prepareImport(Data(revision.utf8)) }
+            #endif
         } catch { self.error = "Could not load ride: \(error.localizedDescription)" }
     }
     func prepareImport(_ url: URL) {
@@ -179,23 +206,53 @@ import Foundation
         catch { self.error = error.localizedDescription }
     }
     func prepareImport(_ data: Data) throws {
-        let parsed = try RidePlan.parse(data)
-        previewData = data; preview = parsed
+        try stage(RidePlan.parse(data), data: data)
+    }
+    /// KML text from the clipboard, through `PasteButton`: nothing is read without a tap.
+    func preparePaste(_ text: String?) {
+        do { let data = try RidePlan.pastedKML(text); try stage(RidePlan.parse(data), data: data) }
+        catch { self.error = error.localizedDescription }
+    }
+    private func stage(_ parsed: RidePlan, data: Data) throws {
+        // Days, progress and the route do not change under a running trip.
+        guard !running else { throw RideImportError("Stop the trip before importing a new plan.") }
+        previewData = data; preview = parsed; useFileDays = false
+        diffPreview()
+    }
+    func setUseFileDays(_ value: Bool) {
+        guard preview != nil, !running else { return }
+        useFileDays = value; diffPreview()
+    }
+    private func diffPreview() {
+        importDiff = preview.map {
+            RidePlanDiff(active: plan, saved: saved, incoming: $0, tripDays: tripDays, useFileDays: useFileDays)
+        }
     }
     func confirmImport() {
         guard let data = previewData, let preview else { return }
         stop(reason: "import")
+        // Worked out again against the state as it is now, not as it was when previewed.
+        let diff = RidePlanDiff(active: plan, saved: saved, incoming: preview, tripDays: tripDays, useFileDays: useFileDays)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try data.write(to: directory.appendingPathComponent("ride.kml"), options: .atomic)
+            if !diff.isFirst { saved = diff.saved; persist() }
             plan = preview; selectedID = nil; showPosition = false; cameraRequest += 1; mapCamera = nil
             initializeDays()
             mapRevision = UUID()
-            self.preview = nil; previewData = nil; error = nil
+            self.preview = nil; previewData = nil; importDiff = nil; useFileDays = false; error = nil
             tell(.imported(places: preview.places.count, stops: preview.stops.count))
+            if !diff.isFirst {
+                tell(.replanned(added: diff.added.map(\.id), changed: diff.changed.map(\.id),
+                                gone: diff.gone.map(\.id), regrouped: diff.regrouped))
+            }
         } catch { self.error = "Could not save ride: \(error.localizedDescription)" }
     }
-    func cancelImport() { preview = nil; previewData = nil }
+    func cancelImport() { preview = nil; previewData = nil; importDiff = nil; useFileDays = false }
+    /// The trip status an agent needs to revise the plan (`RideTripStatus`), nil with no trip.
+    var tripStatus: RideTripStatus? {
+        plan.map { RideTripStatus(plan: $0, tripDays: tripDays, day: day(for:), progress: progress(_:)) }
+    }
     func setProgress(_ progress: RideProgress, for stop: RideStop) {
         saved.progress[stop.id] = progress
         // Explicitly choosing To go permits another proximity alert for this stop.
@@ -224,7 +281,7 @@ import Foundation
     }
     func start() {
         guard canStart else { return }
-        activeDay = selectedDay
+        activeDay = selectedDay; alerts.track = RideAlertTrack()
         running = true; gpsStatus = "Waiting for GPS"
         manager.desiredAccuracy = kCLLocationAccuracyBest
         manager.activityType = .otherNavigation
@@ -258,31 +315,60 @@ import Foundation
         guard let location = locations.last, RideAlertGate.usable(location, now: now()) else {
             if let location = locations.last {
                 tell(.fixRejected(accuracy: location.horizontalAccuracy,
-                                  age: now().timeIntervalSince(location.timestamp)))
+                                  age: now().timeIntervalSince(location.timestamp), coordinate: location.coordinate))
             }
             fix = nil; gpsStatus = "Waiting for accurate GPS"; return
         }
         fix = location; gpsStatus = "Trip active · GPS ±\(Int(location.horizontalAccuracy)) m"
         tell(.fixAccepted(location))
         let radius = saved.radius
-        let nearby = RideAlertGate.due(stops, at: location, radius: radius) {
+        let decision = RideAlertGate.decide(stops, at: location, radius: radius, switches: alerts.switches,
+                                            notified: saved.notified, records: alerts.records, track: alerts.track) {
             day(for: $0) == activeDay && progress($0) == .pending
-                && !saved.notified.contains($0.id) && !sending.contains($0.id)
         }
-        guard !nearby.isEmpty else { return }
-        let ids = Set(nearby.map(\.id))
-        sending.formUnion(ids)
+        alerts.track = decision.track
+        for kind in RideAlertKind.allCases {
+            let due = decision[kind].filter { !sending.contains("\(kind.rawValue):\($0.id)") }
+            if !due.isEmpty { send(kind, for: due, at: location, radius: radius) }
+        }
+    }
+    /// One alert of `kind` shared by `due`; what it records only once iOS has taken it.
+    private func send(_ kind: RideAlertKind, for due: [RideStop], at location: CLLocation, radius: Double) {
+        let keys = Set(due.map { "\(kind.rawValue):\($0.id)" })
+        let ids = due.map(\.id), distances = due.map { $0.distance(from: location) }
+        sending.formUnion(keys)
         Task {
-            defer { sending.subtract(ids) }
+            defer { sending.subtract(keys) }
             guard running else { return }
-            let message = RideAlertGate.message(for: nearby, radius: radius)
-            if await notifications.send(title: message.title, body: message.body) {
-                saved.notified.formUnion(ids); persist()
-                tell(.alertSent(stops: nearby.map(\.id), distances: nearby.map { $0.distance(from: location) },
-                                accuracy: location.horizontalAccuracy))
+            if await notifications.add(RideNotifications.request(kind, for: due, radius: radius)) {
+                if kind == .approach { saved.notified.formUnion(ids); persist() }
+                alerts.sent(kind, stops: ids, distances: distances)
+                if kind == .approach {
+                    tell(.alertSent(stops: ids, distances: distances, accuracy: location.horizontalAccuracy))
+                } else {
+                    tell(.followUpSent(kind: kind, stops: ids, distances: distances, accuracy: location.horizontalAccuracy))
+                }
             } else {
-                tell(.alertFailed(stops: nearby.map(\.id)))
+                tell(.alertFailed(stops: ids))
             }
+        }
+    }
+    /// The owner's tap on a trip alert, from the lock screen, a banner or a watch. Done and
+    /// Later go through `setProgress` as a tap in the app does; a stop that is gone, an
+    /// area label or an alert for several stops changes nothing.
+    func answer(_ reply: RideNotificationReply) {
+        load()
+        let stop = reply.stop.flatMap { id in stops.first { $0.id == id && !$0.isReference } }
+        switch reply.action {
+        case .open:
+            alerts.opened.send()
+            if let stop { open(stop) }
+        case .done, .later:
+            guard let stop else { return }
+            let to: RideProgress = reply.action == .done ? .done : .later
+            guard progress(stop) != to else { return }
+            tell(.alertAnswered(stop: stop.id, to: to))
+            setProgress(to, for: stop)
         }
     }
     func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
