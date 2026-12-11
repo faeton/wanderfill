@@ -205,6 +205,8 @@ struct RideStopsList: View {
             }
         }
         .padding(.vertical, 8)
+        // No row line under it: the system starts one at the button's label, half way across.
+        .listRowSeparator(.hidden)
     }
 
     /// After the stops: on the first day, sending what is left to the second; on the second,

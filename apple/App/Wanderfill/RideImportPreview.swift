@@ -6,6 +6,7 @@ import SwiftUI
 /// and the day each stop gets. Cancel leaves everything as it was.
 struct RideImportPreview: View {
     @ObservedObject var model: RideModel
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         NavigationStack {
@@ -50,18 +51,41 @@ struct RideImportPreview: View {
                 }
                 .navigationTitle(diff.isFirst ? "Import preview" : "Revised plan").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { model.cancelImport() }.accessibilityIdentifier("ride.preview.cancel")
+                    if app.chrome == .top {
+                        ToolbarItem(placement: .cancellationAction) { cancel(wide: false) }
+                        ToolbarItem(placement: .confirmationAction) { save(diff, wide: false) }
                     }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(diff.isFirst ? "Save trip" : "Save") { model.confirmImport() }
-                            .accessibilityIdentifier("ride.preview.save")
-                            .accessibilityHint(diff.isFirst ? "Saves this trip on the phone" : "Replaces the trip's plan; keeps your marks as listed")
+                }
+                // Where the system takes a side (the folded Duo) a scrolled sheet loses its
+                // navigation bar, and Save with it: there the two are a bar under the list.
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if app.chrome != .top {
+                        HStack(spacing: 12) {
+                            cancel(wide: true).buttonStyle(.bordered)
+                            save(diff, wide: true).buttonStyle(.borderedProminent)
+                        }
+                        .controlSize(.large)
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .frame(maxWidth: .infinity)
+                        .background(Brand.sheet)
+                        .overlay(alignment: .top) { Rectangle().fill(Brand.contour).frame(height: 0.5) }
                     }
                 }
             }
         }
         .presentationDragIndicator(.visible)
+    }
+
+    private func cancel(wide: Bool) -> some View {
+        Button { model.cancelImport() } label: { Text("Cancel").frame(maxWidth: wide ? .infinity : nil, minHeight: wide ? 28 : nil) }
+            .accessibilityIdentifier("ride.preview.cancel")
+    }
+    private func save(_ diff: RidePlanDiff, wide: Bool) -> some View {
+        Button { model.confirmImport() } label: {
+            Text(diff.isFirst ? "Save trip" : "Save").frame(maxWidth: wide ? .infinity : nil, minHeight: wide ? 28 : nil)
+        }
+        .accessibilityIdentifier("ride.preview.save")
+        .accessibilityHint(diff.isFirst ? "Saves this trip on the phone" : "Replaces the trip's plan; keeps your marks as listed")
     }
 
     private func summary(_ plan: RidePlan, _ diff: RidePlanDiff) -> some View {
