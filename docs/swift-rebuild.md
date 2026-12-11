@@ -2334,16 +2334,193 @@ Exit:
 
 ### Phase 2a: island field trial (next on the Mac)
 
-**First device session.** A Debug launch argument, `-nearbyProbe`, opens a foreground
+**Local checks first.** The `Wanderfill` scheme includes `WanderfillTests` and
+`WanderfillUITests`. Generate the project in `apple/App`, select **iPhone 18 Pro under
+iOS Simulators in Xcode's toolbar destination picker**, then use Product → Test
+(Cmd-U). A connected physical iPhone requires a development
+team for all three targets, and the UI location-injection tests skip there. A terminal
+run's `-destination` does not change the destination selected in Xcode. From `apple/App`:
+
+```sh
+xcodegen generate
+xcodebuild test -project Wanderfill.xcodeproj -scheme Wanderfill \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+  -parallel-testing-enabled NO -resultBundlePath /tmp/wanderfill-nearby.xcresult
+```
+
+Use an installed simulator name and a new result-bundle path for each run. Leave signing
+enabled: the existing hosted Keychain tests need the app's entitlements, even on a
+simulator. The UI tests supply `-nearbyProbe` themselves, reset only the simulator app's
+location permission, and inject synthetic locations through `XCUIDevice.location`.
+They skip on physical devices and clear simulated location afterwards. No account or
+destination file is needed. To run just this feature, add
+`-only-testing:WanderfillTests/NearbyProbeGateTests`,
+`-only-testing:WanderfillTests/ProbeLocationTests`,
+`-only-testing:WanderfillTests/ProbeNotificationsTests` and
+`-only-testing:WanderfillUITests` to the command.
+
+The gate tests cover the exact 50 m arming / 20 m arrival boundaries, one notification
+per transition, and repeated nearby fixes. The
+location tests use an injected manager and clock to cover permission requests, denial
+and restriction, start/stop, the 20 m accuracy and 15 s freshness limits, an anchor fix
+that ages before the tap, invalid departures and returns, batched/empty callbacks, GPS
+errors and recovery, resetting the anchor while armed, and background updates starting
+only after an explicit anchor and ending on Stop. Notification tests cover permission
+denial/revocation, alert/sound settings, message contents and delivery failures.
+The screen tests deny then
+grant permission, walk out and back twice (counts 0 → 1 → 2), linger on both sides of
+20 m without rearming, rotate, and reset the anchor. A background walk checks actual
+SpringBoard notification banners for the test message, arming and arrival, then checks
+that Stop ends the session. They attach simulator screenshots to the result bundle.
+Real GPS drift, delivery timing, battery use and locked-screen behaviour remain device
+checks.
+
+**Initial foreground-probe results (m5x, 2026-12-10, Xcode 27.2):** the Swift core's 211 tests passed.
+The full app suite on the iPhone 18 Pro simulator (iOS 27.2) passed all 36 tests,
+including the nine probe unit tests and two UI tests; parameterized cases give 56
+individual runs. An initial unsigned run failed only the existing Keychain tests with
+missing-entitlement error `-34018`; rerunning with normal simulator signing passed.
+Xcode's own Test action was also verified: after changing its toolbar destination from
+the connected phone to iPhone 18 Pro Simulator, all 36 tests passed. The phone selection
+had failed immediately with missing-development-team errors, before running any test.
+Both UI scenarios then passed on the iPhone 17e, iPad mini (A20 Pro) and iPhone Duo
+simulators, also iOS 27.2: six further test runs, no failures or skips. Portrait and
+landscape captures on the 17e and iPad, and the Duo's folded layout (which stays upright
+when landscape is requested), were inspected with no clipped probe text or controls.
+No fold/unfold transition was simulated. The screenshots show count 2 after two walks
+and count 0 after an anchor reset. They are attached to
+`/tmp/wanderfill-nearby-matrix-run2.xcresult`; the full app run is
+`/tmp/wanderfill-nearby-iphone-signed.xcresult` on this Mac.
+The Release simulator build passed for arm64 and x86_64; its binary contains none of
+the probe's launch-argument, screen-title or type-name strings. The read-kit dependency
+and write-path checks passed for the Debug app executable, its debug dylib, and the
+Release executable. This is local simulation evidence, not a completed outdoor trial.
+
+**App icon (2026-12-10).** `Wanderfill/Assets.xcassets/AppIcon.appiconset` contains an
+opaque 1024×1024 rendering of the existing `site/brand/app-icon.svg`; the app target
+selects it with `ASSETCATALOG_COMPILER_APPICON_NAME`. To regenerate it from the root:
+
+```sh
+rsvg-convert -w 1024 -h 1024 \
+  -o apple/App/Wanderfill/Assets.xcassets/AppIcon.appiconset/AppIcon.png \
+  site/brand/app-icon.svg
+```
+
+The signed Debug build with this icon was
+installed over the existing app on the owner's Duo; no uninstall or data reset was
+needed. Device launch requires the phone to be unlocked.
+
+**Device session with notifications.** A Debug launch argument, `-nearbyProbe`, opens a
 GPS test. On the Mac, in `apple/App`, run `xcodegen generate`, open
 `Wanderfill.xcodeproj`, select the Wanderfill scheme, signing team and connected iPhone.
 Add the argument under Edit Scheme → Run → Arguments Passed On Launch and run.
-Outdoors, allow precise location, wait for a fix and tap “Use my position as test point”.
-Keep the screen awake. Walk until the screen says “Armed” (100 m), then return
-within 50 m. Expect one nearby alert **on screen**. Stay nearby: the count should
-remain one. Repeat the walk: expect two. Record the device, iOS version, accuracy
-and counts. Remove the launch argument to reopen the ordinary map. This test takes
-no account or destination file. Core Location errors are visible on the screen.
+Allow precise location and tap “Enable notifications” → Allow. Use “Send test
+notification” to verify a banner before walking. Outdoors, wait for a fix and tap
+“Use my position as test point”. You may now lock the screen or use another app.
+Walk at least 50 m away: expect “Test point armed”. Return within 20 m: expect
+“Test point nearby” and count 1. Stay nearby: the count remains one. Repeat the walk:
+expect two. Tap “Stop test” when finished. Do not force-quit the app during a walk;
+the test point is in memory and does not survive a relaunch. Record the device, iOS
+version, accuracy and counts. Remove the launch argument to reopen the ordinary map.
+This test takes no account or destination file. Location and notification failures
+are visible on the screen.
+
+Only Debug declares the `location` background mode. Setting a test point starts an
+explicit session with `allowsBackgroundLocationUpdates`, the location indicator and
+automatic pausing disabled; Stop ends it. This uses When In Use authorization, following
+[Apple's background-location guidance](https://developer.apple.com/documentation/corelocation/cllocationmanager/allowsbackgroundlocationupdates).
+Local notifications contain no coordinates or account data. Foreground banners are
+presented by the notification delegate; background banners are delivered by iOS.
+
+**Notification-build results (m5x, 2026-12-10):** all 45 app tests passed on iPhone
+18 Pro Simulator, including 17 probe unit tests and three UI tests (65 runs including
+parameterized cases). The background UI test observed both arming and arrival banners
+on two simulated walks, checked counts 1 and 2, and verified Stop. Foreground test
+notifications also appeared. Screenshots were inspected. Results:
+`/tmp/wanderfill-notifications-second.xcresult`. The Release simulator build passed;
+it has no location background mode or probe strings. Dependency/write-path checks
+passed for the device Debug executable and debug dylib and the Release executable.
+The signed Debug notification build was installed over the existing Duo app and
+launched with `-nearbyProbe`. The owner subsequently reported that the walk worked.
+
+**KML trips on the development app (2026-12-10).** Debug builds now have a Trips tab
+beside Map and From photos, with a route symbol; wide windows include it in the sidebar.
+The selected tab is remembered, and `-ride` opens Trips initially. The floating Ride
+button was removed at the owner's request. It reads `Documents/ride.kml`
+or previews a KML selected through Files before saving it. Point names and notes,
+LineStrings and polygon rings (including holes) remain local. NomadMania series/item
+IDs in the supplied descriptions become stable place IDs; other points get a content
+hash. The supplied stop numbers group co-located series objects without dropping any
+place. Area/event labels stay visible but do not trigger proximity alerts. Unsupported
+geometry is reported, malformed coordinates and duplicate IDs refuse the import, and
+no XML links or external entities are fetched.
+
+The ride map draws the saved route as a dashed sketch, park outlines and numbered pins.
+The list preserves the imported order; tapping a pin or row opens the original access
+notes and an optional Open in Maps action. These are object coordinates, not verified
+entrances or parking. Access notes are labelled as imported, not revalidated. The map
+does not provide turn-by-turn directions. Done/Later/To go and the alert history are
+saved in `Documents/ride-state.json`, never in a profile, review or evidence file.
+Reimport keeps progress for matching stop IDs. To go explicitly enables another alert.
+
+The owner can split the stops between two outings using Today/Tomorrow/All. These
+labels refer to two fixed stored dates; after midnight the second date becomes Today,
+without moving any assigned stop. Existing progress files migrate without losing Done,
+Later, radius or alert history. Initially, unassigned stops belong to the first day;
+the owner chooses which to move using the stop's day picker or Move unfinished to
+Tomorrow. That action keeps Done stops on their original day and makes deferred stops
+available on the second day. Moving a stop permits another alert there. The day's pins
+and list are filtered together, while the dashed line remains the full imported route
+and is labelled accordingly. No day-specific route is invented.
+
+Start trip begins foreground-started background GPS for the selected day. All is a
+planning view and cannot start tracking; day assignments are locked while a trip is
+running. Valid fixes (at most 20 m reported
+error and 15 s old) alert once per pending stop, at the chosen 20/50/100/200 m radius
+(100 m initially). Stops assigned to the other day are muted. Simultaneous nearby stops share one notification. Done, Later and
+area/event labels are muted. Stop ends GPS; relaunch preserves progress but requires
+Start trip again. The separate 20/50 m departure/return probe is still available.
+
+For this field trial, a detailed island Protomaps extract (20261207, z0–15, about 1 MB)
+was verified with `pmtiles verify` and copied to `Documents/ride-map.pmtiles` beside the
+owner's KML. The file and itinerary are not in the repository. The style uses only local
+sources, with no online font or sprite dependency; roads, buildings, land/water, route,
+park geometry and pins can render offline. Without that extract it falls back to the
+coarse bundled world map and explicitly says the detailed map is missing. A KML import
+does not download a new map region. To prepare another map, extract its actual bounds
+using the [Protomaps CLI](https://docs.protomaps.com/pmtiles/cli), verify it, and copy it
+to that path with `devicectl device copy to --domain-type appDataContainer
+--domain-identifier com.faeton.wanderfill`. Do not uninstall the app.
+
+Validation: the actual supplied KML parsed as 24 places, 18 stops (three reference
+groups), one route and 11 polygons, with no unsupported geometry. All 51 hosted app
+unit tests passed, including nine new import/progress/alert tests. The new UI scenario
+passed on iPhone 18 Pro: a real background notification with simulated GPS, Done saved
+across relaunch, stopped GPS after relaunch, Explore/Ride switching and rotation.
+Artifacts: `/tmp/wanderfill-ride-tests.xcresult`, `/tmp/wanderfill-ride-ui.xcresult`.
+The same ride UI scenario passed on iPhone Duo Simulator
+(`/tmp/wanderfill-ride-duo-ui.xcresult`). A visual check of the actual imported island
+map caught and fixed initial fitting before layout; the map now fits its stop bounds
+after receiving its real size. Wide windows place the map beside the list.
+The device build and read-only dependency/write-path checks passed. The KML and map
+were copied into the existing Duo container and the ride screen launched. No GPS
+proximity sets a Done flag automatically, and none of this establishes a past visit.
+The Release simulator build also passed; the ride and probe are excluded from its
+binary. The corrected initial island view and the Duo test layout were inspected.
+
+The two-day/tab update passed all 55 hosted unit tests, including legacy-state
+migration, day-specific alerts, fixed assignments across midnight and moving unfinished
+stops. The two UI scenarios passed on iPhone 18 Pro and Duo: background alerts, progress
+after relaunch, moving a stop to tomorrow, preserving it after relaunch, and switching
+Map / From photos / Trips. Duo's native side tab bar exposes its buttons directly to
+accessibility rather than as a TabBar container; tests use their labels. The compact
+trip summary keeps the first stop above the Start/Stop controls. Duo screenshots were
+inspected. Results: `/tmp/wanderfill-trip-days-tests.xcresult` (unit results),
+`/tmp/wanderfill-trip-tabs-ui2.xcresult` (iPhone UI results),
+`/tmp/wanderfill-trip-tabs-duo-final.xcresult` (Duo UI results). The updated Debug build
+was installed on Duo and launched into Trips; its imported files and progress remain
+in the same container. Release still excludes the trip/probe feature, and the read-only
+dependency/write-path checks pass.
 
 **Next build for the road**, in this order:
 
@@ -2355,10 +2532,10 @@ no account or destination file. Core Location errors are visible on the screen.
    then walk to the object. Show coordinate precision, compass and visit conditions.
    Cache the day's data. Show park boundaries, paths and sourced access restrictions
    where available, including the date of closure reports.
-3. Move the proximity test into an explicit trip session with local notifications.
+3. Move the proximity test's local notifications into an explicit trip session.
    On the phone check a pass beside an unplanned stop while another navigator is
    open and while locked. Record whether the signal precedes the turn, duplicate
-   alerts, GPS loss and battery use. The foreground probe alone cannot pass this gate.
+   alerts, GPS loss and battery use. Simulator checks alone cannot pass this gate.
 4. Take or attach a photo, confirm the object's conditions and show “proof ready”
    locally. Relaunch offline and check the photo and tomorrow's remaining stops.
    Sketches and GPS proximity never create profile visits (§11.6).

@@ -21,7 +21,8 @@ targets:
       # Holds `series-objects.bin` too when it is there: every series object's place, made
       # by `wanderfill series-objects harvest`, checked by `series-objects check`, and
       # gitignored as the base map is.
-      - Wanderfill
+      - path: Wanderfill
+        excludes: [DebugInfo.plist]
       # The bundled z0-z6 base map, made locally and gitignored (see apple/Spikes/Map).
       - path: ../Spikes/Map/Offline/world-z6.pmtiles
         optional: true
@@ -33,6 +34,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.faeton.wanderfill
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Wanderfill
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -47,8 +49,15 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+      configs:
+        Debug:
+          INFOPLIST_FILE: Wanderfill/DebugInfo.plist
+          INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: >-
+            Moves the map when you press Around me. During a GPS test you start, location
+            continues while the screen is locked until you stop the test. Your position
+            stays on this device and is never sent to NomadMania.
     scheme:
-      testTargets: [WanderfillTests]
+      testTargets: [WanderfillTests, WanderfillUITests]
   # Unit tests, hosted in the app on a simulator (the Keychain needs a host). No network.
   WanderfillTests:
     type: bundle.unit-test
@@ -61,3 +70,15 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "6.0"
         PRODUCT_BUNDLE_IDENTIFIER: com.faeton.wanderfill.tests
+  # Drives the Debug probe through Core Location's simulator, without an account.
+  WanderfillUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [WanderfillUITests]
+    dependencies:
+      - target: Wanderfill
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "6.0"
+        PRODUCT_BUNDLE_IDENTIFIER: com.faeton.wanderfill.uitests

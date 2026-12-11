@@ -7,10 +7,29 @@ import Observation
 enum Tab: String, CaseIterable, Identifiable, Sendable {
     case map
     case fromPhotos
+    #if DEBUG
+    case trips
+    #endif
 
     var id: String { rawValue }
-    var title: String { self == .map ? "Map" : "From photos" }
-    var symbol: String { self == .map ? "map" : "photo.on.rectangle" }
+    var title: String {
+        switch self {
+        case .map: "Map"
+        case .fromPhotos: "From photos"
+        #if DEBUG
+        case .trips: "Trips"
+        #endif
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .map: "map"
+        case .fromPhotos: "photo.on.rectangle"
+        #if DEBUG
+        case .trips: "point.topleft.down.to.point.bottomright.curvepath"
+        #endif
+        }
+    }
 }
 
 /// What a tap on the map picked: a region (the tile feature's id) or a series object (the

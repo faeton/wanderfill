@@ -5,6 +5,9 @@ import SwiftUI
 @main
 struct WanderfillApp: App {
     @State private var model = AppModel()
+    #if DEBUG
+    @StateObject private var ride = RideModel()
+    #endif
 
     var body: some Scene {
         WindowGroup {
@@ -13,6 +16,7 @@ struct WanderfillApp: App {
                 NearbyProbe()
             } else {
                 RootView().environment(model)
+                    .environmentObject(ride)
             }
             #else
             RootView().environment(model)

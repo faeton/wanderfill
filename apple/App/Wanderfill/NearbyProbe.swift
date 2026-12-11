@@ -2,89 +2,75 @@
 import CoreLocation
 import SwiftUI
 
-/// Foreground field probe. The owner chooses a test point by standing there.
+/// An explicitly started GPS walk, with local alerts and a visible Stop control.
 struct NearbyProbe: View {
     @StateObject private var probe = ProbeLocation()
+    @StateObject private var notifications = ProbeNotifications()
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
-        VStack(spacing: 20) {
+        ScrollView {
+        VStack(spacing: 14) {
             Text("Nearby field test").font(.title)
             Text(probe.status)
+                .accessibilityIdentifier("nearby.status")
             if let fix = probe.fix {
                 Text("GPS ±\(Int(fix.horizontalAccuracy)) m")
+                    .accessibilityIdentifier("nearby.accuracy")
                 if let anchor = probe.anchor {
                     Text("\(Int(fix.distance(from: anchor))) m to test point")
-                    Text("Nearby alerts: \(probe.alerts)")
+                        .accessibilityIdentifier("nearby.distance")
                 }
             }
+            if probe.anchor != nil {
+                Text("Nearby alerts: \(probe.alerts)")
+                    .accessibilityIdentifier("nearby.alerts")
+            }
+            Text(notifications.status).font(.callout)
+                .accessibilityIdentifier("nearby.notifications")
+            if let error = notifications.lastError {
+                Text(error).font(.callout).foregroundStyle(.red)
+            }
+            if notifications.needsSettings {
+                Button("Open notification settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+            } else if !notifications.enabled {
+                Button("Enable notifications") { Task { await notifications.requestPermission() } }
+                    .accessibilityIdentifier("nearby.enableNotifications")
+            }
+            Button("Send test notification") { Task { await notifications.sendTest() } }
+                .disabled(!notifications.enabled)
+                .accessibilityIdentifier("nearby.testNotification")
             Button("Use my position as test point") { probe.setAnchor() }
-                .disabled(probe.fix == nil)
+                .disabled(probe.fix == nil || !notifications.enabled)
+                .accessibilityIdentifier("nearby.setAnchor")
+            if probe.isRunning {
+                Button("Stop test", role: .destructive) { probe.stop() }
+                    .accessibilityIdentifier("nearby.stop")
+            } else {
+                Button("Start GPS") { probe.start() }
+            }
+            Text(probe.sessionActive
+                 ? "Walk 50 m away, then return within 20 m. You can lock the screen. GPS runs until you stop the test; don’t force-quit the app."
+                 : "Enable notifications and set a test point before walking.")
+                .font(.footnote).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
         }
         .padding()
-        .onAppear { probe.start() }
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
+        }
+        .task {
+            probe.onEvent = { event in Task { await notifications.send(event) } }
+            probe.start()
+            await notifications.refresh()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await notifications.refresh() } }
+        }
         .onDisappear { probe.stop() }
-    }
-}
-
-private final class ProbeLocation: NSObject, ObservableObject, CLLocationManagerDelegate {
-    @Published var fix: CLLocation?
-    @Published var anchor: CLLocation?
-    @Published var alerts = 0
-    @Published var status = "Waiting for an accurate location"
-    private let manager = CLLocationManager()
-    private var gate = NearbyProbeGate()
-
-    func start() {
-        manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyBest
-        locationManagerDidChangeAuthorization(manager)
-    }
-
-    func stop() { manager.stopUpdatingLocation() }
-
-    func setAnchor() {
-        guard let fix, abs(fix.timestamp.timeIntervalSinceNow) <= 15 else {
-            status = "Waiting for a fresh location"
-            return
-        }
-        anchor = fix
-        alerts = 0
-        gate = NearbyProbeGate()
-        status = "Walk at least 100 m away, then return"
-    }
-
-    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        switch manager.authorizationStatus {
-        case .notDetermined: manager.requestWhenInUseAuthorization()
-        case .authorizedAlways, .authorizedWhenInUse: manager.startUpdatingLocation()
-        default:
-            fix = nil
-            status = "Location unavailable. Check location access in Settings."
-        }
-    }
-
-    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let last = locations.last, (0...20).contains(last.horizontalAccuracy),
-              abs(last.timestamp.timeIntervalSinceNow) <= 15 else {
-            fix = nil
-            status = "Waiting for an accurate location"
-            return
-        }
-        fix = last
-        guard let anchor else {
-            status = "Ready to set the test point"
-            return
-        }
-        let distance = last.distance(from: anchor)
-        gate.update(distance: distance)
-        alerts = gate.alerts
-        status = gate.armed ? "Armed. Return within 50 m." :
-            (alerts == 0 ? "Walk at least 100 m away, then return" : "Test point nearby")
-    }
-
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
-        fix = nil
-        status = "Location unavailable: \(error.localizedDescription)"
     }
 }
 #endif

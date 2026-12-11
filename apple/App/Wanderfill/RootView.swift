@@ -4,6 +4,10 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    #if DEBUG
+    @AppStorage("lastTab") private var lastTab = ""
+    @State private var restoredTab = false
+    #endif
 
     var body: some View {
         @Bindable var model = model
@@ -27,7 +31,22 @@ struct RootView: View {
         }
         .sheet(isPresented: $model.signInShown) { SignInSheet() }
         .sheet(isPresented: $model.accountShown) { AccountSheet() }
+        #if DEBUG
+        .onChange(of: model.tab) { _, tab in lastTab = tab.rawValue }
+        #endif
         .task {
+            #if DEBUG
+            if !restoredTab {
+                restoredTab = true
+                if ProcessInfo.processInfo.arguments.contains("-ride") {
+                    model.tab = .trips
+                } else if let tab = Tab(rawValue: lastTab) {
+                    model.tab = tab
+                } else if UserDefaults.standard.bool(forKey: "rideShown") {
+                    model.tab = .trips
+                }
+            }
+            #endif
             model.loadAccount()
             #if DEBUG
             // `-show signIn|account`: opens a sheet at launch, for screenshots.
@@ -88,6 +107,11 @@ private struct CompactRoot: View {
             FromPhotosPane()
                 .tabItem { Label(Tab.fromPhotos.title, systemImage: Tab.fromPhotos.symbol) }
                 .tag(Tab.fromPhotos)
+            #if DEBUG
+            TripsPane()
+                .tabItem { Label(Tab.trips.title, systemImage: Tab.trips.symbol) }
+                .tag(Tab.trips)
+            #endif
         }
         .tint(Brand.parcel)
         .onChange(of: model.pick) { sheetDetent = Self.peek }
@@ -134,9 +158,8 @@ struct CornerControl<Control: View>: View {
     var aboveTabs = false
     @ViewBuilder let control: Control
 
-    /// The folded Duo's tab bar, two items stacked in the side column: about 133 pt from the
-    /// window's bottom, measured on the simulator (2026-12-09).
-    static var columnTabBar: CGFloat { 140 }
+    /// Leave one row per tab in the folded Duo's side column.
+    static var columnTabBar: CGFloat { CGFloat(Tab.allCases.count) * 60 + 20 }
     /// Its centre's distance from the window's trailing edge, measured on the device.
     static var columnTabBarCentre: CGFloat { 48 }
 
@@ -186,6 +209,11 @@ private struct MediumRoot: View {
             PrimaryAndDetail()
                 .tabItem { Label(Tab.fromPhotos.title, systemImage: Tab.fromPhotos.symbol) }
                 .tag(Tab.fromPhotos)
+            #if DEBUG
+            TripsPane()
+                .tabItem { Label(Tab.trips.title, systemImage: Tab.trips.symbol) }
+                .tag(Tab.trips)
+            #endif
         }
         .tint(Brand.parcel)
     }
@@ -222,10 +250,21 @@ private struct PrimaryAndDetail: View {
                 }
             case .fromPhotos:
                 FromPhotosPane()
+            #if DEBUG
+            case .trips:
+                TripsPane()
+            #endif
             }
         }
     }
 }
+
+#if DEBUG
+private struct TripsPane: View {
+    @EnvironmentObject private var ride: RideModel
+    var body: some View { RideView(model: ride) }
+}
+#endif
 
 // MARK: wide: sidebar, primary view and detail column
 
