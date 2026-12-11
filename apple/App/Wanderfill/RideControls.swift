@@ -98,12 +98,13 @@ struct RideControls: View {
                 Circle().fill(model.fix != nil ? Color.green : model.running ? Color.orange : Brand.unread)
                     .frame(width: 9, height: 9).accessibilityHidden(true)
                 Text(model.gpsStatus).font(.footnote.weight(model.running ? .semibold : .regular))
+                    .foregroundStyle(Brand.ink)
                     .lineLimit(2)
                     .accessibilityIdentifier("ride.status")
                 if !model.running, !model.canStart, notifications.enabled, !model.selectedDay.isEmpty {
-                    Text("· nothing to go on this day").font(.footnote).foregroundStyle(.secondary)
+                    Text("· nothing to go on this day").font(.footnote).foregroundStyle(Brand.muted)
                 } else if model.selectedDay.isEmpty, !model.running {
-                    Text("· pick a day to start").font(.footnote).foregroundStyle(.secondary)
+                    Text("· pick a day to start").font(.footnote).foregroundStyle(Brand.muted)
                 }
             }
             if let error = notifications.lastError { Text(error).font(.footnote).foregroundStyle(.red) }

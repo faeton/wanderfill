@@ -120,7 +120,7 @@ struct RideView: View {
 
     private var controls: some View {
         RideControls(model: model)
-            .background(.bar)
+            .background(Brand.sheet)
             .overlay(alignment: .top) { Divider() }
     }
 

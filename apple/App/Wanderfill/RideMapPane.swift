@@ -55,16 +55,19 @@ struct RideMapPane: View {
                 Text("No stops on \(model.dayTitle(model.selectedDay))")
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(.regularMaterial, in: Capsule())
+                    .foregroundStyle(Brand.ink)
+                    .background(Brand.sheet, in: Capsule())
                     .accessibilityIdentifier("ride.mapEmpty")
             }
             VStack(spacing: 0) {
                 HStack {
-                    Label(model.offlineMap == nil ? "Sketch · detailed map missing" : "Sketch · map saved offline",
+                    // Solid, so that it reads over any part of the map (the audit's contrast check).
+                    Label(model.offlineMap == nil ? "Sketch · no detailed map" : "Sketch · map offline",
                           systemImage: model.offlineMap == nil ? "exclamationmark.triangle" : "checkmark.circle")
-                        .font(.caption).lineLimit(1).minimumScaleFactor(0.8)
+                        .font(.caption.weight(.medium)).foregroundStyle(Brand.ink)
                         .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(.regularMaterial, in: Capsule())
+                        .background(Brand.sheet, in: Capsule())
+                        .overlay(Capsule().stroke(Brand.contour, lineWidth: 0.5))
                         .accessibilityIdentifier("ride.mapCaption")
                     Spacer(minLength: 0)
                 }
@@ -73,9 +76,9 @@ struct RideMapPane: View {
                 // that they take a narrow strip of the map rather than a row of it.
                 HStack(alignment: .bottom) {
                     Text("© OpenStreetMap · Protomaps")
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(.caption2).foregroundStyle(Brand.ink)
                         .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
+                        .background(Brand.sheet.opacity(0.9), in: RoundedRectangle(cornerRadius: 4))
                         .accessibilityLabel("Map data © OpenStreetMap contributors, Protomaps")
                     Spacer()
                     VStack(spacing: Self.gap) {
@@ -95,7 +98,8 @@ struct RideMapPane: View {
         Button(action: action) {
             Image(systemName: symbol).font(.body.weight(.semibold))
                 .frame(width: Self.button, height: Self.button)
-                .background(.regularMaterial, in: Circle())
+                .background(Brand.sheet, in: Circle())
+                .overlay(Circle().stroke(Brand.contour, lineWidth: 0.5))
         }
         .foregroundStyle(Brand.river)
         .accessibilityLabel(title)

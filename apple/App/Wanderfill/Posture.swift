@@ -142,6 +142,8 @@ private final class FurnitureView: UIView {
         window.posture = posture
         window.traitOverrides.horizontalSizeClass = posture.horizontal
         window.traitOverrides.verticalSizeClass = posture.vertical
+        // A phone's metrics (list rows, bars, sheets), not the iPad's: the Duo is a phone.
+        window.traitOverrides.userInterfaceIdiom = .phone
         window.frame = frame
         furniture.frame = frame
         furnitureView.posture = posture
