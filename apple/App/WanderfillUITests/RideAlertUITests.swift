@@ -131,6 +131,9 @@ import XCTest
         app.buttons["ride.stop"].tap()
         // Stop asks once (the layout's guard against a pocket tap).
         if RideUI.stopConfirm(app).waitForExistence(timeout: 5) { RideUI.stopConfirm(app).tap() }
-        XCTAssertTrue(app.staticTexts["To go"].waitForExistence(timeout: 5))
+        // A To go row carries no word of its own (only Done and Later do); the day's count says it.
+        let summary = app.staticTexts["ride.daySummary"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        XCTAssertTrue(summary.label.hasPrefix("1 to go"), summary.label)
     }
 }

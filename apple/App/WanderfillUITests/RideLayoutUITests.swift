@@ -200,6 +200,46 @@ import XCTest
         print(rows.joined(separator: "\n"))
     }
 
+    // MARK: the Explore map's photo card (the photo lane's), placed in each shape
+
+    /// The Map tab with the offline base (no tiles fetched), the photo button and its card:
+    /// clear of the system column, the home indicator and the tab bar. No panning.
+    func testExplorePhotoCardInEachShape() throws {
+        for shape in shapes() {
+            app.terminate()
+            app.launchArguments = ["-base", "offline", "-lastTab", "map"] + (shape.posture.map { ["-posture", $0] } ?? [])
+            app.launch()
+            if app.buttons["Map"].firstMatch.waitForExistence(timeout: 10) { app.buttons["Map"].firstMatch.tap() }
+            let button = app.buttons["photos.layerButton"]
+            XCTAssertTrue(button.waitForExistence(timeout: 20), "\(shape)")
+            sleep(2)
+            let resolved = shape.resolved(app)
+            button.tap()
+            let card = app.descendants(matching: .any)["photos.card"]
+            XCTAssertTrue(card.waitForExistence(timeout: 5), "\(resolved): the card opens")
+            sleep(1)
+            RideUI.shot(resolved, "explore map, photo card", in: self)
+            var frames: [String] = []
+            for id in ["photos.layerButton", "photos.card", "photos.close", "photos.toggle"] {
+                let e = app.descendants(matching: .any)[id].firstMatch
+                guard e.exists else { frames.append("\(id) missing"); continue }
+                let f = e.frame
+                frames.append("\(id) \(f)")
+                if id == "photos.layerButton" { continue }   // CornerControl puts it in the column on purpose
+                if let column = resolved.column {
+                    XCTAssertFalse(f.insetBy(dx: 0.5, dy: 0.5).intersects(column), "\(resolved): \(id) \(f) is under the system column")
+                }
+                XCTAssertFalse(f.insetBy(dx: 0.5, dy: 0.5).intersects(resolved.homeBand), "\(resolved): \(id) \(f) is on the home indicator")
+                for tab in ["Map", "From photos", "Trips"] {
+                    let t = app.buttons[tab].firstMatch
+                    if t.exists { XCTAssertFalse(f.intersects(t.frame), "\(resolved): \(id) \(f) covers the \(tab) tab \(t.frame)") }
+                }
+            }
+            RideUI.note(frames.joined(separator: "\n"), "\(resolved.name) · photo card frames", in: self)
+            app.terminate()
+        }
+    }
+
     // MARK: the map in a screen that also scrolls
 
     /// A drag on the map pans the map and nothing else; a pinch zooms it; a drag on the list
@@ -234,7 +274,8 @@ import XCTest
             XCTAssertNotEqual(row.exists ? row.frame.minY : -1, rowY, "\(shape): the list scrolled")
             RideUI.shot(shape, "after pan, pinch and list scroll", in: self)
             // With a stop open, the map stays usable and the sheet (or column) stays.
-            app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'ride.stop.'")).firstMatch.tap()
+            let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'ride.stop.'")).allElementsBoundByIndex
+            (rows.first(where: { $0.isHittable }) ?? rows[0]).tap()
             XCTAssertTrue(app.segmentedControls["ride.progress"].waitForExistence(timeout: 5))
             let v3 = map.value as? String ?? ""
             let free = map.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.3))

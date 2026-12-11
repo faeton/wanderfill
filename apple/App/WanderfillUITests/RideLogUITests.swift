@@ -101,8 +101,10 @@ import XCTest
     private func mark(_ order: Int) {
         let row = app.buttons["ride.stop.\(order)"]
         for _ in 0..<6 {
-            if row.isHittable && row.frame.maxY < controlsTop() - 15 { break }
-            app.collectionViews.firstMatch.swipeUp()
+            if row.exists && row.isHittable && row.frame.maxY < controlsTop() - 15 { break }
+            // Toward the row: the list may open scrolled (to the selection, or where it was).
+            let list = app.collectionViews["ride.list"]
+            if !row.exists || row.frame.minY < list.frame.minY { list.swipeDown() } else { list.swipeUp() }
         }
         row.tap()
         XCTAssertTrue(app.segmentedControls["ride.progress"].waitForExistence(timeout: 5))
