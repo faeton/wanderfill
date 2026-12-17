@@ -2921,10 +2921,27 @@ Progress (2026-12-11, on the Mac):
   limited selection), the dots are dropped and read again. Shared albums and screenshots
   are counted, not drawn. Open: shared libraries (no public API tells them apart), and
   the speed of a large library on the phone.
-- **Review cards** (11.3) exist on a branch, Debug only, over made-up lists: every
-  label comes from running the core's own page logic, and every press is written by the
-  core's `record`. Not merged: a few strings are the port's own and need the owner's
-  reading, and the Duo shapes are not checked.
+- **Review cards** (11.3), Debug only, over made-up lists: every label comes from running
+  the core's own page logic, and every press is written by the core's `record`. Merged
+  into `faeton/swift` on 2026-12-17 after a Codex and a Grok review. Fixed then: the words
+  the file holds are in the box after a relaunch (as on the page), the same press again
+  writes no second reply, a failed save keeps a held stay's pressed quality, the decks are
+  observed so the list's rows follow a press, the refusal to take back the last day no
+  longer points at the command line, and `trips-long.json` is committed (`trips-*.json`
+  in `.gitignore` had kept it out). Still Debug only, because:
+  - a few strings are the port's own and need the owner's reading, and the Duo shapes
+    are not checked;
+  - the last day left out or included cannot be taken back, and no answer can be cleared
+    back to blank, as the page can: `TripAsk.record` and `SeriesAsk.record` have no way
+    to remove a field. That needs the writer first, in Python (R1);
+  - at a boundary after a stay that may not be over, the card says both "a new trip
+    starts here" and "unless you press A new trip starts here, it is one trip", as
+    `trips_page.html` does. `trips.py` cuts there; the page's `STANDS` line is to be
+    fixed in Python first, then here;
+  - opening a second list of the same kind replaces the first, and a load problem is
+    shown only while no card is loaded;
+  - the photo audit counts any id a card was ever given, not the open card's, and
+    `check-review-answers.py` checks that Python reads the files, not what they say.
 
 ### Phase 4: the write path, trips first
 

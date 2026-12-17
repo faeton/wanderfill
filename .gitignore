@@ -38,6 +38,8 @@ series-answers*.json
 # `trips review` writes a page of where you were and when, also where --out names another
 # directory. Its page saves the answers as trips-answers.json.
 trips-*.json
+# …but not the made-up list the app's review tests read.
+!apple/App/WanderfillTests/ReviewLists/trips-long.json
 trips-*.html
 trips-answers*.json
 

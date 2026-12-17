@@ -132,6 +132,14 @@ private struct DetailBody<Content: View>: View {
 }
 
 struct FromPhotosPane: View {
+    #if DEBUG
+    @Environment(AppModel.self) private var model
+
+    /// Debug only until every bullet of 11.3 is met: the review cards (ReviewViews.swift).
+    var body: some View {
+        ReviewPane(review: model.review, layout: model.layout, chrome: model.chrome)
+    }
+    #else
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: "photo.on.rectangle").font(.largeTitle).foregroundStyle(Brand.river)
@@ -144,6 +152,7 @@ struct FromPhotosPane: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Brand.atlas)
     }
+    #endif
 }
 
 /// "Sign in" until signed in, then the account's initials. Opens the sign-in sheet or the

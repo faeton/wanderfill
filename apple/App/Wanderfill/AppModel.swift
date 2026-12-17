@@ -199,7 +199,13 @@ enum MarksSnapshot {
 @MainActor
 @Observable
 final class AppModel {
+    #if DEBUG
+    /// `-reviewTab YES` (the review cards' UI tests) opens on From photos, so that the map,
+    /// which loads online tiles, is never shown.
+    var tab: Tab = UserDefaults.standard.bool(forKey: "reviewTab") ? .fromPhotos : .map
+    #else
     var tab: Tab = .map
+    #endif
     var pick: MapPick?
     var marks: ProfileMarks?
     var marksReading: MarksReading = .idle
@@ -230,6 +236,12 @@ final class AppModel {
     var sheetHeight: CGFloat = 0
     /// Where the window's system UI is, for the controls placed in the corner.
     var chrome: ChromePlacement = .top
+    /// The layout class of the window, for panes that split again in `wide` (section 11.7).
+    var layout: LayoutClass = .compact
+    #if DEBUG
+    /// The review cards (section 11.3): here, so that a fold keeps the card and its answers.
+    let review = ReviewModel.fromLaunch()
+    #endif
 
     /// Reads the Keychain item's attributes, never the secret.
     func loadAccount() {

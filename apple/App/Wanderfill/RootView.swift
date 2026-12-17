@@ -22,6 +22,7 @@ struct RootView: View {
                 }
             }
             .onChange(of: chrome, initial: true) { model.chrome = chrome }
+            .onChange(of: layout, initial: true) { model.layout = layout }
             .overlay(alignment: .topTrailing) {
                 if Measure.enabled {
                     MeasureOverlay(size: geo.size, insets: geo.safeAreaInsets,

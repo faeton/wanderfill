@@ -1,0 +1,893 @@
+{
+ "sha256": "6277a1e585d5a42e10c4f275ab42ee70c330b8ccb8ad68080356962d6a470803",
+ "created": "2031-06-01T00:00:00+00:00",
+ "format": 1,
+ "account": 1,
+ "params": {
+  "since": "2031-05-01",
+  "until": null,
+  "gap_days": 2,
+  "speeds": {
+   "fast_kmh": 150.0,
+   "min_leg_km": 1.0,
+   "impossible_kmh": 1200.0,
+   "impossible_km": 100.0,
+   "burst_minutes": 10.0
+  },
+  "spans": false,
+  "flight_days": true
+ },
+ "sources": [
+  {
+   "kind": "photos",
+   "label": "made-up",
+   "sha256": null,
+   "first": "2031-07-01",
+   "last": "2031-08-12",
+   "count": 110,
+   "skipped": 0
+  }
+ ],
+ "no_track": true,
+ "coverage": {
+  "tiles_read": 9,
+  "tiles_unread": 0,
+  "unread_photos": 0
+ },
+ "left_out": {
+  "other_origin": 0,
+  "no_place": 0,
+  "no_utc": 0,
+  "span_none": 0,
+  "conflict": 0,
+  "fast": 0,
+  "span_airports": 0,
+  "unread": 0,
+  "stale": 0,
+  "nowhere": 0,
+  "nearest": 0,
+  "edge": 0,
+  "clock": 0
+ },
+ "visits": {
+  "950": [],
+  "951": [],
+  "952": [],
+  "953": [],
+  "954": [],
+  "955": [],
+  "956": [],
+  "957": [],
+  "958": [],
+  "959": [],
+  "960": [],
+  "961": [],
+  "962": [],
+  "963": [],
+  "964": [],
+  "965": [],
+  "966": [],
+  "967": [],
+  "968": [],
+  "969": [],
+  "970": [],
+  "971": []
+ },
+ "trips": [],
+ "sweep": [
+  {
+   "gap_days": 1,
+   "runs": 22,
+   "suggested": 0,
+   "held": 0
+  },
+  {
+   "gap_days": 2,
+   "runs": 22,
+   "suggested": 0,
+   "held": 0
+  },
+  {
+   "gap_days": 3,
+   "runs": 22,
+   "suggested": 0,
+   "held": 0
+  },
+  {
+   "gap_days": 5,
+   "runs": 22,
+   "suggested": 0,
+   "held": 0
+  }
+ ],
+ "runs": [
+  {
+   "region": 950,
+   "name": "Stay 1",
+   "first": "2031-07-01",
+   "last": "2031-07-01",
+   "days": [
+    "2031-07-01"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-07-01T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-07-01T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-07-01T15:00:00+00:00",
+   "end": "2031-07-01T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 951,
+   "name": "Stay 2",
+   "first": "2031-07-03",
+   "last": "2031-07-03",
+   "days": [
+    "2031-07-03"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-07-03T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-07-03T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-07-03T15:00:00+00:00",
+   "end": "2031-07-03T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 952,
+   "name": "Stay 3",
+   "first": "2031-07-05",
+   "last": "2031-07-05",
+   "days": [
+    "2031-07-05"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-07-05T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-07-05T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-07-05T15:00:00+00:00",
+   "end": "2031-07-05T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 953,
+   "name": "Stay 4",
+   "first": "2031-07-07",
+   "last": "2031-07-07",
+   "days": [
+    "2031-07-07"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-07-07T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-07-07T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-07-07T15:00:00+00:00",
+   "end": "2031-07-07T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 954,
+   "name": "Stay 5",
+   "first": "2031-07-09",
+   "last": "2031-07-09",
+   "days": [
+    "2031-07-09"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-07-09T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-07-09T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-07-09T15:00:00+00:00",
+   "end": "2031-07-09T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 955,
+   "name": "Stay 6",
+   "first": "2031-07-11",
+   "last": "2031-07-11",
+   "days": [
+    "2031-07-11"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-07-11T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-07-11T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-07-11T15:00:00+00:00",
+   "end": "2031-07-11T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 956,
+   "name": "Stay 7",
+   "first": "2031-07-13",
+   "last": "2031-07-13",
+   "days": [
+    "2031-07-13"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-07-13T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-07-13T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-07-13T15:00:00+00:00",
+   "end": "2031-07-13T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 957,
+   "name": "Stay 8",
+   "first": "2031-07-15",
+   "last": "2031-07-15",
+   "days": [
+    "2031-07-15"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-07-15T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-07-15T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-07-15T15:00:00+00:00",
+   "end": "2031-07-15T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 958,
+   "name": "Stay 9",
+   "first": "2031-07-17",
+   "last": "2031-07-17",
+   "days": [
+    "2031-07-17"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-07-17T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-07-17T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-07-17T15:00:00+00:00",
+   "end": "2031-07-17T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 959,
+   "name": "Stay 10",
+   "first": "2031-07-19",
+   "last": "2031-07-19",
+   "days": [
+    "2031-07-19"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-07-19T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-07-19T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-07-19T15:00:00+00:00",
+   "end": "2031-07-19T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 960,
+   "name": "Stay 11",
+   "first": "2031-07-21",
+   "last": "2031-07-21",
+   "days": [
+    "2031-07-21"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-07-21T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-07-21T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-07-21T15:00:00+00:00",
+   "end": "2031-07-21T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 961,
+   "name": "Stay 12",
+   "first": "2031-07-23",
+   "last": "2031-07-23",
+   "days": [
+    "2031-07-23"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-07-23T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-07-23T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-07-23T15:00:00+00:00",
+   "end": "2031-07-23T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 962,
+   "name": "Stay 13",
+   "first": "2031-07-25",
+   "last": "2031-07-25",
+   "days": [
+    "2031-07-25"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-07-25T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-07-25T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-07-25T15:00:00+00:00",
+   "end": "2031-07-25T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 963,
+   "name": "Stay 14",
+   "first": "2031-07-27",
+   "last": "2031-07-27",
+   "days": [
+    "2031-07-27"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-07-27T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-07-27T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-07-27T15:00:00+00:00",
+   "end": "2031-07-27T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 964,
+   "name": "Stay 15",
+   "first": "2031-07-29",
+   "last": "2031-07-29",
+   "days": [
+    "2031-07-29"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-07-29T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-07-29T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-07-29T15:00:00+00:00",
+   "end": "2031-07-29T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 965,
+   "name": "Stay 16",
+   "first": "2031-07-31",
+   "last": "2031-07-31",
+   "days": [
+    "2031-07-31"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-07-31T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-07-31T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-07-31T15:00:00+00:00",
+   "end": "2031-07-31T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 966,
+   "name": "Stay 17",
+   "first": "2031-08-02",
+   "last": "2031-08-02",
+   "days": [
+    "2031-08-02"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-08-02T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-08-02T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-08-02T15:00:00+00:00",
+   "end": "2031-08-02T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 967,
+   "name": "Stay 18",
+   "first": "2031-08-04",
+   "last": "2031-08-04",
+   "days": [
+    "2031-08-04"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-08-04T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-08-04T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-08-04T15:00:00+00:00",
+   "end": "2031-08-04T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 968,
+   "name": "Stay 19",
+   "first": "2031-08-06",
+   "last": "2031-08-06",
+   "days": [
+    "2031-08-06"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-08-06T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-08-06T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-08-06T15:00:00+00:00",
+   "end": "2031-08-06T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 969,
+   "name": "Stay 20",
+   "first": "2031-08-08",
+   "last": "2031-08-08",
+   "days": [
+    "2031-08-08"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-08-08T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-08-08T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-08-08T15:00:00+00:00",
+   "end": "2031-08-08T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 970,
+   "name": "Stay 21",
+   "first": "2031-08-10",
+   "last": "2031-08-10",
+   "days": [
+    "2031-08-10"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-08-10T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-08-10T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-08-10T15:00:00+00:00",
+   "end": "2031-08-10T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 971,
+   "name": "Stay 22",
+   "first": "2031-08-12",
+   "last": "2031-08-12",
+   "days": [
+    "2031-08-12"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-08-12T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-08-12T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-08-12T15:00:00+00:00",
+   "end": "2031-08-12T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  }
+ ],
+ "boundaries": [
+  {
+   "before": "950:2031-07-01:2031-07-01",
+   "after": "951:2031-07-03:2031-07-03",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "951:2031-07-03:2031-07-03",
+   "after": "952:2031-07-05:2031-07-05",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "952:2031-07-05:2031-07-05",
+   "after": "953:2031-07-07:2031-07-07",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "953:2031-07-07:2031-07-07",
+   "after": "954:2031-07-09:2031-07-09",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "954:2031-07-09:2031-07-09",
+   "after": "955:2031-07-11:2031-07-11",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "955:2031-07-11:2031-07-11",
+   "after": "956:2031-07-13:2031-07-13",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "956:2031-07-13:2031-07-13",
+   "after": "957:2031-07-15:2031-07-15",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "957:2031-07-15:2031-07-15",
+   "after": "958:2031-07-17:2031-07-17",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "958:2031-07-17:2031-07-17",
+   "after": "959:2031-07-19:2031-07-19",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "959:2031-07-19:2031-07-19",
+   "after": "960:2031-07-21:2031-07-21",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "960:2031-07-21:2031-07-21",
+   "after": "961:2031-07-23:2031-07-23",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "961:2031-07-23:2031-07-23",
+   "after": "962:2031-07-25:2031-07-25",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "962:2031-07-25:2031-07-25",
+   "after": "963:2031-07-27:2031-07-27",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "963:2031-07-27:2031-07-27",
+   "after": "964:2031-07-29:2031-07-29",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "964:2031-07-29:2031-07-29",
+   "after": "965:2031-07-31:2031-07-31",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "965:2031-07-31:2031-07-31",
+   "after": "966:2031-08-02:2031-08-02",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "966:2031-08-02:2031-08-02",
+   "after": "967:2031-08-04:2031-08-04",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "967:2031-08-04:2031-08-04",
+   "after": "968:2031-08-06:2031-08-06",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "968:2031-08-06:2031-08-06",
+   "after": "969:2031-08-08:2031-08-08",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "969:2031-08-08:2031-08-08",
+   "after": "970:2031-08-10:2031-08-10",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "970:2031-08-10:2031-08-10",
+   "after": "971:2031-08-12:2031-08-12",
+   "suggestions": [],
+   "forced": false
+  }
+ ]
+}

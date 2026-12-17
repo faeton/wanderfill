@@ -1,0 +1,259 @@
+{
+ "sha256": "b66e603ce59c6c5c11b5dbeca2e01984d24c7817ce28bc0810e249a98c719a3e",
+ "created": "2031-06-01T00:00:00+00:00",
+ "format": 1,
+ "account": 1,
+ "params": {
+  "since": "2031-05-01",
+  "until": null,
+  "gap_days": 2,
+  "speeds": {
+   "fast_kmh": 150.0,
+   "min_leg_km": 1.0,
+   "impossible_kmh": 1200.0,
+   "impossible_km": 100.0,
+   "burst_minutes": 10.0
+  },
+  "spans": false,
+  "flight_days": true
+ },
+ "sources": [
+  {
+   "kind": "photos",
+   "label": "made-up",
+   "sha256": null,
+   "first": "2031-05-02",
+   "last": "2031-05-17",
+   "count": 18,
+   "skipped": 0
+  }
+ ],
+ "no_track": true,
+ "coverage": {
+  "tiles_read": 9,
+  "tiles_unread": 0,
+  "unread_photos": 0
+ },
+ "left_out": {
+  "other_origin": 0,
+  "no_place": 0,
+  "no_utc": 0,
+  "span_none": 0,
+  "conflict": 0,
+  "fast": 0,
+  "span_airports": 0,
+  "unread": 0,
+  "stale": 0,
+  "nowhere": 0,
+  "nearest": 0,
+  "edge": 0,
+  "clock": 0
+ },
+ "visits": {
+  "901": [],
+  "902": [],
+  "903": [],
+  "904": []
+ },
+ "trips": [],
+ "sweep": [
+  {
+   "gap_days": 1,
+   "runs": 4,
+   "suggested": 2,
+   "held": 2
+  },
+  {
+   "gap_days": 2,
+   "runs": 4,
+   "suggested": 2,
+   "held": 2
+  },
+  {
+   "gap_days": 3,
+   "runs": 4,
+   "suggested": 2,
+   "held": 2
+  },
+  {
+   "gap_days": 5,
+   "runs": 4,
+   "suggested": 2,
+   "held": 2
+  }
+ ],
+ "runs": [
+  {
+   "region": 901,
+   "name": "Aldmoor",
+   "first": "2031-05-01",
+   "last": "2031-05-05",
+   "days": [
+    "2031-05-02",
+    "2031-05-03",
+    "2031-05-04"
+   ],
+   "silent": [],
+   "photos": 6,
+   "first_photo": {
+    "at": "2031-05-02T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-05-04T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-05-02T15:00:00+00:00",
+   "end": "2031-05-04T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [
+    "2031-05-01",
+    "2031-05-05"
+   ],
+   "flight_photos": [
+    [
+     2,
+     0
+    ],
+    [
+     2,
+     1
+    ]
+   ],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 902,
+   "name": "Berrow",
+   "first": "2031-05-06",
+   "last": "2031-05-07",
+   "days": [
+    "2031-05-06",
+    "2031-05-07"
+   ],
+   "silent": [],
+   "photos": 5,
+   "first_photo": {
+    "at": "2031-05-06T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-05-07T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-05-06T15:00:00+00:00",
+   "end": "2031-05-07T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [],
+   "status": "offered",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [
+    "2031-05-08"
+   ],
+   "jump_photos": [
+    2
+   ],
+   "includable": [
+    "2031-05-08"
+   ]
+  },
+  {
+   "region": 903,
+   "name": "Cinderfell",
+   "first": "2031-05-09",
+   "last": "2031-05-09",
+   "days": [
+    "2031-05-09"
+   ],
+   "silent": [],
+   "photos": 3,
+   "first_photo": {
+    "at": "2031-05-09T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-05-09T09:10:00",
+    "zone": -21600
+   },
+   "start": "2031-05-09T15:00:00+00:00",
+   "end": "2031-05-09T15:10:00+00:00",
+   "evidence": "thin",
+   "flags": [
+    "evidence thin"
+   ],
+   "reasons": [
+    "brief: every photo is within 15 minutes"
+   ],
+   "status": "held",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  },
+  {
+   "region": 904,
+   "name": "Dunmere",
+   "first": "2031-05-16",
+   "last": "2031-05-17",
+   "days": [
+    "2031-05-16",
+    "2031-05-17"
+   ],
+   "silent": [],
+   "photos": 4,
+   "first_photo": {
+    "at": "2031-05-16T09:00:00",
+    "zone": -21600
+   },
+   "last_photo": {
+    "at": "2031-05-17T18:00:00",
+    "zone": -21600
+   },
+   "start": "2031-05-16T15:00:00+00:00",
+   "end": "2031-05-17T23:59:00+00:00",
+   "evidence": "serial",
+   "flags": [],
+   "reasons": [
+    "open: no photo on a later day shows you in another region"
+   ],
+   "status": "held",
+   "flight": [],
+   "flight_photos": [],
+   "jump": [],
+   "jump_photos": [],
+   "includable": []
+  }
+ ],
+ "boundaries": [
+  {
+   "before": "901:2031-05-01:2031-05-05",
+   "after": "902:2031-05-06:2031-05-07",
+   "suggestions": [
+    "fast: a photo between them was taken at speed"
+   ],
+   "forced": false
+  },
+  {
+   "before": "902:2031-05-06:2031-05-07",
+   "after": "903:2031-05-09:2031-05-09",
+   "suggestions": [],
+   "forced": false
+  },
+  {
+   "before": "903:2031-05-09:2031-05-09",
+   "after": "904:2031-05-16:2031-05-17",
+   "suggestions": [
+    "gap: nothing from 2031-05-09 to 2031-05-16"
+   ],
+   "forced": false
+  }
+ ]
+}
