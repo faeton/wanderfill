@@ -123,8 +123,11 @@ final class TripWords {
     func edgeNotes(_ cut: String) -> [String] {
         logic.texts("M.edgeNotes(data, \(edge(cut)), data.runs[\((boundaryIndex[cut] ?? -2) + 1)])")
     }
-    /// The standing rule, as text: `STANDS` where something is said of the place, else `STANDING`.
-    func standing(_ cut: String) -> String { edgeNotes(cut).isEmpty ? logic.text("M.STANDING") : logic.text("M.STANDS") }
+    /// What stands at the place when nothing is pressed, in the page's words (`standingText`),
+    /// or "" before a stretch that may not be over, whose note says it.
+    func standing(_ cut: String) -> String {
+        logic.text("M.standingText(data, \(edge(cut)), data.runs[\((boundaryIndex[cut] ?? -2) + 1)])")
+    }
     func cutWord(_ value: String) -> String { logic.text("M.CUT_WORDS[\(q(value))]") }
 
     // The list.

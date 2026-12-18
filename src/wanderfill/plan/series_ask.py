@@ -65,7 +65,7 @@ def record(
     path: str | Path,
     manifest: Manifest,
     said: str,
-    items: Mapping[str, str],
+    items: Mapping[str, str | None],
     *,
     replace: bool = False,
 ) -> dict[tuple[int, int], Answer]:
@@ -74,7 +74,8 @@ def record(
     ``items`` maps ``SERIES:ITEM`` to ``y``, ``n`` or ``q``; ``said`` is their reply, kept
     beside every answer taken from it, every reply in the order given. As
     :func:`wanderfill.plan.trip_ask.record`: made if it is not there, another answer to an
-    item that has one is refused unless ``replace``, and what is written is read back by
+    item that has one is refused unless ``replace``, an item given as ``None`` is cleared
+    (only with ``replace``; every reply stays), and what is written is read back by
     :func:`~wanderfill.plan.review.read_answers` before it replaces the file.
     """
     if problem := said_problem(said):
@@ -83,6 +84,12 @@ def record(
         raise PlanInvalid("nothing to record: name an item that the reply answers")
     def change(raw: dict) -> None:
         for key, value in items.items():
+            if value is None:
+                if not replace:
+                    raise PlanInvalid(f"{_r(key)} is cleared only with --replace, as a change "
+                                      "of mind")
+                raw["answers"].pop(key, None)
+                continue
             old = raw["answers"].get(key)
             if old is not None and old != value and not replace:
                 raise PlanInvalid(f"{_r(key)} is answered already ({_r(old)}); --replace if the "

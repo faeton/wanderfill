@@ -31,9 +31,26 @@ private let qualities = ["1", "2", "3", "4", "5", "6", "no", "?"]
         if let long { app.launchEnvironment["WF_REVIEW_LONG"] = long }
         app.launchEnvironment["WF_REVIEW_AUDIT"] = "1"
         app.launch()
-        if !app.otherElements["review.groups"].exists && !app.collectionViews["review.groups"].exists {
-            app.tabBars.buttons["From photos"].firstMatch.tap()
+        // The tab bar is not there in every shape (the folded Duo's From photos opens by itself).
+        let tab = app.tabBars.buttons["From photos"].firstMatch
+        if !app.otherElements["review.groups"].exists && !app.collectionViews["review.groups"].exists
+            && tab.exists
+        {
+            tab.tap()
         }
+    }
+
+    /// Back from a card to the list: the navigation bar's first button, or, on the folded Duo,
+    /// where the bar is moved under the card, the button named for the list.
+    private func back() {
+        let bar = app.navigationBars.buttons.element(boundBy: 0)
+        if bar.exists && bar.isHittable {
+            bar.tap()
+            return
+        }
+        let list = app.buttons.matching(NSPredicate(format: "label == 'From photos'")).firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 5), "no way back from the card")
+        list.tap()
     }
 
     override func tearDownWithError() throws {
@@ -146,16 +163,18 @@ private let qualities = ["1", "2", "3", "4", "5", "6", "no", "?"]
             }
             capture(name)
             try audit(name)
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            back()
         }
         for (key, name) in [("cut:\(A)|\(B)", "Boundary with a suggestion"), ("cut:\(B)|\(C)", "Boundary, nothing suggests"),
                             ("cut:\(C)|\(D)", "Boundary before a stay that may be open")] {
             open(key)
             assertDoesNotLead("review.cut", ["same", "cut"], words: false)
-            XCTAssertTrue(app.staticTexts["review.standing"].exists, "the standing rule, as text")
+            // Before a stay that may be open its note says what happens there, and nothing stands.
+            XCTAssertEqual(app.staticTexts["review.standing"].exists, key != "cut:\(C)|\(D)",
+                           "the standing rule, as text")
             capture(name)
             try audit(name)
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            back()
         }
         open("item:922:2")
         assertDoesNotLead("review.say", ["y", "n", "q"], words: false)
@@ -189,7 +208,7 @@ private let qualities = ["1", "2", "3", "4", "5", "6", "no", "?"]
         XCTAssertTrue(app.buttons["review.chip.3"].isSelected)
         XCTAssertEqual(app.staticTexts["review.said"].label, "1 reply kept with this answer")
         // Back to the list and in again.
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        back()
         open("stay:\(A)")
         XCTAssertTrue(app.buttons["review.chip.3"].isSelected)
         XCTAssertEqual(app.staticTexts["review.said"].label, "1 reply kept with this answer")
@@ -197,9 +216,13 @@ private let qualities = ["1", "2", "3", "4", "5", "6", "no", "?"]
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(app.buttons["review.chip.3"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["review.chip.3"].isSelected)
-        XCTAssertTrue(app.buttons["review.row.stay:\(A)"].exists, "the list beside the card")
-        capture("Medium: the list and the card side by side")
-        try audit("medium")
+        // The folded Duo stays upright when landscape is asked for: no second column there.
+        let window = app.windows.firstMatch.frame
+        if window.width > window.height {
+            XCTAssertTrue(app.buttons["review.row.stay:\(A)"].exists, "the list beside the card")
+            capture("Medium: the list and the card side by side")
+            try audit("medium")
+        }
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(app.buttons["review.chip.3"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["review.chip.3"].isSelected)

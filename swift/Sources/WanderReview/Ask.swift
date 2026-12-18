@@ -124,7 +124,9 @@ public enum TripAsk {
     }
 
     /// `record`: answers the owner gave in a conversation, into the answers file at `path`,
-    /// with `said` beside every answer taken from it. Returns the answers in it now.
+    /// with `said` beside every answer taken from it. A field or a cut given as `null` is
+    /// cleared, only with `replace`; a run left with no field is no answer, and every reply
+    /// stays, the one that cleared it too. Returns the answers in it now.
     public static func record(path: String, list: TripList, said: JSONValue, runs: [(String, JSONObject)],
                               cuts: [(String, JSONValue)], replace: Bool = false) throws(TripsError) -> JSONObject
     {
@@ -141,6 +143,14 @@ public enum TripAsk {
                 for e in value.entries {
                     let field = Py.text(e.key)
                     var new = e.value
+                    if new == .null {
+                        if !replace {
+                            throw .invalid("runs: \(Py.r(str(key))): \(field) is cleared only with --replace, as a "
+                                + "change of mind")
+                        }
+                        row[field] = nil
+                        continue
+                    }
                     if ["out", "in"].contains(field), let was = row[field], !replace {
                         var days = Set<String>()
                         for case .string(let d) in TripList.arr(was) + TripList.arr(new) { days.insert(Py.text(d)) }
@@ -151,11 +161,18 @@ public enum TripAsk {
                     }
                     row[field] = new
                 }
-                allRuns[key] = .object(row)
+                allRuns[key] = row.count == 0 ? nil : .object(row)
             }
             raw["runs"] = .object(allRuns)
             var allCuts = obj(raw["cuts"])
             for (key, value) in cuts {
+                if value == .null {
+                    if !replace {
+                        throw .invalid("cuts: \(Py.r(str(key))) is cleared only with --replace, as a change of mind")
+                    }
+                    allCuts[key] = nil
+                    continue
+                }
                 if let was = allCuts[key], !Py.eq(was, value), !replace {
                     throw .invalid("cuts: \(Py.r(str(key))) is \(Py.r(was)) already; --replace if the owner changed it")
                 }
@@ -252,6 +269,13 @@ public enum SeriesAsk {
         return try AnswersFile.update(path: path, empty: empty, change: { (raw: inout JSONObject) throws(TripsError) in
             var all = TripAsk.obj(raw["answers"])
             for (key, value) in items {
+                if value == .null {
+                    if !replace {
+                        throw .invalid("\(Py.r(TripAsk.str(key))) is cleared only with --replace, as a change of mind")
+                    }
+                    all[key] = nil
+                    continue
+                }
                 if let old = all[key], old != .null, !Py.eq(old, value), !replace {
                     throw .invalid("\(Py.r(TripAsk.str(key))) is answered already (\(Py.r(old))); --replace if the "
                         + "owner changed it")

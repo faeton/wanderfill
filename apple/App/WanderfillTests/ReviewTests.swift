@@ -79,6 +79,9 @@ final class ReviewModelTests: XCTestCase {
         XCTAssertEqual(w.reasons(D), ["This stretch may not be over: no photo on a later day shows you in another region."])
         XCTAssertTrue(w.wordsLabel(C).hasPrefix("Answer \"1 – transit\" and nothing more is needed."))
         XCTAssertTrue(w.standing(BC).contains("Same trip"), w.standing(BC))
+        // After a stay that may not be over, trips.py cuts until it has words: its note says
+        // so, and no line says "one trip" or "Same trip".
+        XCTAssertEqual(w.standing(CD), "")
         XCTAssertNil(w.logic.lastFailure)
         let s = m.series!.words
         XCTAssertEqual(s.values, ["y", "n", "q"])
@@ -209,14 +212,16 @@ final class ReviewModelTests: XCTestCase {
 
     // MARK: the days beside a stay
 
-    func testADayIsLeftOutByAPressAndTakenBackOnlyWhereTheFileCanSaySo() throws {
+    func testADayIsLeftOutByAPressAndTakenBackByAnother() throws {
         let m = try model()
+        m.press(stay: A, "3")
         m.press(day: "2031-05-01", of: A, kind: "out")
         XCTAssertEqual(m.trips!.days(A, "out"), ["2031-05-01"])
-        let one = answersFile(m)
         m.press(day: "2031-05-01", of: A, kind: "out")
-        XCTAssertEqual(answersFile(m), one, "no answer can say that no day is left out")
-        XCTAssertEqual(m.note(.stay(A)), ReviewModel.cannotTakeBack)
+        XCTAssertEqual(m.trips!.days(A, "out"), [], "the last day too")
+        XCTAssertEqual(m.trips!.row(A), JSONObject([("a", .string(JSONString("3")))]))
+        XCTAssertNil(m.note(.stay(A)))
+        m.press(day: "2031-05-01", of: A, kind: "out")
         m.press(day: "2031-05-05", of: A, kind: "out")
         XCTAssertEqual(m.trips!.days(A, "out"), ["2031-05-01", "2031-05-05"])
         m.press(day: "2031-05-01", of: A, kind: "out")
@@ -225,6 +230,58 @@ final class ReviewModelTests: XCTestCase {
         m.press(day: "2031-05-08", of: B, kind: "in")
         XCTAssertEqual(m.trips!.days(B, "in"), ["2031-05-08"])
         XCTAssertNil(m.trips!.savedAnswer(m.trips!.row(B)), "a day pressed is no quality")
+    }
+
+    // MARK: a list that cannot be opened
+
+    func testAListThatCannotBeOpenedIsSaidAndTheOtherStays() throws {
+        let m = try model(series: true)
+        m.load(seriesList: Array("{}".utf8), name: "bad.json")
+        XCTAssertNotNil(m.series, "the series opened before stays")
+        XCTAssertTrue(m.loadProblem?.hasPrefix("bad.json: ") ?? false, m.loadProblem ?? "")
+        m.load(tripList: try bytes("trips.json"), name: "trips.json")
+        XCTAssertNotNil(m.loadProblem, "a good trip list does not hide the series' problem")
+        m.load(seriesList: try bytes("series.json"), name: "series.json")
+        XCTAssertNil(m.loadProblem)
+    }
+
+    // MARK: clearing, as the pages' "Clear this answer"
+
+    func testClearThisAnswerTakesTheAnswerAndKeepsEveryReply() throws {
+        let m = try model(series: true)
+        m.press(stay: A, "3")
+        m.press(cut: AB, "cut")
+        m.press(item: "922:1", "y")
+        m.clear(stay: A)
+        m.clear(cut: AB)
+        m.clear(item: "922:1")
+        XCTAssertNil(m.trips!.savedAnswer(m.trips!.row(A)))
+        XCTAssertNil(m.trips!.cutAnswer(AB))
+        XCTAssertNil(m.series!.saved["922:1"])
+        XCTAssertEqual(m.trips!.said(A), ["3 – good visit", ReviewModel.clearWord])
+        XCTAssertEqual(m.series!.said["922:1"], ["I was there", ReviewModel.clearWord])
+        XCTAssertNil(m.note(.stay(A)))
+        // The same as the core's writer, cleared the same way.
+        let core = dir.appendingPathComponent("core.json").path
+        let list = m.trips!.list
+        _ = try TripAsk.record(path: core, list: list, said: .string(JSONString("3 – good visit")),
+                               runs: [(A, JSONObject([("a", .string(JSONString("3")))]))], cuts: [])
+        _ = try TripAsk.record(path: core, list: list, said: .string(JSONString("A new trip starts here")),
+                               runs: [], cuts: [(AB, .string(JSONString("cut")))])
+        _ = try TripAsk.record(path: core, list: list, said: .string(JSONString(ReviewModel.clearWord)),
+                               runs: [(A, JSONObject([("a", .null)]))], cuts: [], replace: true)
+        _ = try TripAsk.record(path: core, list: list, said: .string(JSONString(ReviewModel.clearWord)),
+                               runs: [], cuts: [(AB, .null)], replace: true)
+        XCTAssertEqual(answersFile(m), FileManager.default.contents(atPath: core))
+    }
+
+    func testAHeldStaysUnsavedQualityIsClearedWithNothingWritten() throws {
+        let m = try model()
+        m.press(stay: D, "3")
+        XCTAssertEqual(m.pendingAnswer(D), "3")
+        m.clear(stay: D)
+        XCTAssertNil(m.pendingAnswer(D))
+        XCTAssertNil(answersFile(m))
     }
 
     // MARK: series

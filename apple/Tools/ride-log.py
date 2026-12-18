@@ -66,8 +66,9 @@ def summarize(lines, radius=100.0):
              "runs": {}, "answered": {}}
 
     def stop(sid, fields):
-        entry = s["stops"].setdefault(sid, {"id": sid, "n": None, "name": "", "day": None,
-                                            "alerts": [], "marks": [], "closest": None, "repeats": {}})
+        entry = s["stops"].setdefault(sid, {
+            "id": sid, "n": None, "name": "", "day": None, "alerts": [], "marks": [],
+            "closest": None, "repeats": {}})
         if isinstance(fields.get("n"), int):
             entry["n"] = fields["n"]
         if fields.get("name"):
@@ -95,25 +96,30 @@ def summarize(lines, radius=100.0):
         if state["bg"] and state["bg_since"]:
             state["bg_total"] += max(0, (end - state["bg_since"]).total_seconds())
         state["total"] += span
-        state.update(open=None, day=None, radius=None, fix=False, failed=set(), bg=False, bg_since=None)
+        state.update(open=None, day=None, radius=None, fix=False, failed=set(), bg=False,
+                     bg_since=None)
 
     for o in lines:
         e, t = o["e"], o["_t"]
         # A rotation in the middle of a trip continues it.
-        if (e == "sessionStarted" or (e == "logOpened" and o.get("rotated") is not True)) and state["last"]:
+        opened = e == "sessionStarted" or (e == "logOpened" and o.get("rotated") is not True)
+        if opened and state["last"]:
             close(state["last"], False, None)
         if e == "sessionContinued" and state["open"] is None:
             started = parse_time(o["started"]) if isinstance(o.get("started"), str) else t
-            state["day"], state["radius"], state["fix"] = o.get("day"), o.get("radius"), bool(o.get("hadFix"))
-            s["sessions"].append({"day": state["day"], "start": started, "end": t, "stop": None, "reason": None,
-                                  "b0": o.get("batteryStart"), "b1": None, "notifications": None})
+            state["day"], state["radius"] = o.get("day"), o.get("radius")
+            state["fix"] = bool(o.get("hadFix"))
+            s["sessions"].append({"day": state["day"], "start": started, "end": t, "stop": None,
+                                  "reason": None, "b0": o.get("batteryStart"), "b1": None,
+                                  "notifications": None})
             state["open"] = len(s["sessions"]) - 1
             state["bg"] = o.get("app") == "background"
             state["bg_since"] = t if state["bg"] else None
         if e == "sessionStarted":
             state["day"], state["radius"] = o.get("day"), o.get("radius")
-            s["sessions"].append({"day": state["day"], "start": t, "end": t, "stop": None, "reason": None,
-                                  "b0": None, "b1": None, "notifications": o.get("notifications")})
+            s["sessions"].append({"day": state["day"], "start": t, "end": t, "stop": None,
+                                  "reason": None, "b0": None, "b1": None,
+                                  "notifications": o.get("notifications")})
             state["open"] = len(s["sessions"]) - 1
             state["bg"] = o.get("app") == "background"
             state["bg_since"] = t if state["bg"] else None
@@ -141,7 +147,8 @@ def summarize(lines, radius=100.0):
                 entry = stop(sid, {})
                 if not entry["name"] and i < len(names):
                     entry["name"] = names[i]
-                entry["alerts"].append({"t": t, "dist": dists[i] if i < len(dists) else None, "kind": kind})
+                dist = dists[i] if i < len(dists) else None
+                entry["alerts"].append({"t": t, "dist": dist, "kind": kind})
                 runs = state["runs"].setdefault(sid, {})
                 runs[kind] = runs.get(kind, 0) + 1
                 if runs[kind] > 1:
@@ -157,19 +164,20 @@ def summarize(lines, radius=100.0):
             if to == "pending":
                 state["runs"].pop(o["stop"], None)
             from_alert = state["answered"].pop(o["stop"], None) == to
-            entry["marks"].append({"t": t, "to": o.get("to", ""), "dist": o.get("dist"), "running": running,
-                                   "day": o.get("day", entry["day"]),
+            entry["marks"].append({"t": t, "to": o.get("to", ""), "dist": o.get("dist"),
+                                   "running": running, "day": o.get("day", entry["day"]),
                                    "session_day": state["day"] if running else None,
                                    "radius": state["radius"], "had_fix": running and state["fix"],
-                                   "failed": running and o["stop"] in state["failed"], "approach": None,
-                                   "from_alert": from_alert})
+                                   "failed": running and o["stop"] in state["failed"],
+                                   "approach": None, "from_alert": from_alert})
         elif e == "approach" and "stop" in o:
             entry = stop(o["stop"], o)
             closest = o.get("closest")
             if closest is not None and (entry["closest"] is None or closest < entry["closest"]):
                 entry["closest"] = closest
             marks = entry["marks"]
-            if o.get("why") == "progress" and marks and marks[-1]["approach"] is None and marks[-1]["running"]:
+            if (o.get("why") == "progress" and marks and marks[-1]["approach"] is None
+                    and marks[-1]["running"]):
                 marks[-1]["approach"] = o
         elif e == "dayAssigned" and "stop" in o:
             stop(o["stop"], o)
@@ -205,17 +213,21 @@ def reason(mark, fallback):
     approach = mark["approach"]
     closest = approach.get("closest") if approach else None
     if not mark["had_fix"] or closest is None:
-        return "The log does not say." if mark["had_fix"] else "It was marked Done before the trip had an accepted fix."
+        if mark["had_fix"]:
+            return "The log does not say."
+        return "It was marked Done before the trip had an accepted fix."
     near = approach.get("rejNear", 0)
     if closest > radius and near > 0:
         low, high = approach.get("rejAccMin"), approach.get("rejAccMax")
         span = ""
         if low is not None and high is not None:
-            span = f" (reported ±{round(low)} m)" if low == high else f" (reported ±{round(low)}–{round(high)} m)"
+            span = (f" (reported ±{round(low)} m)" if low == high
+                    else f" (reported ±{round(low)}–{round(high)} m)")
         return (f"{near} fixes within {metres(radius)} of it were rejected for accuracy{span}; "
                 f"the closest accepted fix was {metres(closest)}.")
     if closest > radius:
-        return f"The closest accepted fix was {metres(closest)} from it; the alert radius was {metres(radius)}."
+        return (f"The closest accepted fix was {metres(closest)} from it; the alert radius was "
+                f"{metres(radius)}.")
     if mark["failed"]:
         return "An alert for it was not delivered: iOS refused it or notifications were off."
     return "The log does not say."
@@ -229,24 +241,27 @@ def report(s, unreadable, out):
     if not s["sessions"]:
         print("No trip in the log.", file=out)
     for session in s["sessions"]:
-        span = f"{session['start'].strftime('%Y-%m-%d')} {hm(session['start'])}–{hm(session['end'])}"
+        day = session["start"].strftime("%Y-%m-%d")
+        span = f"{day} {hm(session['start'])}–{hm(session['end'])}"
         if session["stop"] is None:
             span += " (no Stop logged)"
         parts = [span, duration((session["end"] - session["start"]).total_seconds())]
         if session["b0"] is not None:
-            parts.append(f"battery {session['b0']}%" + (f" → {session['b1']}%" if session["b1"] is not None else ""))
+            end = f" → {session['b1']}%" if session["b1"] is not None else ""
+            parts.append(f"battery {session['b0']}%" + end)
         if session["notifications"] is False:
             parts.append("notifications off")
         print("Trip " + " · ".join(parts), file=out)
     gap = s["gap"]
-    gps = [f"Longest without an accepted fix {duration(gap)}" if gap and gap >= 30 else "No GPS gap over 30 s",
-           f"{s['rejected']} rejected fixes"]
+    gps = [f"Longest without an accepted fix {duration(gap)}" if gap and gap >= 30
+           else "No GPS gap over 30 s", f"{s['rejected']} rejected fixes"]
     if s["background"] is not None:
         gps.append(f"{round(s['background'] * 100)}% in background")
     if s["errors"]:
         gps.append(f"{s['errors']} GPS errors")
     print("GPS: " + " · ".join(gps), file=out)
-    stops = sorted(s["stops"].values(), key=lambda x: (x["n"] if x["n"] is not None else 1 << 30, x["id"]))
+    stops = sorted(s["stops"].values(),
+                   key=lambda x: (x["n"] if x["n"] is not None else 1 << 30, x["id"]))
     repeated = [x for x in stops if x["repeats"]]
     line = f"{s['alerts']} {'alert' if s['alerts'] == 1 else 'alerts'}"
     if repeated:
@@ -260,15 +275,18 @@ def report(s, unreadable, out):
         if not x["alerts"] and not x["marks"]:
             continue
         facts = [f"{a['kind'][:1].upper() + a['kind'][1:]} {hm(a['t'])}"
-                 + (f" at {metres(a['dist'])}" if a["dist"] is not None else "") for a in x["alerts"]]
+                 + (f" at {metres(a['dist'])}" if a["dist"] is not None else "")
+                 for a in x["alerts"]]
         if x["marks"]:
             m = x["marks"][-1]
             label = {"done": "Done", "later": "Later", "pending": "To go"}.get(m["to"], m["to"])
-            facts.append(f"{label} {hm(m['t'])}" + (f" at {metres(m['dist'])}" if m["dist"] is not None else "")
+            at = f" at {metres(m['dist'])}" if m["dist"] is not None else ""
+            facts.append(f"{label} {hm(m['t'])}" + at
                          + (", from the alert" if m["from_alert"] else ""))
         if x["closest"] is not None:
             facts.append(f"closest accepted fix {metres(x['closest'])}")
-        print(f"  {x['n'] if x['n'] is not None else '-'} {x['name']}: " + " · ".join(facts), file=out)
+        n = x["n"] if x["n"] is not None else "-"
+        print(f"  {n} {x['name']}: " + " · ".join(facts), file=out)
         if x["reason"]:
             print(f"      No alert: {x['reason']}", file=out)
     if unreadable:
@@ -277,11 +295,14 @@ def report(s, unreadable, out):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Summarize a Wanderfill trip log (read-only).")
-    parser.add_argument("files", nargs="+", help="ride-log.1.jsonl and ride-log.jsonl, oldest first")
+    parser.add_argument("files", nargs="+",
+                        help="ride-log.1.jsonl and ride-log.jsonl, oldest first")
     parser.add_argument("--day", help="only lines written on this local date, YYYY-MM-DD")
-    parser.add_argument("--radius", type=float, default=100, help="alert radius when the log lacks it")
+    parser.add_argument("--radius", type=float, default=100,
+                        help="alert radius when the log lacks it")
     parser.add_argument("--waypoints", action="store_true",
-                        help="print the written fixes as lat,lon lines for `xcrun simctl location <udid> start -`")
+                        help="print the written fixes as lat,lon lines for "
+                             "`xcrun simctl location <udid> start -`")
     args = parser.parse_args(argv)
     lines, unreadable = read(args.files, args.day)
     if args.waypoints:

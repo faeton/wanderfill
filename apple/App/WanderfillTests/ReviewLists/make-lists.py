@@ -18,6 +18,7 @@ review` and `series review` write theirs.
 from __future__ import annotations
 
 import datetime as dt
+import itertools
 import json
 from pathlib import Path
 
@@ -97,7 +98,7 @@ def trips_long():
     for n in range(22):
         day = (dt.date(2031, 7, 1) + dt.timedelta(days=2 * n)).isoformat()
         runs.append(run(950 + n, f"Stay {n + 1}", day, day, [day], 5))
-    edges = [edge(a, b) for a, b in zip(runs, runs[1:])]
+    edges = [edge(a, b) for a, b in itertools.pairwise(runs)]
     sweep = [{"gap_days": g, "runs": 22, "suggested": 0, "held": 0} for g in (1, 2, 3, 5)]
     return trip_list(runs, edges, sweep)
 

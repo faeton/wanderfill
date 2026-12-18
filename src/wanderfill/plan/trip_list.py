@@ -941,7 +941,8 @@ def read_answers(path: str | Path, trip_list: TripList) -> tuple[Answers, str]:
                           hidden={b.id for b in trip_list.boundaries})
         if "via" in raw and raw["via"] not in VIA:
             raise ValueError(f"via must be one of {', '.join(VIA)}, not {_r(raw['via'])}")
-        said = _said_of(raw.get("said", []), runs, cuts)
+        said = _said_of(raw.get("said", []), {r.id for r in trip_list.runs},
+                        {b.id for b in trip_list.boundaries})
     except ValueError as exc:
         raise PlanInvalid(f"{path}: {exc}") from None
     out: Answers = {"runs": runs, "cuts": cuts}
@@ -969,10 +970,12 @@ def said_problem(text: object) -> str | None:
     return None
 
 
-def _said_of(raw: object, runs: Mapping[str, Any], cuts: Mapping[str, Any]) -> dict:
+def _said_of(raw: object, runs: Collection[str], cuts: Collection[str]) -> dict:
     """The owner's replies by the run or cut id each one answered, in the order given.
 
-    Every reply names at least one answer that is in the file, and every id it names is one.
+    Every reply names at least one run or cut, and every id it names is one of this list's.
+    The answer it gave may have been cleared since: the reply stays as the record of what
+    was said then, as the reply that cleared it does.
     """
     if not isinstance(raw, list):
         raise ValueError(f"said must be a list, not {_r(raw)}")
@@ -989,10 +992,10 @@ def _said_of(raw: object, runs: Mapping[str, Any], cuts: Mapping[str, Any]) -> d
                 raise ValueError(f"{what}.{kind} must be a list of ids, each once")
             for key in ids:
                 if not isinstance(key, str) or key not in known:
-                    raise ValueError(f"{what}.{kind}: {_r(key)} has no answer in this file")
+                    raise ValueError(f"{what}.{kind}: {_r(key)} is not on this list")
             named += ids
         if not named:
-            raise ValueError(f"{what} answers nothing in this file")
+            raise ValueError(f"{what} names no run or cut")
         for key in named:
             out.setdefault(key, []).append(row["text"])
     return out

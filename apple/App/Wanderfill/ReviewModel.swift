@@ -55,7 +55,13 @@ final class ReviewModel {
     // What is loaded.
     private(set) var trips: TripDeck?
     private(set) var series: SeriesDeck?
-    private(set) var loadProblem: String?
+    /// Why the last list of each kind could not be opened; the list opened before it stays.
+    private var problems: [String: String] = [:]
+    /// Every load problem there is, shown whether or not cards are loaded.
+    var loadProblem: String? {
+        let all = ["file", "trips", "series"].compactMap { problems[$0] }
+        return all.isEmpty ? nil : all.joined(separator: "\n")
+    }
 
     // Where the owner is: survives a fold, for it is here and not in a view.
     var selected: CardID?
@@ -109,9 +115,9 @@ final class ReviewModel {
         do {
             let list = try TripList.load(bytes, path: name)
             trips = try TripDeck(list: list, path: answersURL("trips", try list.sha256()).path)
-            loadProblem = nil
+            problems["trips"] = nil
         } catch {
-            loadProblem = "\(error)"
+            problems["trips"] = "\(name): \(error)"
         }
     }
 
@@ -119,18 +125,19 @@ final class ReviewModel {
         do {
             let list = try SeriesList.load(bytes, path: name)
             series = try SeriesDeck(list: list, path: answersURL("series", list.sha256).path)
-            loadProblem = nil
+            problems["series"] = nil
         } catch {
-            loadProblem = "\(error)"
+            problems["series"] = "\(name): \(error)"
         }
     }
 
     /// A list file, trips or series by what it holds.
     func load(file bytes: [UInt8], name: String) {
         guard case .object(let o)? = try? JSONParser.parse(bytes) else {
-            loadProblem = "\(name): not a list"
+            problems["file"] = "\(name): not a list"
             return
         }
+        problems["file"] = nil
         if o["candidates"] != nil { load(seriesList: bytes, name: name) } else { load(tripList: bytes, name: name) }
     }
 
@@ -218,8 +225,8 @@ final class ReviewModel {
         if notes[card] == nil { pending[id] = nil }
     }
 
-    /// "Leave this day out" or "Include this day": a press, and a press again takes it back
-    /// where the file can say so (another day stays pressed).
+    /// "Leave this day out" or "Include this day": a press, and a press again takes it back,
+    /// the last day too, as the page's button does.
     func press(day: String, of id: String, kind: String) {
         guard let deck = trips, ["out", "in"].contains(kind) else { return }
         let card = CardID.stay(id)
@@ -227,13 +234,10 @@ final class ReviewModel {
         let label = kind == "out" ? deck.words.leaveDay : deck.words.includeDay
         if pressed.contains(day) {
             let rest = pressed.filter { $0 != day }
-            guard !rest.isEmpty else {
-                notes[card] = Self.cannotTakeBack
-                return
-            }
+            let value: JSONValue = rest.isEmpty ? .null : .array(rest.map { .string(JSONString($0)) })
             write(card) {
                 try deck.record(said: "\(label): \(day)" + Self.pressedAgain, run: id,
-                                fields: [(kind, .array(rest.map { .string(JSONString($0)) }))], replace: true)
+                                fields: [(kind, value)], replace: true)
             }
         } else {
             write(card) {
@@ -254,6 +258,25 @@ final class ReviewModel {
         write(.item(key)) { try deck.record(said: deck.words.word(value), item: key, value: value) }
     }
 
+    /// "Clear this answer", as on the page: the stay's quality goes, its words and days stay.
+    /// Every reply stays, and the press is kept as one more (the core's `record`).
+    func clear(stay id: String) {
+        guard let deck = trips else { return }
+        pending[id] = nil
+        guard deck.savedAnswer(deck.row(id)) != nil else { return }
+        write(.stay(id)) { try deck.record(said: Self.clearWord, run: id, fields: [("a", .null)], replace: true) }
+    }
+
+    func clear(cut id: String) {
+        guard let deck = trips, deck.cutAnswer(id) != nil else { return }
+        write(.cut(id)) { try deck.record(said: Self.clearWord, cut: id, value: nil) }
+    }
+
+    func clear(item key: String) {
+        guard let deck = series, deck.saved[key] != nil else { return }
+        write(.item(key)) { try deck.record(said: Self.clearWord, item: key, value: nil) }
+    }
+
     func pendingAnswer(_ id: String) -> String? { pending[id] }
     func note(_ card: CardID) -> String? { notes[card] }
 
@@ -267,9 +290,9 @@ final class ReviewModel {
     }
 
     // The app's own words (not the core's): questions for the owner.
-    static let cannotTakeBack = "This press cannot be taken back here: the answers writer has no "
-        + "way to say that no day is left out."
     static let pressedAgain = " (pressed again)"
+    /// The pages' own button (`trips_page.html`, `review_page.html`).
+    static let clearWord = "Clear this answer"
 }
 
 // MARK: a trip list and its answers file
@@ -370,10 +393,12 @@ final class TripDeck {
                                    runs: [(id, JSONObject(fields))], cuts: [], replace: changes)
     }
 
-    func record(said: String, cut id: String, value: String) throws {
+    /// `value` nil clears the cut's answer.
+    func record(said: String, cut id: String, value: String?) throws {
         let was = cutAnswer(id)
         saved = try TripAsk.record(path: path, list: list, said: .string(JSONString(said)), runs: [],
-                                   cuts: [(id, .string(JSONString(value)))], replace: was != nil && was != value)
+                                   cuts: [(id, value.map { .string(JSONString($0)) } ?? .null)],
+                                   replace: was != nil && was != value)
     }
 }
 
@@ -419,10 +444,12 @@ final class SeriesDeck {
         said = Dictionary(uniqueKeysWithValues: read.said.map { ("\($0.key.series):\($0.key.item)", $0.texts) })
     }
 
-    func record(said: String, item key: String, value: String) throws {
+    /// `value` nil clears the item's answer.
+    func record(said: String, item key: String, value: String?) throws {
         let was = saved[key]
         _ = try SeriesAsk.record(path: path, list: list, said: .string(JSONString(said)),
-                                 items: [(key, .string(JSONString(value)))], replace: was != nil && was != value)
+                                 items: [(key, value.map { .string(JSONString($0)) } ?? .null)],
+                                 replace: was != nil && was != value)
         try reload()
     }
 }

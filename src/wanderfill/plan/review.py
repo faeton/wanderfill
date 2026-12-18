@@ -1082,7 +1082,7 @@ def read_answers_said(
             out[known[key]] = value
         if "via" in raw and raw["via"] not in ("page", "chat"):
             raise ValueError(f"via must be page or chat, not {_r(raw['via'])}")
-        _said_rows(raw.get("said", []), answers)
+        _said_rows(raw.get("said", []), known)
     except ValueError as exc:
         raise PlanInvalid(f"{path}: {exc}") from None
     said: dict[tuple[int, int], list[str]] = {}
@@ -1102,7 +1102,8 @@ def read_said(path: str | Path, manifest: Manifest) -> dict[tuple[int, int], lis
     return read_answers_said(path, manifest)[2]
 
 
-def _said_rows(raw: object, answers: Mapping[str, Any]) -> None:
+def _said_rows(raw: object, known: Mapping[str, Any]) -> None:
+    """Each reply names items of this list; an answer it gave may have been cleared since."""
     from .trip_list import said_problem
 
     if not isinstance(raw, list):
@@ -1116,8 +1117,8 @@ def _said_rows(raw: object, answers: Mapping[str, Any]) -> None:
         if not isinstance(items, list) or not items or len(set(map(str, items))) != len(items):
             raise ValueError(f"{what}.items must be a list of the items it answered, each once")
         for key in items:
-            if not isinstance(key, str) or key not in answers:
-                raise ValueError(f"{what}.items: {_r(key)} has no answer in this file")
+            if not isinstance(key, str) or key not in known:
+                raise ValueError(f"{what}.items: {_r(key)} is not on this list")
 
 
 # -- the series as it is now, read live -----------------------------------------

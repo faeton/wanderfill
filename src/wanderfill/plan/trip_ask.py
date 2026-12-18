@@ -136,7 +136,7 @@ def record(
     trip_list: TripList,
     said: str,
     runs: Mapping[str, Mapping] = {},
-    cuts: Mapping[str, str] = {},
+    cuts: Mapping[str, str | None] = {},
     *,
     replace: bool = False,
 ) -> Answers:
@@ -148,10 +148,12 @@ def record(
     there. Only the fields given change; one that is there with another value is refused
     unless ``replace``, which is the owner changing their mind. The days of ``out`` and
     ``in`` are added to those there already, for the owner may name the flight day at each
-    end of a stay in two replies; with ``replace`` the days given are all of them. Every
-    reply is kept, in the
-    order given: an earlier one stays as the record of what was said then. What is written is
-    read back by
+    end of a stay in two replies; with ``replace`` the days given are all of them. A field
+    given as ``None`` is cleared, and a cut given as ``None`` too, as the page's "Clear this
+    answer" and a day pressed again do; that is a change of mind, so only with ``replace``. A
+    run left with no field is no answer. Every reply is kept, in the order given, the one
+    that cleared an answer too: an earlier one stays as the record of what was said then.
+    What is written is read back by
     :func:`~wanderfill.plan.trip_list.read_answers` before it replaces the file, so a file
     that ``trips plan`` would refuse is never left behind. Returns the answers in it now.
     """
@@ -163,13 +165,27 @@ def record(
         for key, value in runs.items():
             row = raw["runs"].setdefault(key, {})
             for field, new in value.items():
+                if new is None:
+                    if not replace:
+                        raise PlanInvalid(f"runs: {_r(key)}: {field} is cleared only with "
+                                          "--replace, as a change of mind")
+                    row.pop(field, None)
+                    continue
                 if field in _DAYS and field in row and not replace:
                     new = sorted({*row[field], *new})  # a day given later adds to the others
                 elif field in row and row[field] != new and not replace:
                     raise PlanInvalid(f"runs: {_r(key)} has {field} {_r(row[field])} already; "
                                       "--replace if the owner changed it")
                 row[field] = new
+            if not row:
+                del raw["runs"][key]
         for key, value in cuts.items():
+            if value is None:
+                if not replace:
+                    raise PlanInvalid(f"cuts: {_r(key)} is cleared only with --replace, as a "
+                                      "change of mind")
+                raw["cuts"].pop(key, None)
+                continue
             if key in raw["cuts"] and raw["cuts"][key] != value and not replace:
                 raise PlanInvalid(f"cuts: {_r(key)} is {_r(raw['cuts'][key])} already; "
                                   "--replace if the owner changed it")

@@ -68,7 +68,8 @@ def main(udid: str, lists: list[str]) -> int:
                 print(f"{f.name}: read by trips plan's reader, sha256 {digest[:12]}; "
                       f"{len(answers['runs'])} stays and {len(answers['cuts'])} cuts answered, "
                       f"{sum(len(v) for v in answers.get('said', {}).values())} replies kept; "
-                      f"done {q['done']}; group makes {len(drafts)} trip(s), {len(not_made)} not made")
+                      f"done {q['done']}; group makes {len(drafts)} trip(s), "
+                      f"{len(not_made)} not made")
                 for d in drafts:
                     print(f"   trip {d.date_from} to {d.date_to}: {len(d.rows)} row(s), "
                           f"members {', '.join(d.members)}")

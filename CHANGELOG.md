@@ -3,6 +3,21 @@
 What changed for somebody driving a profile with this package. The commit
 history has the rest.
 
+## 2026-12-17
+
+- **The trips page no longer says "one trip" where a new one starts.** Between a stay and
+  a stretch after it that may not be over, the page said that a new trip starts there
+  while the stretch has no words of yours, then "Unless you press "A new trip starts
+  here", it is one trip", with "Same trip" shown pressed. The plan cuts there until the
+  words are given, whatever is pressed, so only the first is said now, and nothing is
+  shown pressed.
+- The answers writer behind `trips answer` and `series answer` can clear an answer (in
+  the package; the commands do not offer it): a field, cut or item given as `None`, only
+  as a change of mind. Every reply stays, the one that cleared it too, so an answers file
+  may now hold a reply naming a stay, place or item of the list that has no answer; one
+  naming what is not on the list is still refused. The iPhone review cards use it for
+  "Clear this answer" and for taking back the last day left out.
+
 ## 2026-12-09
 
 - **`export` stops when a list of what is marked did not arrive.** The visited regions

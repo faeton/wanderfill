@@ -102,6 +102,9 @@ private struct GroupList: View {
                     }
                 }
             }
+            if let problem = review.loadProblem {
+                Section { NoteLine(text: problem) }
+            }
             if let s = review.series, !s.words.incomplete.isEmpty {
                 Section { Text(s.words.incomplete).font(.footnote).foregroundStyle(Brand.parcel) }
             }
@@ -311,6 +314,9 @@ private struct StayCard: View {
         Text(w.answerable(id) ? w.askRun : w.askFixed).font(.headline).foregroundStyle(Brand.ink)
         ChipGrid(values: q.takes, label: { w.answerWord($0) }, saved: saved, pending: pending,
                  identifier: "review.chip") { review.press(stay: id, $0) }
+        if saved != nil || pending != nil {
+            ClearAnswer(identifier: "review.clear") { review.clear(stay: id) }
+        }
         ForEach(w.belowMarks, id: \.self) {
             Text($0).font(.footnote).foregroundStyle(Brand.muted).accessibilityIdentifier("review.belowMarks")
         }
@@ -527,10 +533,16 @@ private struct CutCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .modifier(CardSwipes(review: review, card: .cut(id)))
                 ForEach(w.edgeNotes(id), id: \.self) { Text($0).font(.callout).foregroundStyle(Brand.ink) }
-                Text(w.standing(id)).font(.callout).foregroundStyle(Brand.muted)
-                    .accessibilityIdentifier("review.standing")
+                let standing = w.standing(id)
+                if !standing.isEmpty {
+                    Text(standing).font(.callout).foregroundStyle(Brand.muted)
+                        .accessibilityIdentifier("review.standing")
+                }
                 ChipGrid(values: ["same", "cut"], label: { w.cutWord($0) }, saved: deck.cutAnswer(id),
                          pending: nil, identifier: "review.cut", maxColumns: 2) { review.press(cut: id, $0) }
+                if deck.cutAnswer(id) != nil {
+                    ClearAnswer(identifier: "review.clear") { review.clear(cut: id) }
+                }
                 if let note = review.note(.cut(id)) { NoteLine(text: note) }
             }
         }
@@ -562,6 +574,9 @@ private struct ItemCard: View {
             let answers = VStack(alignment: .leading, spacing: 14) {
                 ChipGrid(values: w.values, label: { w.word($0) }, saved: deck.saved[key], pending: nil,
                          identifier: "review.say", maxColumns: 3) { review.press(item: key, $0) }
+                if deck.saved[key] != nil {
+                    ClearAnswer(identifier: "review.clear") { review.clear(item: key) }
+                }
                 if let note = review.note(.item(key)) { NoteLine(text: note) }
             }
             if columns {
@@ -617,6 +632,23 @@ struct ChipGrid: View {
                 .accessibilityValue(waiting ? ReviewWords.notSavedYet : "")
             }
         }
+    }
+}
+
+/// "Clear this answer", as on the pages, shown only where there is an answer to clear. A
+/// text button, apart from the chips, so it is never taken for one of the answers.
+private struct ClearAnswer: View {
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(ReviewModel.clearWord).font(.footnote).underline()
+                .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Brand.river)
+        .accessibilityIdentifier(identifier)
     }
 }
 

@@ -2928,20 +2928,30 @@ Progress (2026-12-11, on the Mac):
   writes no second reply, a failed save keeps a held stay's pressed quality, the decks are
   observed so the list's rows follow a press, the refusal to take back the last day no
   longer points at the command line, and `trips-long.json` is committed (`trips-*.json`
-  in `.gitignore` had kept it out). Still Debug only, because:
-  - a few strings are the port's own and need the owner's reading, and the Duo shapes
-    are not checked;
-  - the last day left out or included cannot be taken back, and no answer can be cleared
-    back to blank, as the page can: `TripAsk.record` and `SeriesAsk.record` have no way
-    to remove a field. That needs the writer first, in Python (R1);
-  - at a boundary after a stay that may not be over, the card says both "a new trip
-    starts here" and "unless you press A new trip starts here, it is one trip", as
-    `trips_page.html` does. `trips.py` cuts there; the page's `STANDS` line is to be
-    fixed in Python first, then here;
-  - opening a second list of the same kind replaces the first, and a load problem is
-    shown only while no card is loaded;
-  - the photo audit counts any id a card was ever given, not the open card's, and
-    `check-review-answers.py` checks that Python reads the files, not what they say.
+  in `.gitignore` had kept it out). Then, the same day:
+  - "Clear this answer" on a stay, a boundary and a series item, and the last day left
+    out or included taken back, as on the pages. The writer could not remove a field, so
+    it learned that in Python first (R1): `trip_ask.record` and `series_ask.record` take
+    `None` for a field, a cut or an item as a change of mind (only with `replace`). Every
+    reply stays (AGENTS.md: do not remove one), the one that cleared it too, so
+    `read_answers` now takes a reply naming a run, cut or item of the list with no answer
+    (one not on the list is still refused), and a plan's proof quotes the split and its
+    taking back both. Ported to `TripAsk.record`, `SeriesAsk.record` and both readers with
+    `.null`, the fixtures recorded again;
+  - the boundary after a stretch that may not be over no longer says "it is one trip" nor
+    shows "Same trip" pressed: `trips_page.html` has `standingText` and `standingCut`,
+    which say what `trips.py` does there (its note alone: a new trip starts while the
+    stretch has no words), and the card shows the same through them;
+  - a list that cannot be opened is said above the cards whatever is loaded, and the list
+    of the other kind stays; a list of the same kind replaces the one before, as the page
+    holds one list;
+  - the review UI tests pass on the folded Duo too (its back button is under the card,
+    and it stays upright when landscape is asked for).
+
+  Still Debug only, because a few strings are the port's own and need the owner's reading,
+  the Duo unfolded is not checked, the photo audit counts any id a card was ever given and
+  not the open card's, `check-review-answers.py` checks that Python reads the files, not
+  what they say, and a file that is no list is said only until the next file opens.
 
 ### Phase 4: the write path, trips first
 

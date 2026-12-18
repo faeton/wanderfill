@@ -419,7 +419,7 @@ public struct SeriesList: Sendable {
             throw ManifestValueError("via must be page or chat, not \(Py.r(via))")
         }
         let rows = o["said"] ?? .array([])
-        try Self.saidRows(rows, given)
+        try Self.saidRows(rows, Set(known.keys))
         var said: [(key: SeriesObjectKey, texts: [String])] = []
         if case .array(let items) = rows {
             for row in items {
@@ -438,8 +438,9 @@ public struct SeriesList: Sendable {
         return SeriesAnswers(answers: out, sha256: digest, said: said)
     }
 
-    /// `_said_rows`: each reply with the items it answered, each of them answered here.
-    static func saidRows(_ raw: JSONValue, _ answers: JSONObject) throws(ManifestValueError) {
+    /// `_said_rows`: each reply with the items it answered, each of them on this list (its
+    /// answer may have been cleared since).
+    static func saidRows(_ raw: JSONValue, _ known: Set<String>) throws(ManifestValueError) {
         guard case .array(let rows) = raw else {
             throw ManifestValueError("said must be a list, not \(Py.r(raw))")
         }
@@ -454,8 +455,8 @@ public struct SeriesList: Sendable {
                 throw ManifestValueError("\(what).items must be a list of the items it answered, each once")
             }
             for key in items {
-                guard case .string(let k) = key, answers[k] != nil else {
-                    throw ManifestValueError("\(what).items: \(Py.r(key)) has no answer in this file")
+                guard case .string(let k) = key, let name = k.string, known.contains(name) else {
+                    throw ManifestValueError("\(what).items: \(Py.r(key)) is not on this list")
                 }
             }
         }

@@ -1011,7 +1011,8 @@ public struct TripList: Sendable {
             if let v = o["via"], !Self.via.contains(where: { Py.eq(v, Self.str($0)) }) {
                 throw ListProblem("via must be one of page, chat, not \(Py.r(v))")
             }
-            let said = try Self.saidOf(o["said"] ?? .array([]), runs: runs, cuts: cuts)
+            let said = try Self.saidOf(o["said"] ?? .array([]), runs: Set(self.runs.map(\.id)),
+                                       cuts: Set(boundaries.map(\.id)))
             var out = JSONObject([("runs", .object(runs)), ("cuts", .object(cuts))])
             if !said.entries.isEmpty { out["said"] = .object(said) }
             return (out, Digest.sha256Hex(data))
@@ -1074,7 +1075,9 @@ public struct TripList: Sendable {
         return value
     }
 
-    static func saidOf(_ raw: JSONValue, runs: JSONObject, cuts: JSONObject) throws(ListProblem) -> JSONObject {
+    /// `_said_of`: each reply names runs or cuts of this list; an answer it gave may have been
+    /// cleared since, and the reply stays as the record.
+    static func saidOf(_ raw: JSONValue, runs: Set<String>, cuts: Set<String>) throws(ListProblem) -> JSONObject {
         guard case .array(let rows) = raw else { throw ListProblem("said must be a list, not \(Py.r(raw))") }
         var out = JSONObject()
         for (n, row) in rows.enumerated() {
@@ -1088,13 +1091,13 @@ public struct TripList: Sendable {
                     throw ListProblem("\(what).\(kind) must be a list of ids, each once")
                 }
                 for key in ids {
-                    guard case .string(let k) = key, known[k] != nil else {
-                        throw ListProblem("\(what).\(kind): \(Py.r(key)) has no answer in this file")
+                    guard case .string(let k) = key, let name = k.string, known.contains(name) else {
+                        throw ListProblem("\(what).\(kind): \(Py.r(key)) is not on this list")
                     }
                 }
                 named += ids
             }
-            if named.isEmpty { throw ListProblem("\(what) answers nothing in this file") }
+            if named.isEmpty { throw ListProblem("\(what) names no run or cut") }
             for key in named {
                 guard case .string(let k) = key else { continue }
                 var list: [JSONValue] = []
