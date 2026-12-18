@@ -4105,6 +4105,28 @@ def test_series_answer_refuses_and_leaves_the_file_as_it_was(site, capsys):
     capsys.readouterr()
 
 
+def test_a_series_answer_is_cleared_only_as_a_change_of_mind(site):
+    from wanderfill.plan.series_ask import record
+
+    m = listed()
+    record("a.json", m, "в обоих был", {"22:1": "y", "22:2": "y"})
+    with pytest.raises(PlanInvalid, match="cleared only with --replace"):
+        record("a.json", m, "x", {"22:2": None})
+
+
+def test_a_cleared_series_answer_keeps_every_reply(site):
+    """The page's "Clear this answer", in the writer."""
+    from wanderfill.plan.series_ask import record
+
+    m = listed()
+    record("a.json", m, "в обоих был", {"22:1": "y", "22:2": "y"})
+    record("a.json", m, "про второй не знаю", {"22:2": None}, replace=True)
+    raw = json.loads(Path("a.json").read_text("utf-8"))
+    assert raw["answers"] == {"22:1": "y"}
+    assert raw["said"] == [{"text": "в обоих был", "items": ["22:1", "22:2"]},
+                           {"text": "про второй не знаю", "items": ["22:2"]}]
+
+
 def test_series_answer_refuses_an_item_given_twice(site, capsys):
     listed().save("m.json")
     assert run_cli("series", "answer", "m.json", "a.json", "--said", "x",

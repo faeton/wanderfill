@@ -939,14 +939,30 @@ const Trips = (() => {
     byDate(data.page.over[idOf(run)].map((n) => data.trips[n])).map((t) => tripText(data, t));
   const tripsTitle = (n) => (n > 3 ? n + " trips" : "Trips") + " on your profile over these days";
 
+  /* The stretch after a place may not be over: until it has words, trips.py starts a new trip
+     there, whatever is pressed. */
+  const opensAfter = (edge, after) => !edge.forced && after.reasons.map(kindOf).includes("open");
+
   function edgeNotes(data, edge, after) {
     const out = edge.suggestions.map((s) => plainText(data, s));
-    if (!edge.forced && after.reasons.map(kindOf).includes("open")) {
+    if (opensAfter(edge, after)) {
       out.push("The stretch after this may not be over. While it has no words of yours, a new " +
         "trip starts here.");
     }
     return out;
   }
+
+  /* What stands at a place when nothing is pressed there, as trips.py decides it, or "".
+     Before a stretch that may not be over its note says it: a new trip starts there while
+     the stretch has no words, whatever is pressed, so nothing stands at "Same trip". */
+  function standingText(data, edge, after) {
+    if (opensAfter(edge, after)) return "";
+    return edge.suggestions.length ? STANDS : STANDING;
+  }
+
+  /* The answer pressed when nothing is stored: "same" where nothing suggests a new trip. */
+  const standingCut = (edge, after) =>
+    edge.suggestions.length || opensAfter(edge, after) ? "" : "same";
 
   function incomplete(data) {
     const { tiles_read: read, tiles_unread: tiles, unread_photos: photos } = data.coverage;
@@ -1110,7 +1126,7 @@ const Trips = (() => {
     idOf, inOf, incomplete, joinable, jumpText, keptNote, leavable, leftOut, marksNothing, openStore,
     outOf, plainText, preview, problemOf, problems, refusal, runTitle, says, sources, takes,
     tripLines, tripsTitle, unusedNote, visitLines, visitsTitle, wordsLabel, wordsProblem,
-    ASK_FIXED, ASK_RUN, NAMED, STANDING, STANDS, answerable, hiddenText, inFocus, inView, isNamed,
+    ASK_FIXED, ASK_RUN, NAMED, STANDING, STANDS, answerable, standingCut, standingText, hiddenText, inFocus, inView, isNamed,
     stretchesOf, tripHead, edgeQuestion, flat, foldText, foundText, howMany,
     layout, legend, longDay, longSpan, matches, meanings, openIn, openText, regionName, whenText,
   };
@@ -1317,14 +1333,15 @@ const Trips = (() => {
     if (!edge.forced) box.append(el("p", "ask", Trips.edgeQuestion(data, prior, after)));
     const notes = Trips.edgeNotes(data, edge, after);
     if (notes.length) box.append(listOf("", notes));
-    if (!edge.forced) box.append(el("p", "soft", notes.length ? Trips.STANDS : Trips.STANDING));
+    const standing = Trips.standingText(data, edge, after);
+    if (!edge.forced && standing) box.append(el("p", "soft", standing));
     const row = el("div", "buttons");
     row.setAttribute("role", "group");
     row.setAttribute("aria-label", "Between " + Trips.runTitle(data, prior) + " and " +
       Trips.runTitle(data, after));
     if (!edge.forced) {
       choices(row, "cut:" + Trips.cutOf(edge), Object.keys(Trips.CUT_WORDS),
-        (v) => Trips.CUT_WORDS[v], edge.suggestions.length ? "" : "same");
+        (v) => Trips.CUT_WORDS[v], Trips.standingCut(edge, after));
     }
     box.append(row);
     edges.push([box, edge, prior, after]);

@@ -3285,7 +3285,8 @@ def test_each_boundary_has_a_control_or_says_why_not(tmp_path):
     for _, _, text in got[1:]:
         assert "on your profile already" in text and "always starts here" in text
     got = run(tmp_path, listed(OPEN), read)
-    assert "no words of yours" in got[0][2] and got[0][1] == ["Same trip"]
+    assert "no words of yours" in got[0][2] and got[0][1] == []  # a new trip, not Same trip
+    assert [*two, clear] == got[0][0]
     got = run(tmp_path, listed(OPEN, {R: [visit(1, 3)]}), read)
     assert "no words of yours" not in got[0][2] and "always starts here" in got[0][2]
 
@@ -3534,6 +3535,22 @@ def test_a_field_says_which_reasons_its_words_release(tmp_path):
     assert "change of planes" not in got[0]
     assert got[1] is True and got[3] == "" and got[4] == 3
     assert "placeholder" not in got[2] and "maxlength" not in got[2]
+
+
+@needs_node
+def test_before_a_stretch_that_may_not_be_over_the_page_says_what_trips_py_does(tmp_path):
+    """No words: a new trip starts there whatever is pressed, so "one trip" is not said."""
+    obs = [*stay(R, 1, 3), ob(5, Q, hour=9), ob(5, Q, hour=9.1)]
+    m = listed(obs, UNDATED_Q)
+    assert len([b for b in m.boundaries if not b.forced]) == 1
+    got = run(tmp_path, m, """
+      const p = open();
+      const box = p.betweens()[0];
+      return [box.all((e) => e.tag === "li").map((e) => e.textContent),
+              box.cls("soft").map((e) => e.textContent)];
+    """)
+    assert any("a new trip starts here" in n for n in got[0])
+    assert got[1] == []  # neither "it is one trip" nor "it stands at Same trip"
 
 
 # -- two tabs, and a storage that fails
@@ -4810,7 +4827,7 @@ def test_the_file_and_the_page_are_byte_for_byte_what_they_were(tmp_path):
     assert hashlib.sha256(saved).hexdigest() == (
         "7881234d5b02802cd792df1ad7449698698d7fcf428d7f42cd3a0564e8589327")
     assert hashlib.sha256(render_page(m).encode()).hexdigest() == (
-        "e7395ab578a22e01ae7810198bc8664e09e8e626c94e7366201f2dd42bc063cb")
+        "58df1f6eaa6d3273b40025b062a778728d7fd1d590693bba59aaf5bac8ed2e25")
 
 
 

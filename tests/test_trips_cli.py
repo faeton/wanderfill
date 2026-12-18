@@ -1950,14 +1950,18 @@ def test_cuts_are_answered_in_a_conversation_too(site):
     assert rows(Plan.load("plan-trips.json")) == [[(1, 3), (2, 3)], [(3, 3)]]
 
 
-def test_a_reply_is_refused_where_it_names_no_answer_in_the_file(site):
+def test_a_reply_is_refused_where_it_names_what_is_not_on_the_list(site):
     m, _ = listed()
     ids = [r.id for r in m.runs]
     raw = {"format": 1, "account": m.account, "manifest": m.sha256,
            "runs": {ids[0]: {"a": "3"}}, "cuts": {},
            "said": [{"text": "x", "runs": [ids[1]]}]}
     Path("a.json").write_text(json.dumps(raw), encoding="utf-8")
-    with pytest.raises(PlanInvalid, match="has no answer"):
+    # A reply may name a run on the list whose answer was cleared since: it is the record.
+    assert load_answers("a.json", m)["said"] == {ids[1]: ["x"]}
+    raw["said"] = [{"text": "x", "runs": ["901:2031-01-01:2031-01-02"]}]
+    Path("a.json").write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(PlanInvalid, match="is not on this list"):
         load_answers("a.json", m)
     raw["said"] = [{"text": "x", "runs": [ids[0]], "who": "me"}]
     Path("a.json").write_text(json.dumps(raw), encoding="utf-8")
@@ -2011,6 +2015,68 @@ def test_replace_changes_only_what_is_given(site, capsys):
                    "--run", f"{run.id}=4", "--replace") == 0
     assert load_answers("a.json", m)["runs"][run.id] == {"a": "4", "words": "уехал"}
     capsys.readouterr()
+
+
+def airport_two():
+    """The list of AIRPORT, its two stays and the place between them."""
+    photos(*AIRPORT)
+    m, path = listed()
+    r, q = by_region(m)[1], by_region(m)[2]
+    cut = next(b.id for b in m.boundaries if (b.before, b.after) == (r.id, q.id))
+    return m, path, r, q, cut
+
+
+def test_an_answer_is_cleared_only_as_a_change_of_mind(site):
+    """The page's "Clear this answer", in the writer: without replace it is refused."""
+    from wanderfill.plan.trip_ask import record
+
+    m, _, r, q, cut = airport_two()
+    record("a.json", m, "оба тройка, отдельно", {r.id: {"a": "3"}, q.id: {"a": "3"}},
+           {cut: "cut"})
+    before = Path("a.json").read_bytes()
+    for runs, cuts in (({q.id: {"a": None}}, {}), ({}, {cut: None})):
+        with pytest.raises(PlanInvalid, match="cleared only with --replace"):
+            record("a.json", m, "x", runs, cuts)
+    assert Path("a.json").read_bytes() == before
+
+
+def test_a_cleared_quality_keeps_every_reply(site):
+    from wanderfill.plan.trip_ask import record
+
+    m, _, r, q, _ = airport_two()
+    record("a.json", m, "оба тройка", {r.id: {"a": "3"}, q.id: {"a": "3"}})
+    record("a.json", m, "второй не знаю", {q.id: {"a": None}}, replace=True)
+    raw = json.loads(Path("a.json").read_text("utf-8"))
+    assert raw["runs"] == {r.id: {"a": "3"}}
+    assert raw["said"] == [{"text": "оба тройка", "runs": [r.id, q.id]},
+                           {"text": "второй не знаю", "runs": [q.id]}]
+    assert load_answers("a.json", m)["said"][q.id] == ["оба тройка", "второй не знаю"]
+
+
+def test_the_last_day_left_out_is_taken_back(site):
+    """A day pressed again on the page: the field goes, the quality stays."""
+    from wanderfill.plan.trip_ask import record
+
+    m, _, r, _, _ = airport_two()
+    record("a.json", m, "три, без последнего дня", {r.id: {"a": "3", "out": [str(day(5))]}})
+    record("a.json", m, "последний день был", {r.id: {"out": None}}, replace=True)
+    assert load_answers("a.json", m)["runs"] == {r.id: {"a": "3"}}
+
+
+def test_a_cleared_cut_keeps_the_reply_that_cleared_it_in_the_proof(site):
+    """The split asked for and then taken back: both replies are in the one trip's proof."""
+    from wanderfill.plan.trip_ask import record
+
+    m, path, r, q, cut = airport_two()
+    record("a.json", m, "оба тройка", {r.id: {"a": "3"}, q.id: {"a": "3"}})
+    record("a.json", m, "отдельно", cuts={cut: "cut"})
+    record("a.json", m, "нет, одна поездка", cuts={cut: None}, replace=True)
+    assert load_answers("a.json", m)["cuts"] == {}
+    assert run_cli("trips", "plan", path, "a.json") == 0
+    (op,) = Plan.load("plan-trips.json").ops
+    replies = [p["detail"] for p in op.proof if p["kind"] == "memory"]
+    assert replies.index("the owner's reply: отдельно") < replies.index(
+        "the owner's reply: нет, одна поездка")
 
 
 def test_a_reply_that_only_cut_is_in_the_proof_of_the_trips_it_made(site):
