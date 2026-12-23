@@ -17,7 +17,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from ..api.client import MARKS_REGION_FROM, QUALITY, NomadMania, Visit
-from ..api.errors import AccountMismatch, DriftError, PlanInvalid
+from ..api.errors import AccountMismatch, DriftError, IncompleteList, PlanInvalid
 from .model import Op, Plan, basis_of, fingerprint, parse_when, shown, validate
 from .trip_list import ListedRun, PhotoTime, TripList, glasses_words, trips_rows, visits_rows
 from .trips import Answers, AnyRun, NotMade, TripDraft, TripRow, group
@@ -87,6 +87,7 @@ def plan_for_trips(
     *,
     answers_sha256: str | None = None,
     max_rows: int = MAX_ROWS,
+    incomplete_ok: bool = False,
 ) -> Plan:
     """The plan of the trips that ``answers`` make of ``trip_list``, which may have no ops.
 
@@ -94,9 +95,13 @@ def plan_for_trips(
     live. Another account raises :class:`AccountMismatch`, and a region or a trip that is not
     as the list shows it :class:`DriftError`, which names them. Over ``max_rows`` region
     visits, and answers the page could not have written, raise :class:`PlanInvalid`.
+
+    A list made without reading all it covers raises :class:`IncompleteList`, before anything
+    is read, unless ``incomplete_ok``: the owner, told so, chose to plan from it. The plan
+    then says what was not read, in ``params["incomplete"]``.
     """
     return plan_trips(trip_list, answers, client, answers_sha256=answers_sha256,
-                      max_rows=max_rows).plan
+                      max_rows=max_rows, incomplete_ok=incomplete_ok).plan
 
 
 def plan_trips(
@@ -106,8 +111,17 @@ def plan_trips(
     *,
     answers_sha256: str | None = None,
     max_rows: int = MAX_ROWS,
+    incomplete_ok: bool = False,
 ) -> TripPlan:
     """:func:`plan_for_trips`, with what the owner is told beside the plan."""
+    tiles, photos, rows = trip_list.not_read
+    if (tiles or photos or rows) and not incomplete_ok:
+        raise IncompleteList(
+            f"the list is incomplete: {_count(tiles, 'map tile')}, the place of "
+            f"{_count(photos, 'photo')} and {_count(rows, 'row')} of a track could not be read "
+            "when it was made, so a day that ends a stay can be missing from it. Make the list "
+            "again once they can be read. A plan from it as it is is made only if the owner, "
+            "told this, chooses it: then say so with --incomplete-ok. No plan was made.")
     drafts, not_made = group(trip_list.runs, trip_list.boundaries, answers)
     count = sum(len(d.rows) for d in drafts)
     if count > max_rows:
@@ -133,7 +147,9 @@ def plan_trips(
             "fingerprint": fingerprint(basis_of(snap, planned)),
             "taken_at": snap["taken_at"],  # gives a plan built again a journal of its own
         },
-        params={**trip_list.params, "no_track": trip_list.no_track},
+        params={**trip_list.params, "no_track": trip_list.no_track,
+                **({"incomplete": {"tiles": tiles, "photos": photos, "track_rows": rows}}
+                   if tiles or photos or rows else {})},
         sources=[*sources, *trip_list.sources],
     )
     if problems := validate(plan):
@@ -141,6 +157,10 @@ def plan_trips(
     marks = {row.run.region for d in drafts for row in d.rows
              if row.quality >= MARKS_REGION_FROM} - set(snap["visited_regions"])
     return TripPlan(plan, tuple(not_made), frozenset(marks))
+
+
+def _count(n: int, one: str) -> str:
+    return f"{n} {one}" + ("" if n == 1 else "s")
 
 
 def _named(run: ListedRun) -> str:

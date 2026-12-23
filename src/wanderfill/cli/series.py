@@ -197,14 +197,15 @@ def cmd_series_plan(args) -> int:
     answers, sha256, said = read_answers_said(args.answers, manifest)
     c = common._client(args)
     plan = plan_for_series(manifest, answers, args.series, c, answers_sha256=sha256,
-                           said=said)
+                           said=said, incomplete_ok=args.incomplete_ok)
     planned = {op.item for op in plan.ops}
     for item in yes_items(manifest, answers, args.series):
         if item.item not in planned:
             print(f"already ticked, left out: {shown(item.name, '(no name)')} ({item.item})")
     if manifest.coverage["tiles_unread"]:
-        print(f"The list was incomplete: {manifest.coverage['tiles_unread']} map tile(s) could "
-              "not be read when it was made.")
+        print(f"The list was incomplete: {_n(manifest.coverage['tiles_unread'], 'map tile')} "
+              "could not be read when it was made. The owner chose to plan from it "
+              "(--incomplete-ok), and the plan says so.")
     if not plan.ops:
         print(f"Nothing in series {args.series} is left to tick. No plan was written.")
         return 0
@@ -323,10 +324,15 @@ def _series_parser(sub) -> None:
             "Only items you answered 'I was there' to become ticks. One series per plan; it is "
             "read, checked and applied like any other plan."
         ),
+        # Consent is the whole flag: `--incomplete` or `--i` is not --incomplete-ok.
+        allow_abbrev=False,
     )
     pl.add_argument("manifest", metavar="MANIFEST", help="the .json that `review` wrote")
     pl.add_argument("answers", metavar="ANSWERS",
                     help="the answers file: the one the page saved, or `series answer` wrote")
+    pl.add_argument("--incomplete-ok", action="store_true",
+                    help="plan from a list made with map tiles it could not read. Only when "
+                         "the owner, told so, chooses it; the plan records it")
     nm = ssub.add_parser(
         "named", help="make the plan for one item you name yourself",
         description=(

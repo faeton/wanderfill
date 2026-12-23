@@ -115,6 +115,24 @@ def _progress_printer():
     return show
 
 
+# How to store the token without it being shown, or put on a command line where the shell's
+# history keeps it: the steps of site/start.html, step 5 (AGENTS.md §0a). Swift prints the
+# same words (Token.missing).
+NO_TOKEN = (
+    "No token. Store it yourself, so that it is never shown or typed on a command line:\n"
+    "  1. In Terminal, in this repo, type this line, but don't press Return yet:\n"
+    "       (umask 077; set -C; printf \"NM_TOKEN='%s'\\n\" \"$(pbpaste)\" > .env)\n"
+    "  2. Open nomadmania.com while logged in, and in the browser console run\n"
+    "       copy(localStorage.getItem('token'))\n"
+    "     It copies the token without showing it.\n"
+    "  3. Press Return in Terminal, then clear the clipboard: pbcopy < /dev/null\n"
+    "Not on a Mac: make .env with an editor, with the line NM_TOKEN='...' in it, then\n"
+    "chmod 600 .env. site/start.html, step 5, has the details and Keychain instead.\n"
+    "Then run `wanderfill whoami`.\n"
+    "Never paste it into an issue, a gist, or a chat with a model."
+)
+
+
 def _client(args, *, cached: bool = False) -> NomadMania:
     """The one place clients are made, and so the one place a cache can be attached.
 
@@ -124,14 +142,7 @@ def _client(args, *, cached: bool = False) -> NomadMania:
     """
     token, source = find_token()
     if not token:
-        sys.exit(
-            "No token. Open nomadmania.com while logged in, run\n"
-            "    localStorage.getItem('token')\n"
-            "in the browser console, and put the value in NM_TOKEN — either\n"
-            "exported in your shell, or in a .env file next to this repo:\n"
-            "    printf \"NM_TOKEN='...'\\n\" > .env && chmod 600 .env\n"
-            "Never paste it into an issue, a gist, or a chat with a model."
-        )
+        sys.exit(NO_TOKEN)
     if source != "NM_TOKEN in the environment" and not getattr(args, "quiet", False):
         print(f"token from {_shown(source)}", file=sys.stderr)
     cache = None

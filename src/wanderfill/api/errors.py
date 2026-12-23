@@ -115,6 +115,16 @@ class AccountMismatch(WanderfillError):
     """
 
 
+class IncompleteList(WanderfillError):
+    """A plan was asked of a list that was made without reading all it covers.
+
+    A map tile, a photo's place or a row of a track that could not be read can leave out
+    the day that ends a stay, so a plan from such a list can claim days no evidence covers.
+    It is made only when the owner, told so, chooses it: ``--incomplete-ok``, which the
+    plan then records.
+    """
+
+
 class PlanInvalid(WanderfillError, ValueError):
     """A plan file is malformed, or says something no write can honestly carry out.
 

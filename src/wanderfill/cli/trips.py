@@ -389,13 +389,14 @@ def cmd_trips_plan(args) -> int:
     m = TripList.load(args.list)
     answers, sha256 = read_answers(args.answers, m)
     got = plan_trips(m, answers, common._client(args), answers_sha256=sha256,
-                     max_rows=args.max_rows)
+                     max_rows=args.max_rows, incomplete_ok=args.incomplete_ok)
     _print_not_made(m, got.not_made)
     if any(m.not_read):
         tiles, photos, skipped = m.not_read
         print(f"The list was incomplete: {_n(tiles, 'map tile')}, the place of "
               f"{_n(photos, 'photo')} and {_n(skipped, 'row')} of a track could not be read when "
-              "it was made.")
+              "it was made. The owner chose to plan from it (--incomplete-ok), and the plan "
+              "says so.")
     if not got.plan.ops:
         print("No trip comes of these answers. No plan was written.")
         return 0
@@ -601,6 +602,8 @@ def _trips_parser(sub) -> None:
             "trips. The profile is read again: if it is not what the list shows, no plan is "
             "made. The plan is read, checked and applied like any other."
         ),
+        # Consent is the whole flag: `--incomplete` or `--i` is not --incomplete-ok.
+        allow_abbrev=False,
     )
     pl.add_argument("list", metavar="LIST", help="the .json that `review` wrote")
     pl.add_argument("answers", metavar="ANSWERS",
@@ -610,6 +613,9 @@ def _trips_parser(sub) -> None:
                          "never replaced")
     pl.add_argument("--max-rows", type=_gap_arg, default=50, metavar="N",
                     help="refuse more region visits than this (default: 50)")
+    pl.add_argument("--incomplete-ok", action="store_true",
+                    help="plan from a list that could not read all it covers. Only when the "
+                         "owner, told so, chooses it; the plan records it")
     pl.set_defaults(func=cmd_trips_plan)
 
     ak = tsub.add_parser(

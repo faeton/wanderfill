@@ -57,10 +57,15 @@ from .model import (
 # The Op fields that say why, not what: they stay out of `Op.key` and the journal's payload.
 PROVENANCE = frozenset({"label", "confidence", "method", "evidence", "proof"})
 
-# What to do about an entry that stays open. One text, wherever one is met.
+# What to do about an entry that stays open. One text, wherever one is met. Both lines are
+# given, each with what follows from it, and neither is the one to pick: which is true is
+# what the owner reads on the server (docs/ux, decision 5).
 CLOSE_BY_HAND = (
-    'Read the server back. Then the account owner appends a line to that journal for each key, '
-    '{"phase": "done", "key": "<the key>", "error": ""}, with "error" set if it did not land.'
+    'Read the server back. Then the account owner, and only they, appends one line to that '
+    'journal for each key, in a plain-text editor (curly quotes break the line). If it landed: '
+    '{"phase": "done", "key": "<the key>", "error": ""}, and it is never sent again. If it did '
+    'not: {"phase": "done", "key": "<the key>", "error": "did not land"}, and the next apply '
+    'of this plan sends it again, after `check`.'
 )
 
 

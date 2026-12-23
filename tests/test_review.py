@@ -3609,10 +3609,43 @@ def test_names_are_printed_without_controls(site, capsys):
     assert [op.label for op in Plan.load("plan-series-22.json").ops] == ["item 2"]
 
 
-def test_an_incomplete_list_can_be_planned_and_is_said(site, capsys):
+def test_an_incomplete_list_is_planned_only_when_the_owner_chose_it(site, capsys):
     m = listed(coverage=COVERAGE | {"tiles_unread": 2})
-    assert do_plan(m, i1="y") == 0
-    assert "incomplete" in capsys.readouterr().out
+    assert do_plan(m, i1="y") == 2
+    err = capsys.readouterr().err
+    assert "the list is incomplete: 2 map tiles could not be read" in err
+    assert "--incomplete-ok" in err and "No plan was made." in err
+    assert not Path("plan-series-22.json").exists() and site.sent == []
+
+    assert do_plan(m, "--incomplete", i1="y") == 2  # consent is the whole flag
+    assert "unrecognized arguments: --incomplete" in capsys.readouterr().err
+    assert do_plan(m, "--incomplete-ok", i1="y") == 0
+    out = capsys.readouterr().out
+    assert "The list was incomplete: 2 map tiles could not be read" in out
+    assert "The owner chose to plan from it (--incomplete-ok)" in out
+    plan = Plan.load("plan-series-22.json")
+    assert plan.params["incomplete"] == {"tiles": 2} and validate(plan) == []
+    note = ("INCOMPLETE LIST: this plan was made from an incomplete list: 2 map tiles could "
+            "not be read when it was made; the owner chose to plan from it (--incomplete-ok).")
+    for command in ("show", "check", "apply"):
+        run_cli(command, "plan-series-22.json")
+        assert note in capsys.readouterr().out, command
+
+    # Said by check and apply also of a plan that is not valid, before its blockers.
+    raw = json.loads(Path("plan-series-22.json").read_text())
+    raw["ops"][0]["kind"] = "delete_visit"
+    Path("bad.json").write_text(json.dumps(raw))
+    for command in ("check", "apply"):
+        assert run_cli(command, "bad.json") == 1
+        out = capsys.readouterr().out
+        assert note in out and out.index(note) < out.index("✗"), command
+    assert site.sent == [] or all("tick" not in str(a) for a, _ in site.sent)
+
+
+def test_a_complete_list_says_nothing_of_it_with_or_without_the_flag(site, capsys):
+    assert do_plan(None, "--incomplete-ok", i1="y") == 0
+    assert "incomplete" not in capsys.readouterr().out
+    assert "incomplete" not in Plan.load("plan-series-22.json").params
 
 
 def test_a_plan_file_is_never_replaced(site, capsys):

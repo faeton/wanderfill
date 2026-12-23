@@ -21,6 +21,14 @@ from ..api.errors import (
 from . import common
 
 
+def _incomplete(plan) -> None:
+    """Say it again where the plan is read: it was made from an incomplete list."""
+    from ..plan.model import incomplete_note
+
+    if note := incomplete_note(plan):
+        print(f"INCOMPLETE LIST: this plan was {note}.")
+
+
 def cmd_show(args) -> int:
     from ..plan.model import Plan, one_line, validate
 
@@ -30,6 +38,7 @@ def cmd_show(args) -> int:
     print(one_line(f"tool {plan.tool}, schema {plan.schema}"))
     if plan.params:
         print(f"params: {json.dumps(plan.params)}")
+    _incomplete(plan)
     print("\ncounts by kind and bucket:")
     for k, v in sorted(plan.counts().items()):
         print(f"  {one_line(k):28} {v:>5}")
@@ -100,6 +109,7 @@ def cmd_check(args) -> int:
     from ..plan.model import Plan, basis_of, fingerprint, regions_touched, validate
 
     plan = Plan.load(args.plan)
+    _incomplete(plan)
     if bad := validate(plan):
         # The account, drift and journal checks read the ops' ids, which a plan
         # like this may not have; and apply refuses it before any of them.
@@ -243,6 +253,7 @@ def cmd_apply(args) -> int:
     plan = Plan.load(args.plan)
     ops = plan.to_apply()
     print(f"plan {args.plan}: {len(ops)} op(s) in the apply bucket")
+    _incomplete(plan)
     if problems := validate(plan):
         print(f"\nThis plan is not valid; nothing was sent ({len(problems)} problem(s)):")
         for p in problems:

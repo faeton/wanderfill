@@ -207,6 +207,34 @@ def regions_touched(ops: Iterable[Op]) -> set[int]:
     return out
 
 
+INCOMPLETE_PARTS = (("tiles", "{} map tile{}"), ("photos", "the place of {} photo{}"),
+                    ("track_rows", "{} row{} of a track"))
+
+
+def incomplete_note(plan: Plan) -> str | None:
+    """What a plan says of the list it was made from when that list was incomplete.
+
+    ``trips plan`` and ``series plan`` refuse such a list unless the owner chose to plan
+    from it, ``--incomplete-ok``, and then record what was not read in
+    ``params["incomplete"]``. ``show``, ``check`` and ``apply`` say it again, so a plan
+    approved later, or by someone else, does not look complete. Anything there that is not
+    what the tool writes still says the list was incomplete: it is never read as "complete".
+    """
+    params = plan.params if isinstance(plan.params, dict) else {}
+    if "incomplete" not in params:
+        return None
+    got = params["incomplete"]
+    said = "made from an incomplete list"
+    if isinstance(got, dict) and got and set(got) <= {k for k, _ in INCOMPLETE_PARTS} and all(
+            type(v) is int and v >= 0 for v in got.values()):
+        parts = [text.format(got[k], "" if got[k] == 1 else "s")
+                 for k, text in INCOMPLETE_PARTS if got.get(k)]
+        if parts:
+            said += (": " + (", ".join(parts[:-1]) + " and " if len(parts) > 1 else "")
+                     + parts[-1] + " could not be read when it was made")
+    return said + "; the owner chose to plan from it (--incomplete-ok)"
+
+
 def basis_of(snapshot: dict, regions: Iterable[int]) -> dict:
     """The live state a plan is allowed to assume, reduced to a comparable form.
 

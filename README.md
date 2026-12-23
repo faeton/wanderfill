@@ -864,15 +864,19 @@ page and refuses nothing, and the visits in it are read with those of their regi
 writes `plan-trips.json`, or `--plan FILE`, and never
 replaces a file. It says how many regions will be marked and how many visits will be
 stored and mark nothing (a transit does not mark a region), and refuses more than 50
-region visits unless `--max-rows` says more. Then `show -v`, `check` and `apply`, as for
-any plan. Nothing but `create_trip` is ever in it.
+region visits unless `--max-rows` says more. A list `review` could not make from all it
+covers (exit 3) is refused before anything is read, unless `--incomplete-ok`: only when
+the owner, told so, chooses it. The plan then keeps what was not read in
+`params.incomplete`, and `show`, `check` and `apply` print `INCOMPLETE LIST`. `series plan`
+does the same for a list with map tiles it could not read. Then `show -v`, `check` and
+`apply`, as for any plan. Nothing but `create_trip` is ever in it.
 
 | exit | `trips review` | `trips plan` |
 |---:|---|---|
 | 0 | both files written, also when the list is empty | the plan is written, or no trip comes of the answers and none is |
 | 1 | no token | no token; a list or answers that cannot be used, too many region visits |
 | 2 | an error, and no file; a track that cannot be read is one | an error, another account, a profile that has changed, a plan file that exists |
-| 3 | both files written, and something could not be read (a map tile, a row of a track), so the list is incomplete and says so, on the page and in `plan`: run it again | |
+| 3 | both files written, and something could not be read (a map tile, a row of a track), so the list is incomplete and says so, on the page; `plan` refuses it unless the owner chose `--incomplete-ok`: run it again | |
 
 The files in `review/trips/` say where you were and when. They are readable by you alone
 and ignored by git.
@@ -1075,7 +1079,7 @@ any plan.
 | 0 | both files written, also when the list is empty | the plan is written, or nothing is left to tick and none is |
 | 1 | no token | no token; a list or answers that cannot be used, a series that is not on the list, a name that does not match, nothing said |
 | 2 | an error, and no file | an error, another account, an item that is gone, a plan file that exists |
-| 3 | both files written, and a map tile could not be read, so the list is incomplete: run it again | |
+| 3 | both files written, and a map tile could not be read, so the list is incomplete: run it again; `series plan` refuses it unless the owner chose `--incomplete-ok` | |
 
 With exit 2 a run leaves no file of its own; a list that was there before stays.
 

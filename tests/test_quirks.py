@@ -6963,3 +6963,45 @@ def test_settings_save_takes_only_ok_or_nochanges():
     with pytest.raises(ApiError, match="ERROR"):
         c.save_bio("<p>new</p>", before=dict(_SETTINGS), avatar_png=_PNG)
     assert [a for a, _ in t.sent] == ["settings/"]
+
+
+def test_the_no_token_message_never_shows_the_token_or_puts_it_on_a_command_line(
+        monkeypatch):
+    # It used to say to run localStorage.getItem('token') (which prints it on the screen)
+    # and printf "NM_TOKEN='...'" > .env, which leaves it in the shell's history. The
+    # steps are site/start.html's: the clipboard, never the command line (AGENTS.md §0a).
+    import argparse
+
+    from wanderfill.cli import common
+
+    monkeypatch.setattr(common, "find_token", lambda: (None, None))
+    with pytest.raises(SystemExit) as got:
+        common._client(argparse.Namespace())
+    said = str(got.value)
+    assert said == common.NO_TOKEN and said.startswith("No token.")
+    assert said.count("localStorage.getItem('token')") == said.count(
+        "copy(localStorage.getItem('token'))") == 1
+    assert "\"$(pbpaste)\"" in said and "set -C" in said and "umask 077" in said
+    assert "printf \"NM_TOKEN='...'" not in said and "export NM_TOKEN" not in said
+    assert said.endswith("Never paste it into an issue, a gist, or a chat with a model.")
+
+
+def test_closing_by_hand_gives_both_lines_and_what_each_does(tmp_path):
+    # It spelt out only the "it landed" line, and said nothing of what either does next:
+    # a line with an error makes the same plan's next apply send the op again.
+    import re
+
+    from wanderfill.plan.apply import CLOSE_BY_HAND, Journal
+
+    lines = re.findall(r"\{[^}]*\}", CLOSE_BY_HAND)
+    assert len(lines) == 2  # two equal templates, and no third
+    landed, not_landed = (json.loads(line.replace("<the key>", "k1")) for line in lines)
+    assert "never sent again" in CLOSE_BY_HAND and "sends it again" in CLOSE_BY_HAND
+    assert CLOSE_BY_HAND.index("If it landed") < CLOSE_BY_HAND.index("If it did not")
+    for line, done in ((landed, {"k1"}), (not_landed, set())):
+        path = _open_line(tmp_path / f"journal-7-{len(done)}.ndjson")
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(line) + "\n")
+        journal = Journal(path)
+        # Closed either way; only the landed one is skipped by the next apply.
+        assert journal.unresolved() == set() and journal.done_keys() == done

@@ -19,7 +19,13 @@ from typing import ClassVar
 import pytest
 
 from wanderfill.api.client import NomadMania
-from wanderfill.api.errors import AccountMismatch, DriftError, PlanInvalid, WanderfillError
+from wanderfill.api.errors import (
+    AccountMismatch,
+    DriftError,
+    IncompleteList,
+    PlanInvalid,
+    WanderfillError,
+)
 from wanderfill.cli import common
 from wanderfill.cli import main as cli
 from wanderfill.geo.tiles import deg2tile, tile_bounds
@@ -873,9 +879,27 @@ def test_rows_that_cannot_be_read_are_said_and_are_exit_three(site, capsys):
     (row,) = [s for s in m.sources if s["kind"] == "track"]
     assert (row["count"], row["skipped"]) == (2, 2)
     assert "incomplete" in path.with_suffix(".html").read_text()
-    assert do_plan() == 0
+    capsys.readouterr()
+    asked = len(site.sent)
+    assert do_plan() == 2
+    err = capsys.readouterr().err
+    assert ("the list is incomplete: 0 map tiles, the place of 0 photos and 2 rows of a track "
+            "could not be read") in err and "--incomplete-ok" in err
+    # Refused before the server is asked anything.
+    assert not Path("plan-trips.json").exists() and len(site.sent) == asked
+    assert do_plan(None, "--incomplete-ok") == 0
     out = capsys.readouterr().out
     assert "The list was incomplete" in out and "2 rows" in out
+    assert "The owner chose to plan from it (--incomplete-ok)" in out
+    plan = Plan.load("plan-trips.json")
+    assert plan.params["incomplete"] == {"tiles": 0, "photos": 0, "track_rows": 2}
+    note = ("INCOMPLETE LIST: this plan was made from an incomplete list: 2 rows of a track "
+            "could not be read when it was made; the owner chose to plan from it "
+            "(--incomplete-ok).")
+    for command in (("show", "plan-trips.json"), ("check", "plan-trips.json"),
+                    ("apply", "plan-trips.json")):
+        run_cli(*command)
+        assert note in capsys.readouterr().out, command
 
 
 GPX = """<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>{}</trkseg></trk>{}</gpx>"""
@@ -1382,8 +1406,11 @@ def test_placing_is_not_slow(site):
 
 def test_the_signature_of_the_plan():
     sig = inspect.signature(plan_for_trips)
-    assert list(sig.parameters) == ["trip_list", "answers", "client", "answers_sha256", "max_rows"]
+    assert list(sig.parameters) == ["trip_list", "answers", "client", "answers_sha256", "max_rows",
+                                    "incomplete_ok"]
     assert sig.parameters["max_rows"].default == 50
+    assert sig.parameters["incomplete_ok"].default is False
+    assert sig.parameters["incomplete_ok"].kind is inspect.Parameter.KEYWORD_ONLY
     assert sig.parameters["answers_sha256"].kind is inspect.Parameter.KEYWORD_ONLY
 
 
@@ -1529,13 +1556,63 @@ def test_names_and_words_are_printed_without_controls_and_the_file_keeps_the_wor
     assert {"kind": "memory", "detail": words} in Plan.load("plan-trips.json").ops[0].proof
 
 
-def test_an_incomplete_list_can_be_planned_and_is_said(site, capsys):
+def test_an_incomplete_list_is_planned_only_when_the_owner_chose_it(site, capsys):
     m, path = listed()
     raw = dataclasses.replace(m, coverage=m.coverage | {"tiles_unread": 2, "unread_photos": 1})
     raw.save(path)
-    assert do_plan() == 0
+    capsys.readouterr()
+    asked = len(site.sent)
+    assert do_plan() == 2
+    err = capsys.readouterr().err
+    assert ("error: the list is incomplete: 2 map tiles, the place of 1 photo and 0 rows of a "
+            "track could not be read when it was made") in err
+    assert "--incomplete-ok" in err and "No plan was made." in err
+    assert nothing_written() and len(site.sent) == asked  # nothing was asked of the server
+    with pytest.raises(IncompleteList):  # the library refuses too, not only the command
+        plan_trips(TripList.load(path), {}, site.client())
+    assert len(site.sent) == asked
+
+    for short in ("--incomplete", "--i"):  # consent is the whole flag
+        assert do_plan(None, short) == 2 and nothing_written()
+        assert f"unrecognized arguments: {short}" in capsys.readouterr().err
+    assert do_plan(None, "--incomplete-ok") == 0
     out = capsys.readouterr().out
     assert "incomplete" in out and "2 map tiles" in out and "1 photo" in out
+    plan = Plan.load("plan-trips.json")
+    assert plan.params["incomplete"] == {"tiles": 2, "photos": 1, "track_rows": 0}
+    assert list(plan.params)[-2:] == ["no_track", "incomplete"] and validate(plan) == []
+
+
+@pytest.mark.parametrize("value, said", [
+    ({"tiles": 1, "photos": 2, "track_rows": 3},
+     ": 1 map tile, the place of 2 photos and 3 rows of a track could not be read when it was "
+     "made"),
+    ({"tiles": 0, "photos": 1, "track_rows": 0},
+     ": the place of 1 photo could not be read when it was made"),
+    ({"tiles": 4}, ": 4 map tiles could not be read when it was made"),
+    # What the tool does not write still says incomplete, never complete.
+    ({"tiles": 0}, ""), ({}, ""), (False, ""), (None, ""), ("yes", ""), ({"tiles": -1}, ""),
+    ({"tiles": True}, ""), ({"tiles": 1.0}, ""), ({"other": 2}, ""),
+])
+def test_what_a_plan_says_of_an_incomplete_list(value, said):
+    from wanderfill.plan.model import incomplete_note
+
+    assert incomplete_note(Plan(account=1, params={"incomplete": value})) == (
+        "made from an incomplete list" + said
+        + "; the owner chose to plan from it (--incomplete-ok)")
+    assert incomplete_note(Plan(account=1, params={"since": "2026-01-01"})) is None
+    assert incomplete_note(Plan(account=1, params=["incomplete"])) is None
+
+
+def test_a_complete_list_with_the_flag_is_a_plan_like_any_other(site, capsys):
+    m, path = listed()
+    answer(m)
+    assert run_cli("trips", "plan", path, "trips-answers.json", "--plan", "a.json") == 0
+    assert run_cli("trips", "plan", path, "trips-answers.json", "--plan", "b.json",
+                   "--incomplete-ok") == 0
+    a, b = Plan.load("a.json"), Plan.load("b.json")
+    assert "incomplete" not in b.params and a.params == b.params and a.ops == b.ops
+    assert "INCOMPLETE" not in capsys.readouterr().out
 
 
 # -- plan: what refuses -------------------------------------------------------------------

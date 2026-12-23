@@ -47,7 +47,13 @@ from typing import Any, Literal, get_args
 
 from ..api.client import NomadMania, series_ticks
 from ..api.client import _whole as _live_id
-from ..api.errors import AccountMismatch, DriftError, PlanInvalid, VerificationFailed
+from ..api.errors import (
+    AccountMismatch,
+    DriftError,
+    IncompleteList,
+    PlanInvalid,
+    VerificationFailed,
+)
 from ..geo.tiles import SeriesPoint, haversine_km, neighbourhood
 from ..sources.photos_app import ORIGINS, Origin, PhotoAsset
 from .manifest import Stored, check_answers_header, fill_page
@@ -1223,6 +1229,7 @@ def plan_for_series(
     *,
     answers_sha256: str | None = None,
     said: Mapping[tuple[int, int], list[str]] | None = None,
+    incomplete_ok: bool = False,
 ) -> Plan:
     """The plan that ticks what the owner said yes to in one series of ``manifest``.
 
@@ -1233,9 +1240,20 @@ def plan_for_series(
     and a plan may come back with no ops. A yes to an item that is gone, or whose id has
     another name than the one that was shown, refuses the whole plan with
     :class:`DriftError`: the series is not the one that was asked about.
+
+    A list made with map tiles it could not read raises :class:`IncompleteList`, before
+    anything is read, unless ``incomplete_ok``: the owner, told so, chose to plan from it.
+    The plan then says so, in ``params["incomplete"]``.
     """
     if series_id in SKIP_SERIES or all(c.series != series_id for c in manifest.candidates):
         raise PlanInvalid(f"series {series_id} is not on this list")
+    if (unread := manifest.coverage["tiles_unread"]) and not incomplete_ok:
+        raise IncompleteList(
+            f"the list is incomplete: {unread} map tile{'' if unread == 1 else 's'} could not "
+            "be read when it was made, so an item near your photos can be missing from it. "
+            "Make the list again once they can be read. A plan from it as it is is made only "
+            "if the owner, told this, chooses it: then say so with --incomplete-ok. No plan "
+            "was made.")
     if (account := client.account_id()) != manifest.account:
         raise AccountMismatch(
             f"the list was made for account {manifest.account}, logged in as {account}")
@@ -1261,8 +1279,8 @@ def plan_for_series(
     if answers_sha256:
         sources.append({"kind": "answers", "sha256": answers_sha256})
     sources.append({"kind": "photos", "origins": list(manifest.params["origins"])})
-    return _plan_of(client, account, series_id, ticked, ops, sources=sources,
-                    params=manifest.params)
+    params = {**manifest.params, **({"incomplete": {"tiles": unread}} if unread else {})}
+    return _plan_of(client, account, series_id, ticked, ops, sources=sources, params=params)
 
 
 def plan_for_named(series_id: int, name: str, said: str, client: NomadMania) -> Plan:
