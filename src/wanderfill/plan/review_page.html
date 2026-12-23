@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" translate="no">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
@@ -150,7 +150,7 @@ answers as a file, and a plan is made from it for you to read first.</li>
 <button type="button" id="copy">Copy answers</button>
 <button type="button" id="show">Show the text</button>
 </div>
-<textarea id="text" readonly spellcheck="false" aria-label="Your answers, as text" hidden></textarea>
+<textarea id="text" readonly spellcheck="false" translate="no" aria-label="Your answers, as text" hidden></textarea>
 </div>
 </div>
 
@@ -291,17 +291,24 @@ const Review = (() => {
     return out;
   }
 
-  /* Only what was answered, in the order of the list. */
-  function exportAnswers(data, answers) {
+  /* A time as the file has it: UTC, to the second, as `datetime.isoformat` writes it. */
+  const instant = (date) => date.toISOString().slice(0, 19) + "+00:00";
+
+  /* Only what was answered, in the order of the list. With `at`, when it is saved and how many
+     items it answers, so that two downloads can be told apart; `read_answers` checks the
+     counts against what is in it. */
+  function exportAnswers(data, answers, at) {
     const out = {};
     for (const c of data.candidates) {
       if (answers.has(keyOf(c))) out[keyOf(c)] = answers.get(keyOf(c));
     }
-    return { format: 1, account: data.account, manifest: data.sha256, answers: out };
+    const saved = at === undefined ? {}
+      : { saved_at: at, answered: Object.keys(out).length, of: data.candidates.length };
+    return { format: 1, account: data.account, manifest: data.sha256, ...saved, answers: out };
   }
 
-  const exportText = (data, answers) =>
-    JSON.stringify(exportAnswers(data, answers), null, 1) + "\n";
+  const exportText = (data, answers, at) =>
+    JSON.stringify(exportAnswers(data, answers, at), null, 1) + "\n";
 
   /* `filter` has series, km and answer, each "" for any. */
   function matches(c, answer, filter) {
@@ -494,14 +501,18 @@ const Review = (() => {
       (n.blank === 1 ? "is" : "are") + " not in it.";
   }
 
+  /* Storage that works now can still be lost: a private tab or an app's own viewer drops it. */
+  const KEPT = "This browser is keeping your answers to this list for now, on this device only. " +
+    "A private tab, or a page opened inside another app, forgets them when it is closed: " +
+    "download them before you close it. Each device keeps its own answers.";
+
   function keptNote(store, before) {
     if (!store.kept()) {
       return "Your answers are not being kept by this browser. Download or copy them before you " +
         "close or reload this page.";
     }
     return (before ? plural(before, "answer") + " you gave on this list before " +
-      (before === 1 ? "is" : "are") + " back. " : "") +
-      "Answers are kept by this browser, for this list only.";
+      (before === 1 ? "is" : "are") + " back. " : "") + KEPT;
   }
 
   const unusedNote = (n) => n
@@ -510,7 +521,7 @@ const Review = (() => {
     : "";
 
   return {
-    FILE, WORDS, VALUES, about, airportsMissed, airportsNote, counts, countsText, dayTitle, exportAnswers, exportNote,
+    FILE, WORDS, VALUES, about, instant, airportsMissed, airportsNote, counts, countsText, dayTitle, exportAnswers, exportNote,
     exportText, facts, flags, incomplete, itemTitle, keptNote, keyOf, leftOut, matches,
     openStore, plural, recallNote, recallRows, sections, seriesTitle, unusedNote,
   };
@@ -565,6 +576,7 @@ const Review = (() => {
     const name = el("p", "name", Review.itemTitle(c));
     name.setAttribute("id", id);
     name.setAttribute("dir", "auto");
+    name.setAttribute("translate", "no"); /* a name, as the catalogue has it */
     const said = el("div", "facts");
     said.append(...Review.facts(c).map((f) => el("div", "", f)));
     box.append(name, said);
@@ -614,6 +626,7 @@ const Review = (() => {
         if (c.series !== series) {
           const title = el("h3", "", Review.seriesTitle(c.series, c.series_name));
           title.setAttribute("dir", "auto");
+          title.setAttribute("translate", "no"); /* the series' name */
           body.append(title);
           series = c.series;
         }
@@ -673,7 +686,9 @@ const Review = (() => {
     $("kept").className = store.kept() ? "soft" : "warn";
     put("unused", Review.unusedNote(store.unused()));
     $("unused").hidden = !store.unused();
-    if (!$("text").hidden) $("text").value = Review.exportText(data, store.answers());
+    if (!$("text").hidden) {
+      $("text").value = Review.exportText(data, store.answers(), Review.instant(new Date()));
+    }
   }
 
   /* One item and the totals, or with no key everything that is drawn. */
@@ -691,13 +706,15 @@ const Review = (() => {
   /* What is shown is what is exported: another tab's answers are drawn before they go out. */
   function ready() {
     refresh();
-    return exported();
+    return exported(Review.instant(new Date()));
   }
 
-  /* The text, and what is said of that text whatever is answered after it was taken. */
-  const exported = () => ({
-    text: Review.exportText(data, store.answers()),
+  /* The text, saved at `at`, and what is said of that text whatever is answered after it was
+     taken. */
+  const exported = (at) => ({
+    text: Review.exportText(data, store.answers(), at),
     note: Review.exportNote(data, store.answers()),
+    at,
   });
 
   const say = (text, note) => put("said", text + " " + note);
@@ -726,7 +743,7 @@ const Review = (() => {
   }
 
   async function copy() {
-    const { text, note } = ready();
+    const { text, note, at } = ready();
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -734,7 +751,7 @@ const Review = (() => {
       return;
     }
     say("Copied. Paste it into a file named " + Review.FILE + ".", note + (
-      exported().text === text ? "" :
+      exported(at).text === text ? "" :
         " It is older than this page: the answers have changed, so copy them again."));
   }
 

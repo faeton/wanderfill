@@ -1510,6 +1510,62 @@ def test_the_pages_export_is_what_load_answers_reads(tmp_path):
 
 
 @needs_node
+def test_series_export_carries_saved_at_and_counts_page(tmp_path):
+    """Two downloads can be told apart: each says when it was saved, and how many of the
+    list's items it answers (H16). The file is read as before."""
+    m = manifest(EVERYTHING)
+    got = run(tmp_path, m, """
+      const p = open({ now: "2031-03-04T05:06:07.890Z" });
+      p.openAll();
+      p.press(p.item("Object 4"), "I was there");
+      p.press(p.item("Object 3"), "I don't remember");
+      p.byId.download.click();
+      p.byId.show.click();
+      p.byId.copy.click();
+      await null; await null;
+      return [p.blobs[0].text, p.byId.text.value, p.copied, p.byId.said.textContent];
+    """)
+    text, shown, copied, said = got
+    raw = json.loads(text)
+    assert list(raw) == ["format", "account", "manifest", "saved_at", "answered", "of", "answers"]
+    assert (raw["saved_at"], raw["answered"], raw["of"]) == ("2031-03-04T05:06:07+00:00", 2, 6)
+    assert shown == text and copied == [text] and "older" not in said
+    assert load_answers(answers_file(tmp_path, text), m) == {(22, 4): "y", (22, 3): "q"}
+
+
+@needs_node
+def test_series_kept_note_does_not_promise_persistence(tmp_path):
+    """A private tab or an app's own viewer forgets what it was given (M38)."""
+    got = run(tmp_path, manifest(EVERYTHING), "return open().byId.kept.textContent;")
+    assert "for now" in got and "private tab" in got and "download them before you close" in got
+    assert "Answers are kept by this browser" not in got
+
+
+@needs_node
+def test_the_series_page_lets_prose_translate_and_keeps_names_untranslated(tmp_path):
+    """Answers are kept by value, so a translated label changes no answer; the catalogue's
+    names stay as they are (H14)."""
+    m = manifest(EVERYTHING)
+    page = render_page(m)
+    assert page.splitlines()[1] == '<html lang="en">'
+    assert re.findall(r'<[^>]*translate="no"[^>]*>', page.split("<script")[0]) == [
+        '<textarea id="text" readonly spellcheck="false" translate="no" '
+        'aria-label="Your answers, as text" hidden>']
+    got = run(tmp_path, m, """
+      const p = open();
+      p.openAll();
+      return [p.byId.days.all((e) => e.getAttribute("translate") !== null)
+                .map((e) => [e.tag, e.className, e.getAttribute("translate")]),
+              p.items().length,
+              p.byId.days.all((e) => e.tag === "h3").length];
+    """)
+    marked, items, titles = got
+    assert items and titles
+    assert sorted(map(tuple, marked)) == sorted(
+        [("p", "name", "no")] * items + [("h3", "", "no")] * titles)
+
+
+@needs_node
 def test_an_untouched_page_exports_no_answer(tmp_path):
     m = manifest(EVERYTHING)
     got = run(tmp_path, m, """
@@ -4286,7 +4342,7 @@ def test_the_file_and_the_page_are_byte_for_byte_what_they_were(tmp_path):
     assert hashlib.sha256(saved).hexdigest() == (
         "8da5d3059f0c718373377ce9b2cf3a4ed086e194e526a06e3ebebe365b243154")
     assert hashlib.sha256(review.render_page(m).encode()).hexdigest() == (
-        "762f5ec32f4fc99cd68c3b01e390d561ccf7b90f5807604c4edffb64cfc300d3")
+        "0c92a066f3c34b7dd81814d3556810ca763f62906ba30abde9955aad394b4bfc")
 
 
 def test_both_lists_are_saved_and_shown_by_one_envelope():
@@ -4354,3 +4410,43 @@ def test_of_two_camera_photos_as_near_in_time_either_one_elsewhere_rejects():
     shots, _ = review.grade_by_origin([left, right, glasses], (), {"own-camera", "glasses"},
                                       since=dt.date(2026, 1, 1))
     assert {s.uuid: s.kind for s in shots}["g"] == "against_camera"
+
+
+# -- when the page saved the answers (docs/ux/issues.md H16)
+
+
+def test_series_plan_says_when_the_page_saved_the_answers_and_how_many(site, capsys):
+    files = answered(i1="y", i2="n")
+    raw = json.loads(files[1].read_text("utf-8"))
+    raw |= {"saved_at": "2031-06-01T09:30:00+00:00", "answered": 2, "of": 4}
+    files[1].write_text(json.dumps(raw), encoding="utf-8")
+    capsys.readouterr()
+    assert run_cli("series", "plan", *files, "--series", 22) == 0
+    out = capsys.readouterr().out
+    assert ("The page saved these answers at 2031-06-01T09:30:00+00:00: 2 of 4 items "
+            "answered.") in out
+    assert "2 items have no answer in this file" in out and "take the newest file" in out
+    (op,) = Plan.load("plan-series-22.json").ops
+    assert op.item == 1
+    # Counts that are not the file's own are refused, and so is a time in another spelling.
+    for change, says in (({"answered": 3}, "answered says 3, and 2 are answered in it"),
+                         ({"of": 3}, "of says 3, and this list asks 4"),
+                         ({"saved_at": "1 June"}, "saved_at must be a time as the page writes"),
+                         ({"of": None}, "of says None")):
+        files[1].write_text(json.dumps(raw | change), encoding="utf-8")
+        assert run_cli("series", "plan", *files, "--series", 22, "--plan", "x.json") == 1
+        assert says in capsys.readouterr().err and not Path("x.json").exists()
+    del raw["of"]
+    files[1].write_text(json.dumps(raw), encoding="utf-8")
+    assert run_cli("series", "plan", *files, "--series", 22, "--plan", "x.json") == 1
+    assert "saved_at, answered and of come together" in capsys.readouterr().err
+
+
+def test_series_answer_takes_the_pages_time_and_counts_out(site):
+    files = answered(i1="y")
+    raw = json.loads(files[1].read_text("utf-8"))
+    raw |= {"saved_at": "2031-06-01T09:30:00+00:00", "answered": 1, "of": 4}
+    files[1].write_text(json.dumps(raw), encoding="utf-8")
+    assert run_cli("series", "answer", *files, "--said", "нет", "--item", "22:2=n") == 0
+    raw = json.loads(files[1].read_text("utf-8"))
+    assert not {"saved_at", "answered", "of"} & set(raw) and raw["answers"]["22:2"] == "n"

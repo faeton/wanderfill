@@ -3091,9 +3091,8 @@ def test_the_page_opens_with_nothing_answered_and_every_run_in_place(tmp_path):
                   p.runs().map((r) => { const f = p.field(r); return f && f.value; })];
         """)
         assert got[0] == [r.name for r in m.runs]  # the dates are on a line of their own
-        # Only what stands at "same trip" is, and nothing is stored of it.
-        standing = [b for b in m.boundaries if not b.suggestions]
-        assert got[1] == ["Same trip"] * len(standing) and got[2] == 0
+        # Nothing is pressed, a boundary that stands at one trip included, and nothing stored.
+        assert got[1] == [] and got[2] == 0
         assert got[3] is True and got[4] == len(m.boundaries)
         # What takes no quality is folded, in its place; a forced edge beside it is in the fold.
         assert got[5] == {
@@ -3270,6 +3269,128 @@ def test_quality_one_says_beside_it_that_it_marks_nothing(tmp_path):
 
 
 @needs_node
+def test_quality_one_button_is_described_as_marking_nothing(tmp_path):
+    """A screen reader hears it with the button, not as a stray line beside it (H6)."""
+    got = run(tmp_path, small(), """
+      const p = open();
+      return p.runs().map((r) => r.all((e) => e.tag === "button" && /^\\d – /.test(e.textContent))
+        .map((b) => {
+          const ids = (b.getAttribute("aria-describedby") || "").split(" ").filter(Boolean);
+          return ids.map((id) => r.all((e) => e.getAttribute("id") === id)[0].textContent.trim());
+        }));
+    """)
+    assert got
+    for described in got:
+        assert described[0] == ["stored, but does not mark the region"]
+        assert described[1:] == [[]] * 5
+
+
+@needs_node
+def test_a_held_quality_without_words_says_it_waits(tmp_path):
+    """Pressed, and in the file, but in no trip until there are words: said with the button,
+    on the card and in the live region, and gone once there are words (H7)."""
+    got = run(tmp_path, listed(visits=MIXED), """
+      const p = open();
+      const r = p.run("Berrow");
+      const look = () => {
+        const b = r.all((e) => e.tag === "button" && e.textContent === "3 – good visit")[0];
+        const note = r.cls("waits")[0];
+        return [b.getAttribute("aria-pressed"), b.getAttribute("aria-describedby"), note.hidden,
+                note.textContent, note.getAttribute("id"), p.byId.said.textContent];
+      };
+      const out = [look()];
+      p.press(r, "3 – good visit");
+      out.push(look());
+      p.type(r, "I was there for the wedding");
+      out.push(look());
+      p.type(r, "");
+      p.press(r, "Not a visit – leave it out");
+      out.push(look());
+      p.byId.download.click();
+      out.push(JSON.parse(p.blobs[0].text).runs);
+      return out;
+    """)
+    first, waiting, worded, no, runs = got
+    assert first[:3] == ["false", None, True]
+    note_id = first[4]
+    assert waiting[0] == "true" and waiting[1] == note_id and waiting[2] is False
+    assert "goes into no trip until you write your own words" in waiting[3]
+    assert waiting[5] == waiting[3]  # announced
+    assert worded[0] == "true" and worded[1] is None and worded[2] is True
+    assert no[0] == "false" and no[2] is True
+    assert runs == {Q_ID: {"a": "no"}}  # what the file has is unchanged by any of it
+
+
+@needs_node
+def test_no_button_is_pressed_on_first_load_including_standing_edges(tmp_path):
+    """A blank boundary is one trip, and the page says so in words; nothing reads as an
+    answer the owner gave (M3)."""
+    for m in (listed(visits=MIXED), listed(visits=KNOWN), listed(OPEN), small()):
+        got = run(tmp_path, m, """
+          const p = open();
+          return [p.pressed(), p.storage.held.size,
+                  p.betweens().map((b) => p.buttons(b).includes("Clear this answer"))];
+        """)
+        assert got[0] == [] and got[1] == 0
+        edges = [b for b in m.boundaries if not b.forced]
+        assert got[2].count(True) == len(edges)
+
+
+@needs_node
+def test_export_carries_saved_at_and_counts_page(tmp_path):
+    """Two downloads can be told apart: each says when it was saved, and how much it answers
+    of how much there is (H16). The file is read as before."""
+    m = listed(visits=MIXED)
+    got = run(tmp_path, m, """
+      const p = open({ now: "2031-03-04T05:06:07.890Z" });
+      p.press(p.run("Aldmoor"), "3 – good visit");
+      p.press(p.run("Cray"), "Not a visit – leave it out");
+      p.byId.download.click();
+      p.byId.show.click();
+      p.byId.copy.click();
+      await null; await null;
+      return [p.blobs[0].text, p.byId.text.value, p.copied, p.byId.said.textContent,
+              logic.exportText(data, { get: () => "" })];
+    """)
+    text, shown, copied, said, bare = got
+    raw = json.loads(text)
+    assert (raw["saved_at"], raw["answered"], raw["of"]) == ("2031-03-04T05:06:07+00:00", 2, 5)
+    assert shown == text and copied == [text] and "older" not in said
+    assert load_answers(answers_file(tmp_path, text), m) == {
+        "runs": {R_ID: {"a": "3"}, S_ID: {"a": "no"}}, "cuts": {}}
+    assert "saved_at" not in json.loads(bare)  # with no time given, none is made up
+
+
+@needs_node
+def test_kept_note_does_not_promise_persistence(tmp_path):
+    """A private tab or an app's own viewer forgets what it was given (M38)."""
+    got = run(tmp_path, small(), "return open().byId.kept.textContent;")
+    assert "for now" in got and "private tab" in got and "download them before you close" in got
+    assert "Answers are kept by this browser" not in got
+
+
+@needs_node
+def test_the_page_lets_prose_translate_and_keeps_names_and_fields_untranslated(tmp_path):
+    """Answers are kept by value, so a translated label changes no answer; names and the
+    owner's words stay as they are (H14)."""
+    m = listed(visits=MIXED)
+    page = render_page(m)
+    assert page.splitlines()[1] == '<html lang="en">'
+    assert re.findall(r'<[^>]*translate="no"[^>]*>', page.split("<script")[0]) == [
+        '<textarea id="text" readonly spellcheck="false" translate="no" '
+        'aria-label="Your answers, as text" hidden>']
+    got = run(tmp_path, m, """
+      const p = open();
+      const marked = p.byId.list.all((e) => e.getAttribute("translate") !== null);
+      return [marked.map((e) => [e.tag, e.className, e.getAttribute("translate")]),
+              p.runs().length, p.runs().filter((r) => p.field(r)).length];
+    """)
+    marked, runs, fields = got
+    assert sorted(map(tuple, marked)) == sorted(
+        [("h3", "name", "no")] * runs + [("textarea", "words", "no")] * fields)
+
+
+@needs_node
 def test_each_boundary_has_a_control_or_says_why_not(tmp_path):
     read = """
       const p = open();
@@ -3277,11 +3398,13 @@ def test_each_boundary_has_a_control_or_says_why_not(tmp_path):
     """
     got = run(tmp_path, listed(visits=MIXED), read)
     two, clear = ["Same trip", "A new trip starts here"], "Clear this answer"
-    assert [g[0] for g in got] == [two, two, two, [*two, clear]]
-    assert [g[1] for g in got] == [["Same trip"]] * 3 + [[]]
+    assert [g[0] for g in got] == [[*two, clear]] * 4
+    assert [g[1] for g in got] == [[]] * 4  # a blank is said in words, never pressed
+    for _, _, text in got[:3]:
+        assert "With no answer here, it is one trip" in text
     assert "More than 2 days" in got[3][2] and "2026-05-10 to 2026-05-13" in got[3][2]
     got = run(tmp_path, listed(visits=KNOWN), read)
-    assert [g[0] for g in got] == [two, [], [], []]
+    assert [g[0] for g in got] == [[*two, clear], [], [], []]
     for _, _, text in got[1:]:
         assert "on your profile already" in text and "always starts here" in text
     got = run(tmp_path, listed(OPEN), read)
@@ -3302,18 +3425,21 @@ def test_a_standing_boundary_stores_a_cut_and_the_way_back_and_nothing_else(tmp_
         p.press(b, word);
         out.push([Object.fromEntries(p.storage.held), p.pressed(b)]);
       };
-      step("Same trip"); step("A new trip starts here"); step("Same trip");
-      p.storage.held.clear();
-      p.tell("storage", {});
       out.push([{}, p.pressed(b)]);
+      step("Same trip"); step("A new trip starts here"); step("Same trip");
+      step("Clear this answer");
       p.storage.held.set(key, "cut");   /* another tab, and no event yet */
       step("Same trip");
+      p.storage.held.clear();
+      p.tell("storage", {});
+      out.push([Object.fromEntries(p.storage.held), p.pressed(b)]);
       return out;
     """, key=stored(m, f"cut:{CUT_RQ}")[0])
     (key,) = stored(m, f"cut:{CUT_RQ}")
     same, cut = ["Same trip"], ["A new trip starts here"]
-    assert got == [[{}, same], [{key: "cut"}, cut], [{key: "same"}, same], [{}, same],
-                   [{key: "same"}, same]]
+    # Blank, and pressed only when pressed; Clear is the way back to a true blank.
+    assert got == [[{}, []], [{key: "same"}, same], [{key: "cut"}, cut], [{key: "same"}, same],
+                   [{}, []], [{key: "same"}, same], [{}, []]]
 
 
 @needs_node
@@ -3367,7 +3493,9 @@ def test_the_pages_file_is_what_load_answers_reads(tmp_path):
     """)
     assert load_answers(answers_file(tmp_path, got["text"]), m) == ANSWERED
     raw = json.loads(got["text"])
-    assert list(raw) == ["format", "account", "manifest", "runs", "cuts"]
+    assert list(raw) == ["format", "account", "manifest", "saved_at", "answered", "of", "runs",
+                         "cuts"]
+    assert (raw["saved_at"], raw["answered"], raw["of"]) == ("2026-01-01T00:00:00+00:00", 5, 5)
     assert list(raw["runs"]) == [r.id for r in m.runs]
     assert got["copied"] == [got["text"]] and got["type"] == "application/json"
     assert got["name"] == "trips-answers.json" and got["link"] == "blob:1"
@@ -4827,7 +4955,7 @@ def test_the_file_and_the_page_are_byte_for_byte_what_they_were(tmp_path):
     assert hashlib.sha256(saved).hexdigest() == (
         "7881234d5b02802cd792df1ad7449698698d7fcf428d7f42cd3a0564e8589327")
     assert hashlib.sha256(render_page(m).encode()).hexdigest() == (
-        "58df1f6eaa6d3273b40025b062a778728d7fd1d590693bba59aaf5bac8ed2e25")
+        "3e4817050f66eba2ab2552ef4728f41149f5bfdc2589b6c0f5a9cda074161266")
 
 
 

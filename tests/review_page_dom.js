@@ -59,6 +59,9 @@ class El {
   setAttribute(name, value) {
     this.attrs[name] = String(value);
   }
+  removeAttribute(name) {
+    delete this.attrs[name];
+  }
   getAttribute(name) {
     return name in this.attrs ? this.attrs[name] : null;
   }
@@ -124,8 +127,23 @@ class View {
   }
 }
 
+/* The clock the page reads, stopped at `now`, so that what it saves says one time on every run. */
+const WHEN = "2026-01-01T00:00:00Z";
+function clock(now) {
+  const at = Date.parse(now);
+  return class extends Date {
+    constructor(...args) {
+      if (args.length) super(...args);
+      else super(at);
+    }
+    static now() {
+      return at;
+    }
+  };
+}
+
 /* A page opened with this storage: `null` is a browser that refuses even to name it. */
-function open({ storage = new Storage(), clipboard = "ok", observer = true } = {}) {
+function open({ storage = new Storage(), clipboard = "ok", observer = true, now = WHEN } = {}) {
   const byId = {};
   const order = [];
   const body = html.replace(/<(script|style)[\s\S]*?<\/\1>/g, "");
@@ -197,6 +215,7 @@ function open({ storage = new Storage(), clipboard = "ok", observer = true } = {
       revokeObjectURL: (u) => revoked.push(u),
     },
     setTimeout: (f) => timers.push(f),
+    Date: clock(now),
   };
   vm.createContext(box);
   vm.runInContext(cut("logic"), box);

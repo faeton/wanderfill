@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" translate="no">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
@@ -213,8 +213,8 @@ the gap. This is how many there would be at other gaps.</p>
 <button type="button" id="show">Show the text</button>
 </div>
 <p class="soft">It saves a file named trips-answers.json. Then tell the person who runs the tool
-that it is saved.</p>
-<textarea id="text" readonly spellcheck="false" aria-label="Your answers, as text" hidden></textarea>
+that it is saved. If you download more than once, send the newest file: it has your latest answers.</p>
+<textarea id="text" readonly spellcheck="false" translate="no" aria-label="Your answers, as text" hidden></textarea>
 </div>
 </div>
 
@@ -432,9 +432,21 @@ const Trips = (() => {
     .filter(([, why]) => why)
     .map(([run, why]) => runTitle(data, run) + ": " + why);
 
-  const exportText = (data, store) => JSON.stringify(
-    { format: 1, account: data.account, manifest: data.sha256, ...given(data, store) },
-    null, 1) + "\n";
+  /* A time as the file has it: UTC, to the second, as `datetime.isoformat` writes it. */
+  const instant = (date) => date.toISOString().slice(0, 19) + "+00:00";
+
+  /* With `at`, when it is saved and how many stretches it answers, so that two downloads can
+     be told apart; `read_answers` checks the counts against what is in it. */
+  function exportText(data, store, at) {
+    const saved = {};
+    if (at !== undefined) {
+      const n = counts(data, store);
+      Object.assign(saved, { saved_at: at, answered: n.answered, of: n.runs });
+    }
+    return JSON.stringify(
+      { format: 1, account: data.account, manifest: data.sha256, ...saved, ...given(data, store) },
+      null, 1) + "\n";
+  }
 
   /* -- from answers to trips: the same rules as `group` in trips.py, in the same words */
 
@@ -577,6 +589,18 @@ const Trips = (() => {
   const ONE = "1";
   const SHORT_ONLY = ["brief", "layover?"];
   const oneWillDo = (run) => run.reasons.every((r) => SHORT_ONLY.includes(kindOf(r)));
+
+  /* A quality pressed on a held stretch with no words of the owner's that can be taken: it is
+     in the file, and the stretch holds its trip until there are words, as in `group`. */
+  function waitsForWords(data, store, run) {
+    if (run.status !== "held") return false;
+    const answer = store.get("run:" + idOf(run));
+    const words = store.get("words:" + idOf(run));
+    return /^\d$/.test(answer) && !(words && !wordsProblem(data, words)) &&
+      !(answer === ONE && oneWillDo(run));
+  }
+  const WAITS = "Pressed, and in your answers, but this stretch goes into no trip until you " +
+    "write your own words below.";
 
   function wordsLabel(data, run) {
     const kinds = [...new Set(run.reasons.map(kindOf))];
@@ -789,8 +813,8 @@ const Trips = (() => {
       ": one trip, or does a new trip start here?";
   }
 
-  const STANDING = 'Nothing here suggests a new trip, so it stands at "' + CUT_WORDS.same +
-    '". You can change it.';
+  const STANDING = 'Nothing here suggests a new trip. With no answer here, it is one trip: you ' +
+    'need not press "' + CUT_WORDS.same + '".';
   const STANDS = 'Unless you press "' + CUT_WORDS.cut + '", it is one trip.';
 
   /* What the answers mean, with the site's own words for each quality. */
@@ -960,10 +984,6 @@ const Trips = (() => {
     return edge.suggestions.length ? STANDS : STANDING;
   }
 
-  /* The answer pressed when nothing is stored: "same" where nothing suggests a new trip. */
-  const standingCut = (edge, after) =>
-    edge.suggestions.length || opensAfter(edge, after) ? "" : "same";
-
   function incomplete(data) {
     const { tiles_read: read, tiles_unread: tiles, unread_photos: photos } = data.coverage;
     const rows = data.sources.reduce((sum, s) => sum + s.skipped, 0);
@@ -1105,14 +1125,18 @@ const Trips = (() => {
 
   const refusal = (list) => "Nothing was saved: some words cannot be taken. " + list.join(". ") + ".";
 
+  /* Storage that works now can still be lost: a private tab or an app's own viewer drops it. */
+  const KEPT = "This browser is keeping your answers to this list for now, on this device only. " +
+    "A private tab, or a page opened inside another app, forgets them when it is closed: " +
+    "download them before you close it. Each device keeps its own answers.";
+
   function keptNote(store, before) {
     if (!store.kept()) {
       return "Your answers are not being kept by this browser. Download or copy them before you " +
         "close or reload this page.";
     }
     return (before ? plural(before, "answer") + " you gave on this list before " +
-      (before === 1 ? "is" : "are") + " back. " : "") +
-      "Answers are kept by this browser, for this list only.";
+      (before === 1 ? "is" : "are") + " back. " : "") + KEPT;
   }
 
   const unusedNote = (n) => n
@@ -1126,9 +1150,10 @@ const Trips = (() => {
     idOf, inOf, incomplete, joinable, jumpText, keptNote, leavable, leftOut, marksNothing, openStore,
     outOf, plainText, preview, problemOf, problems, refusal, runTitle, says, sources, takes,
     tripLines, tripsTitle, unusedNote, visitLines, visitsTitle, wordsLabel, wordsProblem,
-    ASK_FIXED, ASK_RUN, NAMED, STANDING, STANDS, answerable, standingCut, standingText, hiddenText, inFocus, inView, isNamed,
+    ASK_FIXED, ASK_RUN, NAMED, STANDING, STANDS, WAITS, answerable, instant, standingText, hiddenText, inFocus, inView, isNamed,
     stretchesOf, tripHead, edgeQuestion, flat, foldText, foundText, howMany,
-    layout, legend, longDay, longSpan, matches, meanings, openIn, openText, regionName, whenText,
+    layout, legend, longDay, longSpan, matches, meanings, openIn, openText, regionName,
+    waitsForWords, whenText,
   };
 })();
 </script>
@@ -1191,34 +1216,41 @@ const Trips = (() => {
     put("said", ""); /* it was about a file without this answer */
   }
 
-  /* One button for each value, and what is pressed when nothing is answered, or "". The
-     qualities are in a grid of their own. */
-  function choices(row, key, values, word, standing) {
+  /* One button for each value, and none pressed until one is: a blank is said in words where
+     it means something, never shown as a press. The qualities are in a grid of their own; a
+     quality that marks nothing says so in its description. `base` names the notes, and `waits`,
+     if given, says whether a press is still waiting for words (`waitsForWords`). */
+  function choices(row, key, values, word, base, waits) {
+    const waitsId = base + "-waits";
     const buttons = values.map((v) => [v, button("", word(v), () => {
-      if (v === standing) {
-        store.pullOne(key);
-        if (!store.get(key)) {
-          drawAll();
-          return; /* it stands there already, and nothing is stored of that */
-        }
-      }
       answered(key, v);
+      if (waits && waits()) put("said", Trips.WAITS);
     })]);
-    redraw.push(() => {
-      const now = store.get(key) || standing;
-      for (const [v, b] of buttons) b.setAttribute("aria-pressed", String(v === now));
-    });
     const quals = el("div", "quals");
     if (values.some((v) => /^\d$/.test(v))) row.append(quals);
+    const notes = new Map(); /* the description of a button, by its value */
     for (const [v, b] of buttons) {
       const box = el("span", /^\d$/.test(v) ? "choice" : "");
       box.append(b);
       if (/^\d$/.test(v) && Trips.marksNothing(data, v)) {
-        box.append(el("span", "soft", " " + Trips.MARKS_NOTHING));
+        const note = el("span", "soft", " " + Trips.MARKS_NOTHING);
+        note.setAttribute("id", base + "-q" + v);
+        notes.set(v, note.getAttribute("id"));
+        box.append(note);
       }
       (/^\d$/.test(v) ? quals : row).append(box);
     }
-    if (!standing) row.append(button("clear", "Clear this answer", () => answered(key, "")));
+    redraw.push(() => {
+      const now = store.get(key);
+      const waiting = Boolean(waits && waits());
+      for (const [v, b] of buttons) {
+        b.setAttribute("aria-pressed", String(v === now));
+        const ids = [notes.get(v), waiting && v === now ? waitsId : ""].filter(Boolean);
+        if (ids.length) b.setAttribute("aria-describedby", ids.join(" "));
+        else if (b.getAttribute("aria-describedby") !== null) b.removeAttribute("aria-describedby");
+      }
+    });
+    row.append(button("clear", "Clear this answer", () => answered(key, "")));
   }
 
   function drawRun(run, n) {
@@ -1229,6 +1261,7 @@ const Trips = (() => {
     const name = el("h3", "name", Trips.regionName(data, run));
     name.setAttribute("id", "name-" + n);
     name.setAttribute("dir", "auto");
+    name.setAttribute("translate", "no"); /* a name, as the site has it */
     const when = el("p", "when", Trips.whenText(run));
     when.setAttribute("id", "when-" + n);
     box.append(name, when);
@@ -1254,10 +1287,17 @@ const Trips = (() => {
     if (values.length) {
       const ask = el("p", "ask", Trips.answerable(run) ? Trips.ASK_RUN : Trips.ASK_FIXED);
       box.append(ask);
-      choices(row, "run:" + id, values, (v) => Trips.answerWord(data, v), "");
+      choices(row, "run:" + id, values, (v) => Trips.answerWord(data, v), "run-" + n,
+        () => Trips.waitsForWords(data, store, run));
     }
     box.append(row);
-    if (run.status === "held") drawWords(box, run, n);
+    if (run.status === "held") {
+      const waits = el("p", "waits warn", Trips.WAITS);
+      waits.setAttribute("id", "run-" + n + "-waits");
+      redraw.push(() => { waits.hidden = !Trips.waitsForWords(data, store, run); });
+      box.append(waits);
+      drawWords(box, run, n);
+    }
 
     /* The rest of what is known of it, closed. */
     const more = el("details", "more");
@@ -1315,6 +1355,7 @@ const Trips = (() => {
     field.setAttribute("rows", "2");
     field.setAttribute("dir", "auto");
     field.setAttribute("autocomplete", "off");
+    field.setAttribute("translate", "no"); /* the owner's words, as typed */
     field.setAttribute("aria-describedby", "problem-" + n);
     problem.setAttribute("id", "problem-" + n);
     field.addEventListener("input", () => answered(key, field.value));
@@ -1328,7 +1369,7 @@ const Trips = (() => {
     box.append(label, field, problem);
   }
 
-  function drawEdge(edge, prior, after) {
+  function drawEdge(edge, prior, after, n) {
     const box = el("div", "between");
     if (!edge.forced) box.append(el("p", "ask", Trips.edgeQuestion(data, prior, after)));
     const notes = Trips.edgeNotes(data, edge, after);
@@ -1341,7 +1382,7 @@ const Trips = (() => {
       Trips.runTitle(data, after));
     if (!edge.forced) {
       choices(row, "cut:" + Trips.cutOf(edge), Object.keys(Trips.CUT_WORDS),
-        (v) => Trips.CUT_WORDS[v], Trips.standingCut(edge, after));
+        (v) => Trips.CUT_WORDS[v], "edge-" + n);
     }
     box.append(row);
     edges.push([box, edge, prior, after]);
@@ -1351,7 +1392,8 @@ const Trips = (() => {
   function drawItem(item) {
     if ("run" in item) return drawRun(data.runs[item.run], item.run);
     if ("edge" in item) {
-      return drawEdge(data.boundaries[item.edge], data.runs[item.edge], data.runs[item.edge + 1]);
+      return drawEdge(data.boundaries[item.edge], data.runs[item.edge], data.runs[item.edge + 1],
+        item.edge);
     }
     if ("gap" in item) return el("p", "hidden-runs soft", Trips.hiddenText(item.gap));
     if (item.trip) {
@@ -1428,7 +1470,8 @@ const Trips = (() => {
     put("unused", Trips.unusedNote(store.unused()));
     $("unused").hidden = !store.unused();
     if (!$("text").hidden) {
-      $("text").value = Trips.problems(data, store).length ? "" : Trips.exportText(data, store);
+      $("text").value = Trips.problems(data, store).length ? ""
+        : Trips.exportText(data, store, Trips.instant(new Date()));
     }
   }
 
@@ -1437,10 +1480,12 @@ const Trips = (() => {
     drawAll();
   }
 
-  /* The text, and what is said of that text whatever is answered after it was taken. */
-  const exported = () => ({
-    text: Trips.exportText(data, store),
+  /* The text, saved at `at`, and what is said of that text whatever is answered after it was
+     taken. */
+  const exported = (at) => ({
+    text: Trips.exportText(data, store, at),
     note: Trips.exportNote(data, store),
+    at,
   });
 
   /* What is shown is what is exported: another tab's answers are drawn before they go out. While
@@ -1448,7 +1493,7 @@ const Trips = (() => {
   function ready() {
     refresh();
     const list = Trips.problems(data, store);
-    if (!list.length) return exported();
+    if (!list.length) return exported(Trips.instant(new Date()));
     put("said", Trips.refusal(list));
     return null;
   }
@@ -1490,7 +1535,7 @@ const Trips = (() => {
       return;
     }
     say("Copied. Paste it into a file named " + Trips.FILE + ".", out.note + (
-      exported().text === out.text && !Trips.problems(data, store).length ? "" :
+      exported(out.at).text === out.text && !Trips.problems(data, store).length ? "" :
         " It is older than this page: the answers have changed, so copy them again."));
   }
 
