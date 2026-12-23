@@ -246,7 +246,8 @@ owner picks where; do not pick it for them, and do not propose a place.
 
 ### Asking in the conversation
 
-Only when the owner asks to answer in the conversation instead of on the page. What the
+When the owner asks to answer in the conversation instead of on the page, or for the few
+questions that may go as a questionnaire (above). What the
 page does, a conversation can do, on the same terms. These hold for trips and for series
 alike.
 

@@ -67,8 +67,8 @@ command here writes to the profile:
    incomplete, wants it, for the answers are to what was shown: then `series plan
    --incomplete-ok`, which the plan records and `show`, `check` and `apply` print.
 2. **Open the page for the owner** (`open <review>.html`) and wait for the
-   `series-answers.json` it downloads; do not restate the items in chat. Only if they
-   ask to answer in the conversation: `wanderfill series ask LIST [--series ID]
+   `series-answers.json` it downloads; do not restate the items in chat. Only for a few items,
+   or if they ask to answer in the conversation: `wanderfill series ask LIST [--series ID]
    [--answers FILE]` prints the items that take an answer with what the page shows of
    each; write each reply with `wanderfill series answer LIST ANSWERS --said "<their
    reply, verbatim>" --item SERIES:ITEM=y|n|q`. Never fill an answer in, edit the list,

@@ -75,6 +75,7 @@ cannot be read, stop the dependent action and report it.
 | Evidence, photo origin or grading (§6a) | [evidence](docs/agents/evidence.md), sources and API |
 | Share cards, history, bio (§6b–6d) | [reports and bio](docs/agents/reports-and-bio.md), sources and API; evidence for photos, applying for bio writes |
 | Where to go next: trips still to come (§6e) | [planning](docs/agents/planning.md), sources and API |
+| Most Traveled People, `wanderfill mtp` (§6f) | [MTP](docs/agents/mtp.md), sources and API |
 | Plan files, applying, verification, recovery, scripts (§7–9) | [applying](docs/agents/applying.md) and the relevant command guide |
 | Code changes, tests, architecture (§10) | [development](docs/agents/development.md) and guides for the behavior being changed |
 
@@ -243,6 +244,13 @@ read live, read-only, with unread tiles said. Never for a day that is over or a
 gap. A suggestion is never a source: after the trip ask only what the photos
 show, never raise a planned place, and keep plans out of `review/`, `ask`,
 `answer` and `named`.
+
+## 6f. Most Traveled People
+
+Follow [MTP](docs/agents/mtp.md). A second public, ranked profile, under the same
+rules, with its own session credential and its own approval for each list. Only a
+NomadMania region lying inside one MTP region, or an exact name, carries over;
+the rest is the owner's to say. Nothing there can be undone by a command.
 
 ## 7. The plan-then-apply protocol
 

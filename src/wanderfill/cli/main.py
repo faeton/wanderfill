@@ -50,6 +50,7 @@ from .. import __version__
 from ..api.errors import PlanInvalid, WanderfillError
 from .account import add_state_share, add_whoami_export
 from .common import _CLIENTS, _shown
+from .mtp import add_mtp
 from .plans import add_apply, add_show_check
 from .profile import add_profile
 from .reports import add_reports
@@ -86,6 +87,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_profile(sub)
     add_undo(sub)
     add_apply(sub)
+    add_mtp(sub)
 
     return p
 

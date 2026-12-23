@@ -470,6 +470,33 @@ previews first, sends once with `--confirm --expect HASH`, and reads the setting
 field by field. The server keeps one bio, not a merge: two devices that save at once
 lose one of the two, so read, change your own key, save, and read again.
 
+## Carrying it to Most Traveled People
+
+`wanderfill mtp` marks on your [mtp.travel](https://mtp.travel) profile what follows from
+your NomadMania one. MTP is a separate site with its own regions, and like NomadMania it is
+public, ranked and unaffiliated with this project; the risks above apply to it too.
+
+```bash
+wanderfill mtp whoami                                   # which MTP account
+wanderfill mtp crosswalk --out crosswalk.json           # both maps, by polygon: slow, once
+wanderfill mtp plan --list locations --crosswalk crosswalk.json --plan plan-mtp.json
+wanderfill mtp plan --list whss --plan plan-mtp-whss.json     # or capitalCities, uncountries
+wanderfill mtp apply plan-mtp.json                      # a dry run; --confirm sends it
+```
+
+It needs `MTP_SESSION` beside `NM_TOKEN` in your `.env`: the value of the cookie
+`__Secure-better-auth.session_token` on mtp.travel, from the browser's storage inspector. It
+is a credential, and lasts about a week.
+
+A region carries over only when at least 97% of the NomadMania region's land lies inside one
+MTP region; the rest allows for borders the two maps draw differently. MTP then marks that
+region's UN country, TCC and ISO entries by itself. A region that straddles several is counted as open and is
+left to you, and so is a site or a capital whose name differs between the two (`--also
+NM_ID=MTP_ID` adds the one you matched). MTP keeps no dates and no trips. A check shows on your
+public activity feed, and **no command here takes one off**: on MTP, unchecking a country
+unchecks its regions, so that is yours to do on the site. What the site's requests look like
+is in [`docs/mtp-api.md`](docs/mtp-api.md).
+
 ## Answering travel-history questions
 
 The same history answers questions other people ask you. A UK visa form wants

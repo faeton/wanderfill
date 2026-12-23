@@ -40,7 +40,7 @@ sources/ ──► geo/ ──► plan/{model,segment,series,trips} ──► PL
 
 Left to right, and the invariant is structural rather than a convention:
 **nothing left of the plan file writes, and `plan/apply.py` computes nothing.**
-`api/` is the only module that speaks to NomadMania.
+`api/` is the only module that speaks to NomadMania, and `mtp/` to mtp.travel.
 
 | module | holds |
 |---|---|
@@ -59,6 +59,8 @@ Left to right, and the invariant is structural rather than a convention:
 | `geo/tiles.py` | gzip sniffing, polygons, the series harvest, and which tiles `failed` |
 | `grade.py` | is-this-coordinate-a-visit, by speed and time spread, a repeated coordinate counted once |
 | `evidence.py` | read-only. `plan/trips.py` and `plan/trip_list.py` import it for the grade of a run; `plan/apply.py` and `api/` do not |
+| `mtp/` | mtp.travel: its client, map tiles, the polygon crosswalk and the name match. Imports `api/transport.py`; nothing for NomadMania imports it |
+| `cli/mtp.py` | the `mtp` commands, their plan form, journal and read-back |
 | `share.py` | a read-only leaf; nothing in the write path imports it |
 | `bio.py` | the wanderfill marker in the bio: parse, render, its escaping. Pure |
 | `api/cache.py` | the slow-link cache for `history`, `evidence` and `share` only |

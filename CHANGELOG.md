@@ -3,6 +3,28 @@
 What changed for somebody driving a profile with this package. The commit
 history has the rest.
 
+## 2026-12-22
+
+- **`wanderfill mtp`: your record on Most Traveled People.** Marks there the regions, UN
+  countries, World Heritage Sites and capitals that follow from your NomadMania profile, by
+  polygon and by exact name, through a plan of its own. What does not follow is left to you.
+- **A plan from an incomplete list is refused** unless you say `--incomplete-ok`. The plan
+  records it, and `show`, `check` and `apply` say `INCOMPLETE LIST`.
+- **An answers file says when the page saved it** and how many questions it answers;
+  `trips plan` and `series plan` print that, with what is still open. The review pages
+  preselect no answer, have "Clear this answer", read better with a screen reader, and keep
+  place names out of the browser's translation.
+- **More than one camera model is said.** A second phone on your Apple ID counts as your
+  camera, and nothing in the library tells it apart, so `trips review`, `series review` and
+  `evidence` list the models when there are two or more. Every exhibit of `evidence` names
+  its origin and camera; a fresh AirDrop is called one.
+- `export` stops when the list of what is marked could not be read, where it used to save a
+  profile with nothing marked. A refusal over an open journal entry gives both lines that can
+  close it, and what each does. The no-token message no longer puts the token on a command line.
+- **For agents:** `AGENTS.md` is now the safety rules and an index, and the procedures are
+  guides in `docs/agents/`. Answers are given on the review page; a conversation is for when
+  you ask for one. An agent may propose places for a trip still to come, never for a past one.
+
 ## 2026-12-08
 
 - **A photo AirDropped as it was taken counts as yours.** AirDrop starts only within a
