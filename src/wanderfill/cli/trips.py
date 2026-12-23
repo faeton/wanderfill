@@ -189,10 +189,11 @@ def _trips_review(args) -> int:
     paths = _write_pair(Path(args.out), "trips", trip_list, render_page(trip_list))
     _print_trips(trip_list)
     _print_paths(paths)
-    print("\nNothing was sent. Answer it yourself: in a conversation, where `trips ask` prints "
-          "the questions and `trips answer` keeps your replies, or on the page. Then")
+    print("\nNothing was sent. Answer it yourself on the page: open it in a browser, and it "
+          "downloads trips-answers.json. (Or in a conversation, if you ask for it: `trips ask` "
+          "prints the questions and `trips answer` keeps your replies.) Then")
     if str(paths[1]).isprintable():
-        print(f"  wanderfill trips ask {shlex.quote(str(paths[1]))}")
+        print(f"  open {shlex.quote(str(paths[0]))}")
         print(f"  wanderfill trips plan {shlex.quote(str(paths[1]))} trips-answers.json")
     else:
         print("run `trips plan` on the list and the answers. The command cannot be shown here, "

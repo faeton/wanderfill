@@ -119,8 +119,9 @@ def _series_review(args) -> int:
     paths = _write_pair(Path(args.out), "review", manifest, render_page(manifest))
     _print_review(manifest, sum(s.kind == "ground" and s.use != "none" for s in shots))
     _print_paths(paths)
-    print("\nNothing was sent. Answer it yourself: in a conversation, where `series ask` prints "
-          "the questions and `series answer` keeps your replies, or on the page.")
+    print("\nNothing was sent. Answer it yourself on the page: open it in a browser, and it "
+          "downloads series-answers.json. (Or in a conversation, if you ask for it: `series ask` "
+          "prints the questions and `series answer` keeps your replies.)")
     return 3 if unread else 0
 
 

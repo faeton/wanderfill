@@ -174,10 +174,11 @@ reuse them. Every write goes the same way: a review, your answers, a plan, `show
 
 This is optional. An agent runs the commands, asks you the questions the reviews
 raise, and records your replies word for word. [`AGENTS.md`](AGENTS.md)
-(symlinked as `CLAUDE.md`) is its standing orders: how to get the token without
-touching a password, which state to read before planning, each API trap tied to
-the call that causes it, when to stop and ask, and what to do after getting it
-wrong. Its section 0a is a script for the first session with a new person.
+(symlinked as `CLAUDE.md`) holds its safety rules and a task index. Detailed
+procedures live in [`docs/agents/`](docs/agents/); the agent must read the
+relevant guides before acting. They cover authentication, live state, API traps,
+owner approval and recovery. The [onboarding guide](docs/agents/onboarding.md)
+walks through the first session with a new person.
 
 **Where it runs.** On the Mac that holds your Photos library, in this clone,
 with a shell: Claude Code (in a terminal, the desktop app or an IDE) or the Codex
@@ -753,8 +754,8 @@ wanderfill trips plan review/trips/trips-<hash>.json trips-answers.json
 wanderfill show -v plan-trips.json && wanderfill check plan-trips.json
 ```
 
-You answer in a conversation, with an agent asking (see `AGENTS.md`), or on the page in a
-browser. Both make an answers file of one form; the page saves a whole file and reads
+You answer on the page in a browser, which an agent opens for you (see `AGENTS.md`), or,
+if you ask for it, in a conversation with the agent asking. Both make an answers file of one form; the page saves a whole file and reads
 none, so keep the two apart. **`ask`** prints what still
 takes an answer, grouped by the trip it would be in, with what the page shows of each stay;
 `--answers FILE` leaves out what is answered, and `--json` is the same for a program. It
@@ -997,7 +998,7 @@ anything; on the original run, that gate stopped the Airports rule at 25% recall
 on its own. That 25% was measured with one point per city per day; distance from each
 photo, below, can do better. Both are recall, not precision.
 
-### Answering, in a conversation or on a page
+### Answering, on a page or in a conversation
 
 `wanderfill series` turns photos into questions, and your answers into plans. It
 sends nothing to the profile.

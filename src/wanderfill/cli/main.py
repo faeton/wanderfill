@@ -8,11 +8,11 @@ The command set encodes the safety model rather than merely documenting it:
     evidence   index the photo library against what you claim — for verification
     sweep      show what each trip-segmentation setting produces
     plan       write a plan file. Never touches the server's state.
-    series     series items near your photos, to answer in a conversation (ask,
-               answer) or on a page; a plan from the answers, one series each; or a
+    series     series items near your photos, to answer on a page (or in a
+               conversation: ask, answer); a plan from the answers, one series each; or a
                plan for one item you name yourself
-    trips      stays your photos show, to answer in a conversation (ask, answer) or
-               on a page; a plan of trips from the answers
+    trips      stays your photos show, to answer on a page (or in a conversation:
+               ask, answer); a plan of trips from the answers
     show       print a plan for a human to read
     apply      execute a plan file, and only a plan file
     share      draw your UN / ATLAS / NM numbers as an image. Reads only.
