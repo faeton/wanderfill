@@ -56,7 +56,7 @@ from ..api.errors import (
 )
 from ..geo.tiles import SeriesPoint, haversine_km, neighbourhood
 from ..sources.photos_app import ORIGINS, Origin, PhotoAsset
-from .manifest import Stored, check_answers_header, fill_page
+from .manifest import Stored, check_answers_header, check_saved, fill_page
 from .manifest import canonical as _canonical
 from .manifest import date as _date
 from .manifest import fields as _fields
@@ -1100,6 +1100,7 @@ def read_answers_said(
         if "via" in raw and raw["via"] not in ("page", "chat"):
             raise ValueError(f"via must be page or chat, not {_r(raw['via'])}")
         _said_rows(raw.get("said", []), known)
+        check_saved(raw, len(out), len(manifest.candidates))
     except ValueError as exc:
         raise PlanInvalid(f"{path}: {exc}") from None
     said: dict[tuple[int, int], list[str]] = {}

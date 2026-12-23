@@ -12,6 +12,7 @@ import datetime as dt
 import hashlib
 import json
 import math
+import re
 from collections.abc import Mapping, Sequence
 from importlib.resources import files
 from pathlib import Path
@@ -171,6 +172,52 @@ def fill_page(template: str, data: object) -> str:
     return before + escape_data(data) + after
 
 
+# What a page puts in the file it gives out, beside the answers: when it was saved, and how
+# many of the list's questions it answers. Together or not at all; a file written in a
+# conversation has none, and one changed by `answer` loses them (`trip_ask._update`).
+SAVED = ("saved_at", "answered", "of")
+# The page's own spelling of the time: UTC, to the second, as `datetime.isoformat` has it.
+_SAVED_AT = re.compile(r"[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])"
+                       r"T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\+00:00")
+
+
+def check_saved(raw: Mapping, answered: int, of: int) -> None:
+    """The page's ``saved_at``, ``answered`` and ``of``, if the file has them: or
+    :class:`ValueError`. ``answered`` and ``of`` are what the file answers and what the list
+    asks, so the counts the file carries are true of it.
+    """
+    given = [name for name in SAVED if name in raw]
+    if not given:
+        return
+    if len(given) != len(SAVED):
+        raise ValueError("saved_at, answered and of come together, and this file has only "
+                         + ", ".join(given))
+    at = raw["saved_at"]
+    if not isinstance(at, str) or not _SAVED_AT.fullmatch(at):
+        raise ValueError("saved_at must be a time as the page writes it, such as "
+                         f"2026-01-01T00:00:00+00:00, not {_r(at)}")
+    if type(raw["answered"]) is not int or raw["answered"] != answered:
+        raise ValueError(f"answered says {_r(raw['answered'])}, and {answered} are answered in "
+                         "it: it was changed after the page saved it")
+    if type(raw["of"]) is not int or raw["of"] != of:
+        raise ValueError(f"of says {_r(raw['of'])}, and this list asks {of}: it was changed "
+                         "after the page saved it")
+
+
+def saved_of(path: str | Path, sha256: str, *, limit: int) -> tuple[str, int, int] | None:
+    """``(saved_at, answered, of)`` of the answers file whose bytes have ``sha256``, as a
+    reader has checked them, or ``None`` where it has none. Read again only to be said: a
+    file that is not those bytes now is refused, and nothing is guessed of it.
+    """
+    data = read_bytes(path, "answers file", limit=limit)
+    if hashlib.sha256(data).hexdigest() != sha256:
+        raise PlanInvalid(f"{path} changed while it was read; run it again")
+    raw = json_of(data, path, "answers file")
+    if not isinstance(raw, Mapping) or "saved_at" not in raw:
+        return None
+    return raw["saved_at"], raw["answered"], raw["of"]
+
+
 def check_answers_header(
     raw: object, body: Sequence[str], listed: Stored, *, answers_format: int
 ) -> None:
@@ -180,7 +227,8 @@ def check_answers_header(
     file is in the format this reads, for the account of ``listed``, and to ``listed`` by
     its hash, which is taken last: a whole list is hashed for it.
     """
-    fields(raw, ("format", "account", "manifest", *body), "the answers file", ("via", "said"))
+    fields(raw, ("format", "account", "manifest", *body), "the answers file",
+           ("via", "said", *SAVED))
     if type(raw["format"]) is not int or raw["format"] != answers_format:
         raise ValueError(f"format {_r(raw['format'])} is not {answers_format}, "
                          "the one this reads")

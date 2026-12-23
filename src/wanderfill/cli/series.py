@@ -185,6 +185,7 @@ def _print_review(m, ground: int) -> None:
 def cmd_series_plan(args) -> int:
     """The plan for one series, from a list and its answers. Writes one file, or none."""
     from ..plan.review import (
+        MAX_ANSWERS_BYTES,
         Manifest,
         plan_for_series,
         read_answers_said,
@@ -195,6 +196,7 @@ def cmd_series_plan(args) -> int:
     path = _new_plan_path(args, f"plan-series-{args.series}.json")
     manifest = Manifest.load(args.manifest)
     answers, sha256, said = read_answers_said(args.answers, manifest)
+    common.say_saved(args.answers, sha256, limit=MAX_ANSWERS_BYTES, one="item", many="items")
     c = common._client(args)
     plan = plan_for_series(manifest, answers, args.series, c, answers_sha256=sha256,
                            said=said, incomplete_ok=args.incomplete_ok)

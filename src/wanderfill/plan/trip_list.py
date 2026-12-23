@@ -31,6 +31,7 @@ from .manifest import (
     Stored,
     canonical,
     check_answers_header,
+    check_saved,
     date,
     fill_page,
     json_of,
@@ -943,6 +944,8 @@ def read_answers(path: str | Path, trip_list: TripList) -> tuple[Answers, str]:
             raise ValueError(f"via must be one of {', '.join(VIA)}, not {_r(raw['via'])}")
         said = _said_of(raw.get("said", []), {r.id for r in trip_list.runs},
                         {b.id for b in trip_list.boundaries})
+        check_saved(raw, sum("a" in row for row in raw["runs"].values()),
+                    sum(bool(_TAKES[r.status]) for r in runs_in))
     except ValueError as exc:
         raise PlanInvalid(f"{path}: {exc}") from None
     out: Answers = {"runs": runs, "cuts": cuts}

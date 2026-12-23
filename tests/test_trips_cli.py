@@ -2322,3 +2322,74 @@ def test_both_reviews_start_from_one_reading_of_the_library():
                   if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
         assert "_graded" in called, module
         assert not called & {"_photo_library", "_print_glasses", "grade_by_origin"}, module
+
+
+# -- when the page saved the answers (docs/ux/issues.md H16)
+
+
+def stamped(path, saved_at="2031-06-01T09:30:00+00:00", **counts):
+    """The answers file at ``path``, as a page saves it: with its time and its counts, which
+    are the file's own unless given."""
+    raw = json.loads(Path(path).read_text("utf-8"))
+    raw["saved_at"] = saved_at
+    raw["answered"] = counts.get("answered", sum("a" in row for row in raw["runs"].values()))
+    raw["of"] = counts.get("of", 6)
+    Path(path).write_text(json.dumps(raw), encoding="utf-8")
+    return path
+
+
+def test_trips_plan_says_when_the_page_saved_the_answers_and_how_many(site, capsys):
+    m, path = listed()
+    assert sum(bool(r.status not in ("there", "home")) for r in m.runs) == 6
+    stamped(answer(m))
+    capsys.readouterr()
+    assert run_cli("trips", "plan", path, "trips-answers.json") == 0
+    out = capsys.readouterr().out
+    assert ("The page saved these answers at 2031-06-01T09:30:00+00:00: 5 of 6 stretches "
+            "answered.") in out
+    assert "1 stretch has no answer in this file" in out and "take the newest file" in out
+    # The plan is what the same answers with no time make.
+    assert run_cli("trips", "plan", path, answer(m, path="plain.json"), "--plan", "b.json") == 0
+    out = capsys.readouterr().out
+    assert "The page saved" not in out and "no answer in this file" not in out
+    assert rows(Plan.load("b.json")) == rows(Plan.load("plan-trips.json"))
+
+
+@pytest.mark.parametrize("change, says", [
+    ({"answered": 4}, "answered says 4, and 5 are answered in it"),
+    ({"of": 7}, "of says 7, and this list asks 6"),
+    ({"saved_at": "2031-06-01T09:30:00Z"}, "saved_at must be a time as the page writes it"),
+    ({"saved_at": "2031-13-01T09:30:00+00:00"}, "saved_at must be a time as the page writes it"),
+    ({"saved_at": None}, "saved_at must be a time as the page writes it"),
+    ({"answered": "5"}, "answered says '5'"),
+])
+def test_an_answers_file_whose_counts_are_not_its_own_is_refused(site, capsys, change, says):
+    m, path = listed()
+    raw = json.loads(Path(stamped(answer(m))).read_text("utf-8")) | change
+    Path("trips-answers.json").write_text(json.dumps(raw), encoding="utf-8")
+    capsys.readouterr()
+    assert run_cli("trips", "plan", path, "trips-answers.json") == 1
+    assert says in capsys.readouterr().err and not Path("plan-trips.json").exists()
+
+
+@pytest.mark.parametrize("missing", ["saved_at", "answered", "of"])
+def test_the_pages_time_and_counts_come_together(site, capsys, missing):
+    m, path = listed()
+    raw = json.loads(Path(stamped(answer(m))).read_text("utf-8"))
+    del raw[missing]
+    Path("trips-answers.json").write_text(json.dumps(raw), encoding="utf-8")
+    capsys.readouterr()
+    assert run_cli("trips", "plan", path, "trips-answers.json") == 1
+    assert "saved_at, answered and of come together" in capsys.readouterr().err
+
+
+def test_an_answer_in_conversation_takes_the_pages_time_and_counts_out(site, capsys):
+    """They were true of what the page saved; with one more answer they are not."""
+    m, path = listed()
+    stamped(answer(m, {1: "3"}), answered=1)
+    home = next(r for r in m.runs if r.region == HOME)
+    assert run_cli("trips", "answer", path, "trips-answers.json", "--said", "4",
+                   "--run", f"{home.id}=no") == 0
+    raw = json.loads(Path("trips-answers.json").read_text("utf-8"))
+    assert not {"saved_at", "answered", "of"} & set(raw)
+    assert load_answers("trips-answers.json", m)["runs"][home.id] == {"a": "no"}

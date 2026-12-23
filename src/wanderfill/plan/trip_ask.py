@@ -19,6 +19,7 @@ from pathlib import Path
 
 from ..api.client import MARKS_REGION_FROM, QUALITY
 from ..api.errors import PlanInvalid
+from .manifest import SAVED
 from .model import _r
 from .trip_list import (
     _TAKES,
@@ -242,6 +243,8 @@ def _update(p: Path, empty: dict, change, check):
     else:
         raw = json.loads(json.dumps(empty))
     change(raw)
+    for key in SAVED:  # what the page said of the file is not true of it now
+        raw.pop(key, None)
     try:
         fd, name = tempfile.mkstemp(dir=p.parent, prefix=f".{p.name}.", suffix=".draft")
     except OSError as exc:

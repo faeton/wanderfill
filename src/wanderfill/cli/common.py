@@ -322,6 +322,27 @@ def _n(n: int, one: str) -> str:
     return f"{n} {one}" + ("" if n == 1 else "s")
 
 
+def say_saved(path, sha256: str, *, limit: int, one: str, many: str) -> None:
+    """When the page saved the answers file a plan is made from, and how much it answers, if
+    the page said so in it: a later download can answer more, or otherwise."""
+    from ..plan.manifest import saved_of
+
+    saved = saved_of(path, sha256, limit=limit)
+    if saved is None:
+        return
+    at, answered, of = saved
+
+    def word(n: int) -> str:
+        return one if n == 1 else many
+
+    print(f"The page saved these answers at {at}: {answered} of {of} {word(of)} answered.")
+    if answered < of:
+        left = of - answered
+        print(f"{left} {word(left)} {'has' if left == 1 else 'have'} no answer in this file. If "
+              "the owner downloaded the answers more than once, take the newest file: an answer "
+              "given after a download is not in an earlier one.")
+
+
 def _net_flags(parser) -> None:
     """``--refresh`` and ``--verbose`` for the commands that may read from the cache."""
     parser.add_argument("--refresh", action="store_true",
