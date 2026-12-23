@@ -1034,6 +1034,18 @@ def test_open_entries_reads_each_directory_once_and_skips_missing_ones(tmp_path)
     assert not (tmp_path / "none").exists()
 
 
+def test_a_journal_that_links_to_nothing_is_refused_not_read_as_empty(tmp_path):
+    """A dangling link read as an empty journal hid whatever the file it named held open."""
+    from wanderfill.plan.apply import open_entries
+
+    (tmp_path / "journal-7-aaaaaaaaaaaa.ndjson").symlink_to(tmp_path / "gone.ndjson")
+    with pytest.raises(DriftError, match=r"journal-7-aaaaaaaaaaaa\.ndjson cannot be read"):
+        open_entries([tmp_path], 7)
+    exc, sent = _apply(tmp_path)
+    assert isinstance(exc, DriftError) and "cannot be read" in str(exc)
+    assert sent == ACCOUNT_READ, "nothing but the account read is sent"
+
+
 def test_a_second_apply_is_refused_while_the_first_holds_the_lock(monkeypatch, tmp_path, capsys):
     """Both read the journal before either had written to it, so both sent the plan."""
     from wanderfill.plan.apply import account_lock, apply_plan
