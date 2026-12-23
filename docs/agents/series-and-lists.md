@@ -114,8 +114,10 @@ to a place you named is not that (rule 7). The name has to match the catalogue l
 for letter. When it does not, do not go looking in the catalogue for what they may have
 meant: ask them for the exact name.
 
-Never print or read out items that no photo is near, not even the nearest, and not
-from `client.series()` either. The page names one kind of them, the ticked airports
+In a review, and in any question about where the owner has been, never print or read
+out items that no photo is near, not even the nearest, and not from `client.series()`
+either. Listing what is near a trip still to come is planning (§6e), and nothing
+from it comes back here. The page names one kind of them, the ticked airports
 with no photo near, so that its airports are not taken for all of them; the terminal
 says only how many, and you read out no more than it does.
 

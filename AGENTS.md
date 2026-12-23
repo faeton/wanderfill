@@ -48,6 +48,9 @@ For profile work, authenticate with `.venv/bin/wanderfill whoami` first.
    independently remember, and treat "I don't know" as a final answer. **A yes
    to a corridor you drew is still your interpolation** — it has a human
    signature on it, which is worse than none, because now it looks sourced.
+   This rule is about the record: a day that is over, a gap in the photos, a stay
+   being answered. Where to go *next* is another matter, and there the agent does
+   propose (§6e). The two never meet.
 
 Rules 6 and 7 exist because 1–5 were all followed and the writes were still
 wrong. A plan file, a human yes and a no-delete policy do not stop you from
@@ -71,7 +74,8 @@ cannot be read, stop the dependent action and report it.
 | Series, DARE, KYE, TCC, country scores (§6) | [series and lists](docs/agents/series-and-lists.md), sources and API, evidence; trips' conversation rules; applying before writes |
 | Evidence, photo origin or grading (§6a) | [evidence](docs/agents/evidence.md), sources and API |
 | Share cards, history, bio (§6b–6d) | [reports and bio](docs/agents/reports-and-bio.md), sources and API; evidence for photos, applying for bio writes |
-| Planning, applying, verification, recovery, scripts (§7–9) | [applying](docs/agents/applying.md) and the relevant command guide |
+| Where to go next: trips still to come (§6e) | [planning](docs/agents/planning.md), sources and API |
+| Plan files, applying, verification, recovery, scripts (§7–9) | [applying](docs/agents/applying.md) and the relevant command guide |
 | Code changes, tests, architecture (§10) | [development](docs/agents/development.md) and guides for the behavior being changed |
 
 The original section numbers remain in the guides and the summaries below,
@@ -230,6 +234,15 @@ credential in the marker. Show `bio set`'s preview, get approval, and confirm
 with its `--expect HASH`; preview again after drift. Preserve surrounding text,
 refuse malformed markers, and read back. Never handcraft a settings request:
 saving the bio must also preserve the avatar.
+
+## 6e. Trips to come
+
+Follow [planning](docs/agents/planning.md). This is the one place the agent
+proposes: unmarked regions and series items near a place or route still ahead,
+read live, read-only, with unread tiles said. Never for a day that is over or a
+gap. A suggestion is never a source: after the trip ask only what the photos
+show, never raise a planned place, and keep plans out of `review/`, `ask`,
+`answer` and `named`.
 
 ## 7. The plan-then-apply protocol
 

@@ -98,7 +98,10 @@ what the next step is when you stop.
    - **a proof dossier** for verification: `evidence`, §6a, read-only;
    - **travel history** for a visa form, ESTA or a tax year: `history`, §6c,
      read-only;
-   - **a card of their numbers:** `share`, §6b, read-only.
+   - **a card of their numbers:** `share`, §6b, read-only;
+   - **where to go next:** regions not marked and series items near a place or a
+     route they are going to, §6e, read-only. No command yet: the agent reads the
+     catalogue, the tiles and the profile itself.
 
    For the reviews, `evidence` and `history`, the dates are theirs to choose. For
    a first review, suggest a short window they remember well, so that there are

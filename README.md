@@ -1043,7 +1043,7 @@ A time "by the photo's own clock" is UTC for a photo with no recorded zone.
 
 It prints how much of what you have ticked already the same photos find. That says
 what the list will miss, and not how often it is right. Things that no photo is near
-are not listed anywhere, except the ticked airports of the next paragraph.
+are not in this list or on its page, except the ticked airports of the next paragraph.
 
 Airports come first in that table. The ticked ones with no photo near are counted there
 and named on the page only, because they are ticked: few people photograph every
