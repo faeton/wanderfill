@@ -322,12 +322,16 @@ def _n(n: int, one: str) -> str:
     return f"{n} {one}" + ("" if n == 1 else "s")
 
 
-def say_saved(path, sha256: str, *, limit: int, one: str, many: str) -> None:
-    """When the page saved the answers file a plan is made from, and how much it answers, if
-    the page said so in it: a later download can answer more, or otherwise."""
-    from ..plan.manifest import saved_of
+def say_saved(saved, *, one: str, many: str, decided: dict | None = None) -> None:
+    """What the page said of the answers file a plan is made from, if it said anything
+    (``saved`` from the reader, or ``None``), and what is in the file and still open.
 
-    saved = saved_of(path, sha256, limit=limit)
+    The time is the clock of the device the page was open on: it orders nothing for sure,
+    so the owner is asked which file they saved last. With ``decided``
+    (:func:`~wanderfill.plan.trip_list.decisions`), the places between stretches are
+    counted apart from the stretches, and what is still open is said, so that a file with
+    an open question never reads as complete.
+    """
     if saved is None:
         return
     at, answered, of = saved
@@ -335,12 +339,32 @@ def say_saved(path, sha256: str, *, limit: int, one: str, many: str) -> None:
     def word(n: int) -> str:
         return one if n == 1 else many
 
-    print(f"The page saved these answers at {at}: {answered} of {of} {word(of)} answered.")
-    if answered < of:
-        left = of - answered
-        print(f"{left} {word(left)} {'has' if left == 1 else 'have'} no answer in this file. If "
-              "the owner downloaded the answers more than once, take the newest file: an answer "
-              "given after a download is not in an earlier one.")
+    def have(n: int) -> str:
+        return "has" if n == 1 else "have"
+
+    print(f"The page saved these answers at {at}, by the clock of the device it was open on.")
+    places = ""
+    if decided is not None:
+        n = decided["places"]
+        places = (f"; {decided['cut']} of {n} {'place' if n == 1 else 'places'} between "
+                  "them answered")
+    print(f"In it: {answered} of {of} {word(of)} answered{places}.")
+    left = of - answered
+    still = []
+    if left:
+        still.append(f"{left} {word(left)} {have(left)} no answer")
+    if decided and decided["open"]:
+        k = decided["open"]
+        still.append(f"{k} {'place' if k == 1 else 'places'} between them that something "
+                     f"suggests cutting {have(k)} no answer, and blank there is one trip")
+    if decided and decided["waiting"]:
+        w = decided["waiting"]
+        still.append(f"{w} held {word(w)} {have(w)} a quality and none of the owner's words, so "
+                     f"{'it goes' if w == 1 else 'they go'} into no trip yet")
+    if still:
+        print("Still open: " + "; ".join(still) + ".")
+    print("If the owner saved answers more than once, ask which file they saved last: the time "
+          "is their device's clock, and two files can have the same second.")
 
 
 def _net_flags(parser) -> None:

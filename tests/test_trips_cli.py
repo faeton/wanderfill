@@ -286,6 +286,20 @@ def do_plan(quality=None, *extra, m=None, words=None, cuts=None):
     return run_cli("trips", "plan", path, answer(m, quality, words, cuts), *extra)
 
 
+def same_plan(a, b):
+    """The two plans are the same, whole: every op with its dates, rows, evidence and proof,
+    the params and the account, and every source but the answers file's hash, which is of
+    the file's bytes; the basis apart from when it was taken."""
+    assert a.ops and [dataclasses.asdict(op) for op in a.ops] == [
+        dataclasses.asdict(op) for op in b.ops]
+    assert (a.account, a.params) == (b.account, b.params)
+    assert ({k: v for k, v in a.basis.items() if k != "taken_at"}
+            == {k: v for k, v in b.basis.items() if k != "taken_at"})
+    def kept(plan):
+        return [s for s in plan.sources if s["kind"] != "answers"]
+    assert kept(a) == kept(b) and len(a.sources) == len(b.sources)
+
+
 def by_region(m):
     return {r.region: r for r in m.runs}
 
@@ -2345,14 +2359,58 @@ def test_trips_plan_says_when_the_page_saved_the_answers_and_how_many(site, caps
     capsys.readouterr()
     assert run_cli("trips", "plan", path, "trips-answers.json") == 0
     out = capsys.readouterr().out
-    assert ("The page saved these answers at 2031-06-01T09:30:00+00:00: 5 of 6 stretches "
-            "answered.") in out
-    assert "1 stretch has no answer in this file" in out and "take the newest file" in out
-    # The plan is what the same answers with no time make.
+    assert ("The page saved these answers at 2031-06-01T09:30:00+00:00, by the clock of the "
+            "device it was open on.\nIn it: 5 of 6 stretches answered; 0 of 5 places between "
+            "them answered.\nStill open: 1 stretch has no answer.\n") in out
+    assert "ask which file they saved last" in out and "newest" not in out
+    # The plan is what the same answers with no time make, whole.
     assert run_cli("trips", "plan", path, answer(m, path="plain.json"), "--plan", "b.json") == 0
     out = capsys.readouterr().out
-    assert "The page saved" not in out and "no answer in this file" not in out
-    assert rows(Plan.load("b.json")) == rows(Plan.load("plan-trips.json"))
+    assert "The page saved" not in out and "Still open" not in out
+    same_plan(Plan.load("b.json"), Plan.load("plan-trips.json"))
+
+
+def test_what_a_stamped_file_leaves_open_is_said_apart_from_what_it_answers(site, capsys):
+    """A cut not answered where one is suggested, and a held stretch with a quality and no
+    words, are said as open, so that every stretch answered never reads as complete."""
+    photos(*days(HOME, -9, -4), *days(1, 1, 3), *days(2, 4, 5), *days(3, 14, 16),
+           *days(HOME, 19, 20))
+    m, path = listed()
+    assert [bool(b.suggestions) for b in m.boundaries] == [False, True, True]
+    home = by_region(m)[HOME]
+    assert home.status == "held"
+    stamped(answer(m, {1: "3", 2: "3", 3: "3", HOME: "4"}, cuts={(2, 3): "cut"}), of=4)
+    capsys.readouterr()
+    assert run_cli("trips", "plan", path, "trips-answers.json") == 0
+    out = capsys.readouterr().out
+    assert "In it: 4 of 4 stretches answered; 1 of 3 places between them answered." in out
+    assert ("Still open: 1 place between them that something suggests cutting has no answer, "
+            "and blank there is one trip; 1 held stretch has a quality and none of the owner's "
+            "words, so it goes into no trip yet.") in out
+    # With words and the other cut, nothing is open.
+    stamped(answer(m, {1: "3", 2: "3", 3: "3", HOME: "4"}, words={HOME: "home again"},
+                   cuts={(2, 3): "cut", (3, HOME): "same"}), of=4)
+    assert run_cli("trips", "plan", path, "trips-answers.json", "--plan", "c.json") == 0
+    out = capsys.readouterr().out
+    assert "In it: 4 of 4 stretches answered; 2 of 3 places between them answered." in out
+    assert "Still open" not in out
+
+
+def test_same_trip_and_a_blank_make_the_same_whole_plan(site):
+    """Pressing "Same trip" is an answer of the owner's and is kept, and it decides nothing a
+    blank does not: the plans are the same but for the answers file's hash."""
+    photos(*days(HOME, -9, -4), *days(1, 1, 3), *days(2, 4, 5), *days(3, 14, 16),
+           *days(HOME, 19, 20))
+    m, path = listed()
+    quality = {1: "3", 2: "3", 3: "3"}
+    assert run_cli("trips", "plan", path, answer(m, quality, path="blank.json"),
+                   "--plan", "blank-plan.json") == 0
+    every = {(1, 2): "same", (2, 3): "same", (3, HOME): "same"}
+    assert run_cli("trips", "plan", path, answer(m, quality, cuts=every, path="same.json"),
+                   "--plan", "same-plan.json") == 0
+    blank, same = Plan.load("blank-plan.json"), Plan.load("same-plan.json")
+    same_plan(blank, same)
+    assert blank.sources != same.sources  # bound to its own file
 
 
 @pytest.mark.parametrize("change, says", [
@@ -2360,6 +2418,9 @@ def test_trips_plan_says_when_the_page_saved_the_answers_and_how_many(site, caps
     ({"of": 7}, "of says 7, and this list asks 6"),
     ({"saved_at": "2031-06-01T09:30:00Z"}, "saved_at must be a time as the page writes it"),
     ({"saved_at": "2031-13-01T09:30:00+00:00"}, "saved_at must be a time as the page writes it"),
+    ({"saved_at": "2026-02-31T12:00:00+00:00"}, "saved_at must be a time as the page writes it"),
+    ({"saved_at": "2031-02-29T12:00:00+00:00"}, "saved_at must be a time as the page writes it"),
+    ({"saved_at": "0000-01-01T12:00:00+00:00"}, "saved_at must be a time as the page writes it"),
     ({"saved_at": None}, "saved_at must be a time as the page writes it"),
     ({"answered": "5"}, "answered says '5'"),
 ])

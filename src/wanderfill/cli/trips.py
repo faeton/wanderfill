@@ -383,14 +383,13 @@ def _print_trips(m) -> None:
 
 def cmd_trips_plan(args) -> int:
     """The plan of the trips that the answers make. Writes one file, or none."""
-    from ..plan.trip_list import MAX_ANSWERS_BYTES, TripList, read_answers
+    from ..plan.trip_list import TripList, decisions, read_answers_saved
     from ..plan.trip_plan import plan_trips
 
     path = _new_plan_path(args, "plan-trips.json")
     m = TripList.load(args.list)
-    answers, sha256 = read_answers(args.answers, m)
-    common.say_saved(args.answers, sha256, limit=MAX_ANSWERS_BYTES, one="stretch",
-                     many="stretches")
+    answers, sha256, saved = read_answers_saved(args.answers, m)
+    common.say_saved(saved, one="stretch", many="stretches", decided=decisions(m, answers))
     got = plan_trips(m, answers, common._client(args), answers_sha256=sha256,
                      max_rows=args.max_rows, incomplete_ok=args.incomplete_ok)
     _print_not_made(m, got.not_made)

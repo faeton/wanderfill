@@ -181,19 +181,23 @@ _SAVED_AT = re.compile(r"[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])"
                        r"T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\+00:00")
 
 
-def check_saved(raw: Mapping, answered: int, of: int) -> None:
-    """The page's ``saved_at``, ``answered`` and ``of``, if the file has them: or
-    :class:`ValueError`. ``answered`` and ``of`` are what the file answers and what the list
-    asks, so the counts the file carries are true of it.
+Saved = tuple[str, int, int]
+"""``(saved_at, answered, of)`` of an answers file, as a reader has checked them."""
+
+
+def check_saved(raw: Mapping, answered: int, of: int) -> Saved | None:
+    """The page's ``saved_at``, ``answered`` and ``of``, if the file has them, or ``None``:
+    or :class:`ValueError`. ``answered`` and ``of`` are what the file answers and what the
+    list asks, so the counts the file carries are true of it. The time is one there was.
     """
     given = [name for name in SAVED if name in raw]
     if not given:
-        return
+        return None
     if len(given) != len(SAVED):
         raise ValueError("saved_at, answered and of come together, and this file has only "
                          + ", ".join(given))
     at = raw["saved_at"]
-    if not isinstance(at, str) or not _SAVED_AT.fullmatch(at):
+    if not isinstance(at, str) or not _SAVED_AT.fullmatch(at) or not _a_day(at):
         raise ValueError("saved_at must be a time as the page writes it, such as "
                          f"2026-01-01T00:00:00+00:00, not {_r(at)}")
     if type(raw["answered"]) is not int or raw["answered"] != answered:
@@ -202,20 +206,16 @@ def check_saved(raw: Mapping, answered: int, of: int) -> None:
     if type(raw["of"]) is not int or raw["of"] != of:
         raise ValueError(f"of says {_r(raw['of'])}, and this list asks {of}: it was changed "
                          "after the page saved it")
+    return at, answered, of
 
 
-def saved_of(path: str | Path, sha256: str, *, limit: int) -> tuple[str, int, int] | None:
-    """``(saved_at, answered, of)`` of the answers file whose bytes have ``sha256``, as a
-    reader has checked them, or ``None`` where it has none. Read again only to be said: a
-    file that is not those bytes now is refused, and nothing is guessed of it.
-    """
-    data = read_bytes(path, "answers file", limit=limit)
-    if hashlib.sha256(data).hexdigest() != sha256:
-        raise PlanInvalid(f"{path} changed while it was read; run it again")
-    raw = json_of(data, path, "answers file")
-    if not isinstance(raw, Mapping) or "saved_at" not in raw:
-        return None
-    return raw["saved_at"], raw["answered"], raw["of"]
+def _a_day(at: str) -> bool:
+    """Whether the date of a time the page wrote is in the calendar: no 31 February."""
+    try:
+        dt.date(int(at[0:4]), int(at[5:7]), int(at[8:10]))
+    except ValueError:
+        return False
+    return True
 
 
 def check_answers_header(

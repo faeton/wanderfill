@@ -56,7 +56,7 @@ from ..api.errors import (
 )
 from ..geo.tiles import SeriesPoint, haversine_km, neighbourhood
 from ..sources.photos_app import ORIGINS, Origin, PhotoAsset
-from .manifest import Stored, check_answers_header, check_saved, fill_page
+from .manifest import Saved, Stored, check_answers_header, check_saved, fill_page
 from .manifest import canonical as _canonical
 from .manifest import date as _date
 from .manifest import fields as _fields
@@ -1081,6 +1081,15 @@ def read_answers_said(
     All three from one read of the file, so that the replies a plan quotes are those of the
     bytes whose hash it records, whatever is written to the file meanwhile.
     """
+    answers, sha256, said, _ = read_answers_saved(path, manifest)
+    return answers, sha256, said
+
+
+def read_answers_saved(
+    path: str | Path, manifest: Manifest
+) -> tuple[dict[tuple[int, int], Answer], str, dict[tuple[int, int], list[str]], Saved | None]:
+    """:func:`read_answers_said`, and what the page said of the file when it saved it
+    (:func:`~wanderfill.plan.manifest.check_saved`), from the same read."""
     data = _read_bytes(path, "answers file", limit=MAX_ANSWERS_BYTES)
     raw = _json_of(data, path, "answers file")
     known = {_key(c): (c.series, c.item) for c in manifest.candidates}
@@ -1100,14 +1109,14 @@ def read_answers_said(
         if "via" in raw and raw["via"] not in ("page", "chat"):
             raise ValueError(f"via must be page or chat, not {_r(raw['via'])}")
         _said_rows(raw.get("said", []), known)
-        check_saved(raw, len(out), len(manifest.candidates))
+        saved = check_saved(raw, len(out), len(manifest.candidates))
     except ValueError as exc:
         raise PlanInvalid(f"{path}: {exc}") from None
     said: dict[tuple[int, int], list[str]] = {}
     for row in raw.get("said", []):
         for key in row["items"]:
             said.setdefault(known[key], []).append(row["text"])
-    return out, hashlib.sha256(data).hexdigest(), said
+    return out, hashlib.sha256(data).hexdigest(), said, saved
 
 
 def read_said(path: str | Path, manifest: Manifest) -> dict[tuple[int, int], list[str]]:

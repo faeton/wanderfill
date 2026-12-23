@@ -28,6 +28,7 @@ from ..api.client import _whole as _live_id
 from ..api.errors import PlanInvalid
 from ..sources.photos_app import CAMERAS, PhotoAsset
 from .manifest import (
+    Saved,
     Stored,
     canonical,
     check_answers_header,
@@ -45,10 +46,12 @@ from .manifest import whole as _whole
 from .model import _CONTROLS, _r, parse_when
 from .review import _SPEEDS, _at
 from .trips import (
+    _QUALITIES,
     HOME,
     HOME_CUT,
     HOME_PART,
     NEVER_RELEASED,
+    ONE,
     RELEASED_BY_WORDS,
     SAYS_NOTHING,
     Answers,
@@ -64,6 +67,7 @@ from .trips import (
     _ends,
     _in_order,
     _on_profile,
+    _one_will_do,
     _says,
     _some_of,
     evidence_grade,
@@ -931,6 +935,15 @@ def load_answers(path: str | Path, trip_list: TripList) -> Answers:
 
 def read_answers(path: str | Path, trip_list: TripList) -> tuple[Answers, str]:
     """:func:`load_answers`, and the sha256 of the bytes that were read."""
+    answers, sha256, _ = read_answers_saved(path, trip_list)
+    return answers, sha256
+
+
+def read_answers_saved(
+    path: str | Path, trip_list: TripList
+) -> tuple[Answers, str, Saved | None]:
+    """:func:`read_answers`, and what the page said of the file when it saved it
+    (:func:`~wanderfill.plan.manifest.check_saved`), from the same read."""
     data = read_bytes(path, "answers file", limit=MAX_ANSWERS_BYTES)
     raw = json_of(data, path, "answers file")
     try:
@@ -944,14 +957,36 @@ def read_answers(path: str | Path, trip_list: TripList) -> tuple[Answers, str]:
             raise ValueError(f"via must be one of {', '.join(VIA)}, not {_r(raw['via'])}")
         said = _said_of(raw.get("said", []), {r.id for r in trip_list.runs},
                         {b.id for b in trip_list.boundaries})
-        check_saved(raw, sum("a" in row for row in raw["runs"].values()),
-                    sum(bool(_TAKES[r.status]) for r in runs_in))
+        saved = check_saved(raw, sum("a" in row for row in raw["runs"].values()),
+                            sum(bool(_TAKES[r.status]) for r in runs_in))
     except ValueError as exc:
         raise PlanInvalid(f"{path}: {exc}") from None
     out: Answers = {"runs": runs, "cuts": cuts}
     if said:
         out["said"] = said
-    return out, hashlib.sha256(data).hexdigest()
+    return out, hashlib.sha256(data).hexdigest(), saved
+
+
+def decisions(trip_list: TripList, answers: Answers) -> dict[str, int]:
+    """What the answers decide of the places between stretches, and what they leave open,
+    by count, for the stamp a page's file carries to be read with: ``places`` between two
+    stretches shown that take an answer, ``cut`` of them answered (cut or same), ``open``
+    of them that something suggests cutting and that have no answer (blank there is one
+    trip, as the owner said), and ``waiting``: held stretches with a quality and none of the
+    owner's words, which go into no trip until there are some.
+    """
+    runs_in, cuts_in = in_view(trip_list)
+    places = [b for b in cuts_in if not b.forced]
+    waiting = 0
+    for r in runs_in:
+        row = answers["runs"].get(r.id, {})
+        a = row.get("a")
+        if (r.status == "held" and a in _QUALITIES and not _says(row.get("words", ""))
+                and not (a == ONE and _one_will_do(r))):
+            waiting += 1
+    return {"places": len(places), "cut": sum(b.id in answers["cuts"] for b in places),
+            "open": sum(bool(b.suggestions) and b.id not in answers["cuts"] for b in places),
+            "waiting": waiting}
 
 
 def said_problem(text: object) -> str | None:
