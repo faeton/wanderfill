@@ -4450,3 +4450,22 @@ def test_series_answer_takes_the_pages_time_and_counts_out(site):
     assert run_cli("series", "answer", *files, "--said", "нет", "--item", "22:2=n") == 0
     raw = json.loads(files[1].read_text("utf-8"))
     assert not {"saved_at", "answered", "of"} & set(raw) and raw["answers"]["22:2"] == "n"
+
+
+def test_the_series_review_says_when_the_camera_is_more_than_one_model(world, capsys):
+    """Warn only: the candidates are the same, and no model is said to be the owner's. The
+    AirDropped photo is not the camera's, and the one after --until is not in the dates."""
+    assert do_review("--until", "2026-05-03", out="one") == 0
+    _, plain = written_by("one")
+    capsys.readouterr()
+    named = ["iPhone 15", "iPhone 15", "iPhone 13", None, "iPhone 9"]
+    Library.photos = [dataclasses.replace(p, camera=c)
+                      for p, c in zip(Library.photos, named, strict=True)]
+    Library.photos.append(dataclasses.replace(photo(10.0, 20.0, 5 * 24 * 60), camera="iPhone 9"))
+    assert do_review("--until", "2026-05-03", out="two") == 0
+    _, m = written_by("two")
+    err = capsys.readouterr().err
+    assert ("your camera in these dates: 4 photo(s) from 2 camera models, all counted as your "
+            "camera\n  iPhone 15 2\n  iPhone 13 1\n  (no model recorded) 1\n") in err
+    assert "iPhone 9" not in err
+    assert [c.item for c in m.candidates] == [c.item for c in plain.candidates]

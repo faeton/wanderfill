@@ -42,7 +42,7 @@ from .common import (
     _write_pair,
     _write_plan,
 )
-from .photos import _graded
+from .photos import _graded, _print_camera_devices
 
 RUN_ID = re.compile(r"\b\d+:\d{4}-\d\d-\d\d:\d{4}-\d\d-\d\d\b")
 
@@ -131,6 +131,7 @@ def _trips_review(args) -> int:
         unplaced=True)
     mine = {a.uuid: a for a in assets if a.origin in origins}
     in_dates = lambda day: args.since <= day <= (args.until or day)  # noqa: E731
+    _print_camera_devices(assets, args.since, args.until)
     other = sum(a.origin not in origins and in_dates(a.date) for a in assets)
     # They are of no place, and their days are not days with no photo.
     nowhere = [p.date for p in unplaced if p.origin in origins]

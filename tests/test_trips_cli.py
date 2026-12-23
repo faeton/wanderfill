@@ -2393,3 +2393,35 @@ def test_an_answer_in_conversation_takes_the_pages_time_and_counts_out(site, cap
     raw = json.loads(Path("trips-answers.json").read_text("utf-8"))
     assert not {"saved_at", "answered", "of"} & set(raw)
     assert load_answers("trips-answers.json", m)["runs"][home.id] == {"a": "no"}
+
+
+# -- Camera models -----------------------------------------------------------------------
+
+
+def models(given, name):
+    return [dataclasses.replace(p, camera=name) for p in given]
+
+
+def test_the_review_says_when_the_camera_is_more_than_one_model(site, capsys):
+    """Warn only (the owner's decision of 2026-12-22): every model still counts, and none is
+    said to be the owner's. A model only before --since is not in the dates."""
+    plain = [*days(HOME, -9, -4), *days(1, 1, 3), *days(2, 4, 5), *days(HOME, 8, 9)]
+    photos(*plain)
+    first, _ = listed(out="one")
+    capsys.readouterr()
+    photos(*models(days(HOME, -9, -4), "iPhone 8"), *models(days(1, 1, 3), "iPhone 15"),
+           *models(days(2, 4, 5), "iPhone 12 mini"), *models(days(HOME, 8, 9), "iPhone 15"))
+    m, _ = listed(out="two")
+    err = capsys.readouterr().err
+    assert ("your camera in these dates: 14 photo(s) from 2 camera models, all counted as "
+            "your camera\n  iPhone 15 10\n  iPhone 12 mini 4\n") in err
+    assert "Nothing here says which model was yours." in err and "iPhone 8" not in err
+    assert status(m) == status(first) and m.left_out == first.left_out
+
+
+def test_one_camera_model_or_none_recorded_says_nothing_new(site, capsys):
+    """When the library cannot tell the devices apart, nothing is guessed."""
+    photos(*days(HOME, -9, -4), *models(days(1, 1, 3), "iPhone 15"), *days(2, 4, 5),
+           *days(HOME, 8, 9))
+    listed()
+    assert "camera models" not in capsys.readouterr().err

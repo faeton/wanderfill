@@ -336,6 +336,11 @@ class PhotoAsset:
         return origin_of(self.importer, self.captured, self.fresh)
 
     @property
+    def relayed(self) -> bool:
+        """A fresh AirDrop: it counts as ``own-camera``, and somebody else's phone took it."""
+        return self.fresh and self.importer == "com.apple.sharingd"
+
+    @property
     def date(self) -> dt.date:
         return self.taken.date()
 
@@ -542,6 +547,10 @@ class PhotosAppSource:
             )
 
 
+NO_MODEL = "(no model recorded)"
+"""How a photo whose library recorded no camera model is named in the tables."""
+
+
 def by_capture_source(assets) -> dict[int, dict[str, int]]:
     """The photos that are ``own-camera`` by capture source only: year -> camera model -> count.
 
@@ -554,7 +563,7 @@ def by_capture_source(assets) -> dict[int, dict[str, int]]:
     for a in assets:
         if a.captured and a.importer is None:
             models = out.setdefault(a.date.year, {})
-            name = a.camera or "(no model recorded)"
+            name = a.camera or NO_MODEL
             models[name] = models.get(name, 0) + 1
     return out
 
@@ -585,6 +594,34 @@ def _fresh(con: sqlite3.Connection) -> str:
         return "0"
     return (f"(CASE WHEN a.ZADDEDDATE - a.ZDATECREATED BETWEEN 0 AND {FRESH_SECONDS}"
             " THEN 1 ELSE 0 END)")
+
+
+def camera_devices(assets) -> list[tuple[str, int]]:
+    """The ``own-camera`` photos by camera model, when they name more than one model.
+
+    ``[(model, photos), ...]``, the most photos first and then by name, with the photos
+    that have no model recorded last under :data:`NO_MODEL`. Empty when fewer than two
+    models are recorded: then the library cannot tell one device from another, and
+    nothing is said.
+
+    ``own-camera`` is a camera of a device signed in to this library, whether the app was
+    recorded (``com.apple.camera``) or not. A phone of somebody else's on the same Apple
+    ID imports through the same app, so this is the one place it can show: as a second
+    model. It says which models there are and nothing about whose each one is. Two
+    phones of the same model are one row here, and so is the owner's phone across a
+    change of hands. A fresh AirDrop is left out: its model is the sender's camera, and
+    :func:`by_fresh_airdrop` counts it. Reporting only: which photos count is not changed
+    by it.
+    """
+    from collections import Counter
+
+    seen = Counter(a.camera for a in assets
+                   if a.origin == "own-camera" and not a.relayed)
+    named = sorted(((m, n) for m, n in seen.items() if m is not None),
+                   key=lambda kv: (-kv[1], kv[0]))
+    if len(named) < 2:
+        return []
+    return named + ([(NO_MODEL, seen[None])] if None in seen else [])
 
 
 CAMERA_SOURCES = (1, 2)

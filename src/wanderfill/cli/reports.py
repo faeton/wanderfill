@@ -173,6 +173,7 @@ def cmd_evidence(args) -> int:
         Shot,
         build,
         collect_documents,
+        exhibit_origins,
         render_applescript,
         render_json,
         render_markdown,
@@ -182,7 +183,8 @@ def cmd_evidence(args) -> int:
         RegionResolver,
         small_regions,
     )
-    from ..sources.photos_app import DEFAULT_LIBRARY, PhotosAppSource
+    from ..sources.photos_app import DEFAULT_LIBRARY, PhotosAppSource, camera_devices
+    from .photos import _print_camera_devices
 
     def when(text: str | None):
         return dt.date.fromisoformat(text) if text else None
@@ -213,6 +215,7 @@ def cmd_evidence(args) -> int:
         sys.exit("no geotagged photos in that library or date range")
     coords = sorted({a.key for a in assets})
     print(f"{len(assets):,} photos, {len(coords):,} distinct coordinates", file=sys.stderr)
+    _print_camera_devices(assets)  # already only the dates asked for
 
     known, catalogue = _resolve_coords(args, catalogue, coords, c)
 
@@ -305,6 +308,7 @@ def cmd_evidence(args) -> int:
         assets_unplaced=unplaced,
         assets_unread=unread,
         tiles_unread=tiles_unread,
+        cameras=camera_devices(assets),
         params={
             "since": args.since, "until": args.until, "zoom": args.zoom,
             "tolerance_deg": args.tolerance, "exhibits": args.exhibits,
@@ -367,6 +371,9 @@ def cmd_evidence(args) -> int:
             f"  {proj['excluded_date_conflict']} region(s) excluded from both: "
             "their photos contradict the dates on the profile"
         )
+    if origins := exhibit_origins(dossier):
+        # Every origin is graded; each exhibit names its own in index.md and evidence.json.
+        print("exhibits by origin: " + ", ".join(f"{o} {n}" for o, n in origins))
     if dossier.unclaimed_with_evidence:
         print(
             f"{len(dossier.unclaimed_with_evidence)} regions have photos but no visit "

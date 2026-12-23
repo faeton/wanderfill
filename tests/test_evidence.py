@@ -9,6 +9,7 @@ offered as proof of the region on this side of it.
 from __future__ import annotations
 
 import datetime as dt
+import json
 
 from wanderfill.evidence import (
     MIN_SERIAL_SHOTS,
@@ -17,6 +18,7 @@ from wanderfill.evidence import (
     choose_exhibits,
     collect_documents,
     diameter_km,
+    exhibit_origins,
     gradable,
     grade,
     render_applescript,
@@ -24,7 +26,9 @@ from wanderfill.evidence import (
     render_markdown,
 )
 from wanderfill.geo.tiles import haversine_km
-from wanderfill.sources.photos_app import MINE, PhotoAsset
+from wanderfill.sources.photos_app import MINE, PhotoAsset, camera_devices
+
+CAMERA = "com.apple.camera"
 
 
 def asset(day: str, lat: float, lon: float, uuid: str = "", **kw) -> PhotoAsset:
@@ -441,3 +445,192 @@ def test_a_second_untold_visit_shows_up_as_days_outside():
     text = render_markdown(d)
     assert "1 of 2" in text
     assert "No region's photos contradict its recorded dates outright." in text
+
+
+def test_every_part_of_the_dossier_is_written(tmp_path):
+    """One dossier with a region for each thing the Markdown says, rendered all three ways.
+
+    A section that no test reaches is a section whose words nothing holds it to.
+    """
+    library = tmp_path / "library"
+    (library / "originals" / "0").mkdir(parents=True)
+    (library / "originals" / "0" / "x.heic").write_bytes(b"")
+    serial = [
+        shot("2024-05-01", 50.00, 14.00, uuid="s1", place="Old Town", importer=CAMERA,
+             camera="iPhone 15"),
+        shot("2024-05-02", 50.05, 14.05, uuid="s2", place="Old Town", importer=CAMERA,
+             camera="iPhone 12 mini"),
+        shot("2024-05-03", 50.10, 14.10, uuid="s3", place="Castle", video=True,
+             importer="com.apple.sharingd"),
+    ]
+    regions = {
+        # Serial, and every photo day outside the one visit on file: counted toward neither.
+        1: serial,
+        # Serial, some days outside: a later return that was never entered.
+        2: [shot(d, 48.0 + i / 10, 2.0, uuid=f"p{i}") for i, d in
+            enumerate(["2024-06-01", "2024-06-02", "2024-07-09"])],
+        # Thin for each reason the table gives.
+        3: [shot("2024-05-01", 1.0, 1.0, uuid="few")],
+        4: [shot("2024-05-01", 1.0, 1.0, uuid=f"tiny{i}") for i in range(3)],
+        5: [shot("2024-05-01", 43.7300, 7.4200, uuid="m1", at="09:00:00"),
+            shot("2024-05-01", 43.7320, 7.4230, uuid="m2", at="15:00:00"),
+            shot("2024-05-01", 43.7340, 7.4250, uuid="m3", at="16:00:00")],
+        6: [shot("2024-05-01", 40.00, 20.00, uuid="d1", at="10:00:00"),
+            shot("2024-05-01", 40.00, 20.00, uuid="d2", at="10:20:00"),
+            shot("2024-05-01", 40.00, 20.04, uuid="d3", at="10:40:00")],
+        7: [shot("2024-05-01", 30.00, 30.00, uuid="t1", at="10:00:00"),
+            shot("2024-05-01", 30.05, 30.05, uuid="t2", at="10:20:00"),
+            shot("2024-05-01", 30.10, 30.10, uuid="t3", at="10:40:00")],
+        # A photo outside every polygon, given to the nearest.
+        8: [Shot(asset("2024-05-04", 10.0, 10.0, uuid="edge", selfie=True), 8, True, 0.0125)],
+    }
+    d = build(
+        regions,
+        {1: {"name": "Prague"}, 2: {"name": "paris"}, 3: {"name": "Few"},
+         4: {"name": "Balcony"}, 5: {"name": "Monaco"}, 6: {"name": "Drive"},
+         7: {"name": "Transit"}, 8: {"name": "Edge"}, 9: {"name": "Filed Only"}},
+        {1, 2, 3, 4, 5, 6, 7, 9},
+        account=7,
+        library=library,
+        visits={1: [(dt.date(2019, 1, 1), dt.date(2019, 1, 8))],
+                2: [(dt.date(2024, 6, 1), dt.date(2024, 6, 2))]},
+        documents={9: ["0009-filed/hotel.pdf"]},
+        small={5},
+        assets_seen=12345,
+        assets_unplaced=40,
+        assets_unread=3,
+        cameras=camera_devices([*(s.asset for s in serial), asset("2024-05-09", 1.0, 1.0,
+                                                                  importer=CAMERA)]),
+    )
+    md = render_markdown(d)
+    assert "12,345 photos read, 37 in no region" in md
+    assert ("**The photos of your camera come from 2 camera models, and all of them count as "
+            "yours.**") in md
+    assert "- iPhone 12 mini: 1 photo\n- iPhone 15: 1 photo\n- (no model recorded): 1 photo" in md
+    assert " · Old Town · origin own-camera · iPhone 15 · " in md
+    assert " · Castle · origin airdrop · video · " in md
+    assert " · origin unknown · " in md
+    assert "1 region with serial photos counted toward neither number" in md
+    assert "| Prague (1) | 2019-01-01→2019-01-08 | 2024-05-01 → 2024-05-03 |" in md
+    assert "| paris (2) | 1 of 3 |" in md
+    assert "too few photos" in md and "one day, barely moved" in md
+    assert "reads as transit" in md and "too small to cross, and only one day" in md
+    assert "Places: Old Town, Castle" in md
+    assert "⚠ OUTSIDE every polygon, nearest by 0.013°" in md
+    assert "**front camera**" in md and " · video · " in md
+    assert "on disk" in md and "in iCloud" not in md
+    assert "Measured against the polygons, Monaco (5) are too small" in md
+    assert "- `0009-filed/hotel.pdf`" in md
+    j = render_json(d)
+    assert [r["name"] for r in j["regions"]][:3] == ["Balcony", "Drive", "Edge"]
+    assert all(e["on_disk"] for r in j["regions"] for e in r["exhibits"])
+    prague = next(r for r in j["regions"] if r["name"] == "Prague")
+    assert [(e["origin"], e["camera"]) for e in prague["exhibits"]] == [
+        ("own-camera", "iPhone 15"), ("own-camera", "iPhone 12 mini"), ("airdrop", None)]
+    assert j["cameras"] == [["iPhone 12 mini", 1], ["iPhone 15", 1], ["(no model recorded)", 1]]
+    assert "-- Nothing to do" in render_applescript(d, tmp_path / "files")
+
+
+# ------------------------------------------------------------- origins
+
+
+def test_every_origin_is_graded_and_every_exhibit_names_its_own():
+    """The owner's decision of 2026-12-22: reporting only. AirDropped photos grade exactly as
+    the camera's would, and each exhibit says which it is, in the Markdown and the JSON."""
+    def three(importer, **kw):
+        return [shot(f"2024-05-0{n}", 50.0 + n / 20, 14.0 + n / 20, uuid=f"{importer}{n}",
+                     importer=importer, **kw) for n in (1, 2, 3)]
+
+    mine, sent = three(CAMERA, camera="iPhone 15"), three("com.apple.sharingd")
+    glasses = three("com.facebook.stellaapp", camera="Ray-Ban Meta")
+    assert grade(mine) == grade(sent) == grade(glasses) == "serial"
+    d = build({1: mine, 2: sent, 3: glasses},
+              {1: {"name": "A"}, 2: {"name": "B"}, 3: {"name": "C"}}, {1, 2, 3},
+              account=1, library="/nowhere")
+    assert [r.grade for r in d.regions] == ["serial"] * 3
+    md = render_markdown(d)
+    assert md.count("origin own-camera · iPhone 15") == 3
+    assert md.count("origin airdrop") == 3
+    assert md.count("origin glasses · Ray-Ban Meta") == 3
+    j = render_json(d)
+    assert {e["origin"] for r in j["regions"] for e in r["exhibits"]} == {
+        "own-camera", "airdrop", "glasses"}
+    assert j["cameras"] == [] and "camera models" not in md
+    assert exhibit_origins(d) == [("airdrop", 3), ("glasses", 3), ("own-camera", 3)]
+
+
+def test_camera_models_are_said_only_when_there_are_two_or_more():
+    """One model, or models with none recorded, cannot tell devices apart: nothing is said.
+    Only the camera's own photos are counted; an AirDrop's model is someone else's camera."""
+    cam = lambda model, **kw: asset("2024-05-01", 1.0, 1.0, importer=CAMERA, camera=model, **kw)  # noqa: E731
+    assert camera_devices([cam("iPhone 15"), cam("iPhone 15"), cam(None)]) == []
+    assert camera_devices([cam("iPhone 15"),
+                           asset("2024-05-01", 1.0, 1.0, importer="com.apple.sharingd",
+                                 camera="iPhone 12")]) == []
+    by_capture = asset("2024-05-01", 1.0, 1.0, captured=True, camera="iPhone 12")
+    assert camera_devices([cam("iPhone 15"), cam("b"), cam("a"), by_capture, cam(None)]) == [
+        ("a", 1), ("b", 1), ("iPhone 12", 1), ("iPhone 15", 1), ("(no model recorded)", 1)]
+    assert camera_devices([cam("x"), cam("y"), cam("y")]) == [("y", 2), ("x", 1)]
+
+
+def test_a_fresh_airdrop_is_named_as_one_and_is_no_second_model_of_your_camera():
+    """It counts as ``own-camera`` (the rule of 2026-12-08), and the camera is the sender's:
+    in the list of the owner's models it would read as a second phone on their Apple ID,
+    and an exhibit that said ``own-camera`` would tell a committee the owner took it."""
+    guide = [asset(f"2024-05-0{n}", 50.0 + n / 20, 14.0 + n / 20, uuid=f"g{n}", fresh=True,
+                   importer="com.apple.sharingd", camera="iPhone 12") for n in (1, 2, 3)]
+    assert {a.origin for a in guide} == {"own-camera"} and all(a.relayed for a in guide)
+    mine = asset("2024-05-01", 1.0, 1.0, importer=CAMERA, camera="iPhone 15", fresh=True)
+    assert not mine.relayed
+    assert camera_devices([mine, *guide]) == []
+    d = build({1: [Shot(a, 1, False) for a in guide]}, {1: {"name": "A"}}, {1}, account=1,
+              library="/nowhere")
+    assert render_markdown(d).count("origin fresh airdrop · iPhone 12") == 3
+    assert exhibit_origins(d) == [("fresh airdrop", 3)]
+    assert {e["origin"] for e in render_json(d)["regions"][0]["exhibits"]} == {"fresh airdrop"}
+
+
+def test_the_terminal_counts_the_exhibits_by_origin_and_names_the_models(
+        monkeypatch, tmp_path, capsys):
+    """`evidence` on the terminal: the camera models on stderr, the exhibits' origins counted
+    on stdout, and every origin still graded."""
+    from wanderfill.cli import common, reports
+    from wanderfill.cli import main as cli
+    from wanderfill.geo.resolve import Resolution
+    from wanderfill.sources import photos_app
+
+    photos = [
+        asset(f"2024-05-0{n}", 50.0 + n / 20, 14.0 + n / 20, uuid=f"c{n}", importer=CAMERA,
+              camera=model) for n, model in ((1, "iPhone 15"), (2, "iPhone 15"), (3, "iPhone 9"))
+    ] + [asset(f"2024-06-0{n}", 40.0 + n / 20, 20.0 + n / 20, uuid=f"a{n}",
+               importer="com.apple.sharingd") for n in (1, 2, 3)]
+
+    class Client:
+        def account_id(self):
+            return 7
+
+        def regions(self):
+            return {1: {"name": "Mine"}, 2: {"name": "Sent"}}
+
+        def visited_region_ids(self):
+            return {1, 2}
+
+    def resolved(args, catalogue, coords, client=None):
+        return {k: Resolution(k[0], k[1], 1 if k[0] > 45 else 2, "tile_interior")
+                for k in coords}, catalogue
+
+    monkeypatch.setattr(common, "_client", lambda args, **kw: Client())
+    monkeypatch.setattr(reports, "_resolve_coords", resolved)
+    monkeypatch.setattr(photos_app.PhotosAppSource, "assets", lambda self: iter(photos))
+    out = tmp_path / "out"
+    assert cli.main(["evidence", "--library", str(tmp_path / "x.photoslibrary"),
+                     "--out", str(out), "--no-resolve"]) == 0
+    said = capsys.readouterr()
+    assert ("your camera in these dates: 3 photo(s) from 2 camera models, all counted as your "
+            "camera\n  iPhone 15 2\n  iPhone 9 1\n") in said.err
+    assert "exhibits by origin: airdrop 3, own-camera 3" in said.out
+    assert "2 serial" in said.out
+    body = json.loads((out / "evidence.json").read_text())
+    assert body["cameras"] == [["iPhone 15", 2], ["iPhone 9", 1]]
+    assert sorted(e["origin"] for r in body["regions"] for e in r["exhibits"]) == [
+        "airdrop"] * 3 + ["own-camera"] * 3

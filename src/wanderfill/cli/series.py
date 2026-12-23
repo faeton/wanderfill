@@ -30,7 +30,7 @@ from .common import (
     _write_pair,
     _write_plan,
 )
-from .photos import _graded
+from .photos import _graded, _print_camera_devices
 
 
 def cmd_series_review(args) -> int:
@@ -74,9 +74,10 @@ def _series_review(args) -> int:
 
     c = common._client(args)  # no cache: what is ticked has to be what is ticked now
 
-    _, _, _, shots, other = _graded(
+    _, assets, _, shots, other = _graded(
         args, origins, hint="--origin own-camera --origin glasses", spans=spans, speeds=speeds,
         since=args.since, until=args.until)
+    _print_camera_devices(assets, args.since, args.until)
 
     tiles = 0
     show = _progress_printer()

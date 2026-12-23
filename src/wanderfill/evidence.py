@@ -46,7 +46,14 @@ THE HONEST LIMITS, STATED UP FRONT
   people's travel and about screens. A photo they AirDropped, or that another app
   saved, is not excluded. ``PhotoAsset.origin`` tells it apart where the library
   recorded the importer, and ``PhotosAppSource(origins=...)`` can leave it out, but
-  nothing here filters on it.
+  nothing here filters on it: photos of every origin are graded. What it does is say
+  so: every exhibit names its origin (``own-camera``, ``glasses``, ``airdrop``,
+  ``fresh airdrop``, ``other``, ``unknown``) and its camera model where the library has one, in the
+  dossier, in ``evidence.json`` and, as counts, on the terminal.
+- ``own-camera`` is any device signed in to the same Apple ID, whoever held it. When
+  the camera photos read come from more than one camera model, the dossier and the
+  terminal list the models with their counts (``cameras``), and say nothing about
+  which one was yours. One model cannot be told into two phones.
 - A region graded ``none`` here is not a region you did not visit. Cameras run
   out of battery and film-era travel has no EXIF at all. It is a region whose
   proof is somewhere other than this library, and knowing which ones those are,
@@ -65,7 +72,7 @@ from pathlib import Path
 from typing import Literal
 
 from .geo.tiles import haversine_km
-from .sources.photos_app import PhotoAsset
+from .sources.photos_app import NO_MODEL, PhotoAsset
 
 # ---------------------------------------------------------------- thresholds
 
@@ -318,6 +325,9 @@ class Dossier:
     assets_unread: int = 0
     # Tiles that failed while measuring which regions are too small to cross.
     tiles_unread: int = 0
+    # The own-camera photos read, by camera model, when they name more than one model
+    # (`sources.photos_app.camera_devices`); empty when the library cannot tell.
+    cameras: list[tuple[str, int]] = field(default_factory=list)
 
     def by_grade(self, *grades: str) -> list[RegionEvidence]:
         return [r for r in self.regions if r.grade in grades]
@@ -566,6 +576,7 @@ def build(
     assets_unread: int = 0,
     tiles_unread: int = 0,
     params: dict | None = None,
+    cameras: list[tuple[str, int]] | None = None,
 ) -> Dossier:
     """Assemble the dossier from attributed shots and live profile state.
 
@@ -599,6 +610,7 @@ def build(
         assets_unread=assets_unread,
         tiles_unread=tiles_unread,
         params=params or {},
+        cameras=list(cameras or []),
     )
 
 
@@ -643,6 +655,26 @@ def _n(count: int, noun: str) -> str:
     return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
 
 
+def camera_models(cameras: list[tuple[str, int]]) -> int:
+    """How many of ``cameras`` are a model, the photos with none recorded not being one."""
+    return sum(1 for name, _ in cameras if name != NO_MODEL)
+
+
+def exhibit_origin(asset: PhotoAsset) -> str:
+    """What the dossier calls the photo's origin. ``PhotoAsset.origin``, but for an AirDrop
+    that came as it was taken: that counts as ``own-camera``, and somebody else took it, so
+    a committee is told ``fresh airdrop``."""
+    return "fresh airdrop" if asset.relayed else asset.origin
+
+
+def exhibit_origins(dossier: Dossier) -> list[tuple[str, int]]:
+    """How many exhibits there are of each origin, by the origin's name."""
+    from collections import Counter
+
+    seen = Counter(exhibit_origin(s.asset) for r in dossier.regions for s in r.exhibits)
+    return sorted(seen.items())
+
+
 def _exhibit_line(s: Shot, library: Path) -> str:
     bits = [
         f"`{s.asset.original_name}`",
@@ -651,6 +683,9 @@ def _exhibit_line(s: Shot, library: Path) -> str:
     ]
     if s.asset.place:
         bits.append(s.asset.place)
+    bits.append(f"origin {exhibit_origin(s.asset)}")
+    if s.asset.camera:
+        bits.append(s.asset.camera)
     if s.asset.selfie:
         bits.append("**front camera**")
     if s.asset.video:
@@ -679,6 +714,17 @@ def render_markdown(dossier: Dossier) -> str:
         f"{dossier.assets_unplaced - dossier.assets_unread:,} in no region "
         "(flights, open water, bad fixes)"
     )
+    if dossier.cameras:
+        add("")
+        models = _n(camera_models(dossier.cameras), "camera model")
+        add(
+            f"**The photos of your camera come from {models}, "
+            "and all of them count as yours.** Every phone signed in to the same Apple ID "
+            "counts as your camera, whoever's it is. Nothing here says which model was yours:"
+        )
+        add("")
+        for name, count in dossier.cameras:
+            add(f"- {name}: {_n(count, 'photo')}")
     if dossier.assets_unread:
         add("")
         add(
@@ -962,6 +1008,7 @@ def render_json(dossier: Dossier) -> dict:
         "assets_unplaced": dossier.assets_unplaced,
         "assets_unread": dossier.assets_unread,
         "tiles_unread": dossier.tiles_unread,
+        "cameras": [[name, count] for name, count in dossier.cameras],
         "counts": dossier.counts(),
         "regions": [
             {
@@ -992,6 +1039,8 @@ def render_json(dossier: Dossier) -> dict:
                         "lat": s.asset.lat,
                         "lon": s.asset.lon,
                         "place": s.asset.place,
+                        "origin": exhibit_origin(s.asset),
+                        "camera": s.asset.camera,
                         "selfie": s.asset.selfie,
                         "video": s.asset.video,
                         "near_boundary": s.near_boundary,

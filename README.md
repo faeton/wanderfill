@@ -323,8 +323,21 @@ attributes every photo to a region against the **live polygons**, and writes:
   `none`, the regions with nothing to show listed first, and per region a
   shortlist of exhibits chosen for *spread* — different days, different places
   inside the region — because that is what "serial photos" means. Search it by
-  region name on the day the sample arrives.
-- **`evidence.json`** — the same, with asset uuids, coordinates and file paths.
+  region name on the day the sample arrives. Photos of **every origin** are
+  graded, so every exhibit names its origin (`origin own-camera`, `glasses`,
+  `airdrop`, `other` or `unknown`) and its camera model where the library has
+  one: an AirDropped or saved photo is somebody else's camera until you say
+  otherwise. The terminal counts the exhibits by origin.
+- **`evidence.json`** — the same, with asset uuids, coordinates, file paths, and
+  each exhibit's `origin` and `camera`.
+- when the photos of your own camera in the dates read name **more than one
+  camera model**, a list of the models with their counts, at the top of
+  `index.md`, in `evidence.json` (`cameras`) and on the terminal. A phone of
+  somebody else's signed in to the same Apple ID imports as your camera; the list
+  says which models there are, not whose. `trips review` and `series review`
+  print the same list for their dates. Nothing changes which photos count, and
+  one model (or none recorded) prints nothing: two phones of one model look like
+  one.
 - **`export-from-photos.applescript`** — because most of a modern library is a
   thumbnail with the original in iCloud. This pulls the shortlisted originals
   down and lays them out one folder per region, ready to attach.
@@ -953,6 +966,7 @@ cost a wrong write or a wrong number the first time.
 | Meta glasses have no GPS: the Meta AI app stamps each photo and video with the phone's fix, and about 3% of those with a phone photo within the hour were 10 km or more from it, some by hundreds | an origin of their own, `glasses` (bundle id `com.facebook.stella…`), read by the reviews only with `--origin glasses`; each one 10 km or more from the photo of your own camera nearest in time within the hour, faster than `--fast-kmh` between them, or in another region at that speed by the map, is `against_camera` and proves nothing, and so is every shot of the same frozen fix; `test_glasses_far_from_the_camera_within_the_hour_are_against_it`, `test_a_frozen_fix_is_rejected_past_the_hour`, `test_a_glasses_shot_in_another_region_beside_the_camera_is_against_it`, `test_glasses_are_judged_by_the_camera_photo_nearest_in_time` |
 | Photos recorded no bundle id for years, so `trips review` (own camera only) saw nothing of 2019–2024: 43,774 of the owner's own iPhone photos read as `unknown` | with no bundle id, a capture source `ZIMPORTEDBY` of 1 or 2 (this library's back or front camera) and no mark of sharing is `own-camera`; AirDrop, apps, shared photos and a missing value stay `unknown`; the reviews print the camera models taken this way, year by year, because another person's device on the same iCloud account reads the same, and `--no-capture-source` turns it off; `test_no_bundle_id_but_this_librarys_camera_is_own_camera`, `test_the_reviews_name_the_models_they_take_by_capture_source` |
 | A guide's photo AirDropped as it was taken proves the owner was there, yet every AirDrop read as `airdrop` and the reviews dropped it, while the iPhone app counts it | an AirDrop added to the library within `FRESH_SECONDS` (60) of its creation date (`ZADDEDDATE`) is `own-camera`, the owner's rule of 2026-12-08: AirDrop starts only within a few metres. Later, or with no `ZADDEDDATE`, it stays `airdrop`; the reviews print the senders' models, and `--no-fresh-airdrop` turns it off; `test_an_airdrop_added_within_a_minute_is_own_camera` |
+| A second phone signed in to the same Apple ID imports through `com.apple.camera`, so its photos are `own-camera` with no mark that tells them from the owner's | warn only, by the owner's decision of 2026-12-22: `camera_devices` counts the `own-camera` photos of the chosen dates by camera model, and `trips review`, `series review` and `evidence` print the models when there are two or more, with no word on whose each is; nothing stops counting, and one model (or none recorded) prints nothing; `test_the_review_says_when_the_camera_is_more_than_one_model`, `test_the_series_review_says_when_the_camera_is_more_than_one_model`, `test_camera_models_are_said_only_when_there_are_two_or_more` |
 | A photo's local clock runs backwards across the date line, so sorting by it puts the arrival before the departure | `PhotoAsset.taken_utc` is the absolute time; `taken` still dates the photo; `test_taken_utc_orders_photos_across_a_date_line_flight` |
 | Photos stores absolute time and the offset apart, so a date window cut at the Mac's midnight trims or pads the edge days when the Mac and the camera are in different zones | `WINDOW` cuts on the photo's own wall clock; `test_since_is_the_photos_date_not_the_macs` |
 

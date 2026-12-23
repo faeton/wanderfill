@@ -3,7 +3,8 @@
 Reads the library and prints to stderr; writes nothing anywhere. Which photos are the
 owner's is decided in ``sources.photos_app``; what is printed here is what the owner has
 to see about it: the glasses by model, the camera models that count as theirs only
-because the library says so, and the AirDrops that count for having come at once.
+because the library says so, the AirDrops that count for having come at once, and the
+camera models of the review's dates when there is more than one.
 """
 
 from __future__ import annotations
@@ -126,6 +127,32 @@ def _print_fresh_airdrop(assets, *, off: bool) -> None:
         models = ", ".join(f"{name} {n}" for name, n in
                            sorted(table[year].items(), key=lambda kv: -kv[1]))
         print(f"  {year}: {models}", file=sys.stderr)
+
+
+CAMERA_DEVICES_NOTE = ("Every phone signed in to the same Apple ID counts as your camera, "
+                       "whoever's it is. Nothing here says which model was yours.")
+
+
+def _print_camera_devices(assets, since=None, until=None) -> None:
+    """The camera models of the ``own-camera`` photos in the review's dates, if more than one.
+
+    Warn only (the owner's decision of 2026-12-22): every one of them still counts. Nothing
+    is printed when fewer than two models are recorded, for then the library cannot tell
+    the devices apart. See :func:`~wanderfill.sources.photos_app.camera_devices`.
+    """
+    from ..sources.photos_app import NO_MODEL, camera_devices
+
+    rows = camera_devices([a for a in assets
+                           if (since is None or a.date >= since)
+                           and (until is None or a.date <= until)])
+    if not rows:
+        return
+    named = sum(1 for name, _ in rows if name != NO_MODEL)
+    print(f"your camera in these dates: {sum(n for _, n in rows)} photo(s) from {named} camera "
+          "models, all counted as your camera", file=sys.stderr)
+    for name, n in rows:
+        print(f"  {_shown(name)} {n}", file=sys.stderr)
+    print(f"  {CAMERA_DEVICES_NOTE}", file=sys.stderr)
 
 
 def _graded(args, origins, *, hint: str, spans, speeds, since, until=None,
