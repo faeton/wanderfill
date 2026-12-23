@@ -779,6 +779,16 @@ before it is written. An answer already there is changed only with `--replace`, 
 changes only what is given, and every reply is kept in order. Nothing else ever writes the
 file for you.
 
+A file the page saves also says when it was saved, by the clock of the device the page was
+open on, and how many of the list's questions it answers (`saved_at`, `answered`, `of`).
+`trips plan` and `series plan` print them with what the file decides between stretches and
+what it still leaves open (stretches with no answer, suggested cuts left blank, held stays
+with a quality and no words), so that two downloads can be told apart and a file with an
+open question never reads as complete. The time orders nothing for sure: ask the owner which
+file they saved last. The counts are checked against what is in the file. `answer` takes them out when it changes the file, for they are no
+longer true of it. A file without them, from a conversation or an older page, is read as
+before.
+
 **`review`** reads the whole Photos library, places each photo of your own camera on the
 map (and of your Meta glasses, with `--origin glasses`), and finds **runs**: days with a photo on the ground and strictly inside one region,
 by a clock that can be the local one. Photos taken at speed, beside an impossible jump, on

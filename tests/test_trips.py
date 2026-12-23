@@ -3276,19 +3276,24 @@ def test_quality_one_button_is_described_as_marking_nothing(tmp_path):
       return p.runs().map((r) => r.all((e) => e.tag === "button" && /^\\d – /.test(e.textContent))
         .map((b) => {
           const ids = (b.getAttribute("aria-describedby") || "").split(" ").filter(Boolean);
-          return ids.map((id) => r.all((e) => e.getAttribute("id") === id)[0].textContent.trim());
+          return ids.map((id) => {
+            const note = r.all((e) => e.getAttribute("id") === id)[0];
+            return [note.textContent.trim(), note.getAttribute("aria-hidden")];
+          });
         }));
     """)
     assert got
     for described in got:
-        assert described[0] == ["stored, but does not mark the region"]
+        # Heard once, with the button: the line beside it is hidden from a screen reader.
+        assert described[0] == [["stored, but does not mark the region", "true"]]
         assert described[1:] == [[]] * 5
 
 
 @needs_node
 def test_a_held_quality_without_words_says_it_waits(tmp_path):
     """Pressed, and in the file, but in no trip until there are words: said with the button,
-    on the card and in the live region, and gone once there are words (H7)."""
+    on the card and in a live line of its own, kept while it is so, a reload included, and gone
+    once there are words (H7)."""
     got = run(tmp_path, listed(visits=MIXED), """
       const p = open();
       const r = p.run("Berrow");
@@ -3296,27 +3301,41 @@ def test_a_held_quality_without_words_says_it_waits(tmp_path):
         const b = r.all((e) => e.tag === "button" && e.textContent === "3 – good visit")[0];
         const note = r.cls("waits")[0];
         return [b.getAttribute("aria-pressed"), b.getAttribute("aria-describedby"), note.hidden,
-                note.textContent, note.getAttribute("id"), p.byId.said.textContent];
+                note.textContent, note.getAttribute("id"), p.byId.waiting.textContent,
+                p.byId.waiting.hidden, p.byId.waiting.getAttribute("aria-live")];
       };
       const out = [look()];
       p.press(r, "3 – good visit");
       out.push(look());
+      p.byId.download.click();  /* what #said says now does not take the line away */
+      const again = open({ storage: p.storage }).byId.waiting;
+      out.push([p.byId.waiting.textContent, again.textContent, again.hidden,
+                p.byId.said.textContent]);
       p.type(r, "I was there for the wedding");
       out.push(look());
       p.type(r, "");
       p.press(r, "Not a visit – leave it out");
       out.push(look());
       p.byId.download.click();
-      out.push(JSON.parse(p.blobs[0].text).runs);
+      out.push(JSON.parse(p.blobs[p.blobs.length - 1].text).runs);
       return out;
     """)
-    first, waiting, worded, no, runs = got
-    assert first[:3] == ["false", None, True]
+    first, waiting, kept, worded, no, runs = got
+    assert first[:3] == ["false", None, True] and first[5] == "" and first[6] is True
     note_id = first[4]
     assert waiting[0] == "true" and waiting[1] == note_id and waiting[2] is False
     assert "goes into no trip until you write your own words" in waiting[3]
-    assert waiting[5] == waiting[3]  # announced
+    assert waiting[5] == ("1 held stretch with a quality and none of your words, so it goes into "
+                          "no trip yet: write your words on its card.")
+    assert waiting[6] is False
+    page = render_page(listed(visits=MIXED))
+    assert page.index('<p id="waiting" class="warn" aria-live="polite" hidden></p>') > page.index(
+        '<p id="kept"')  # a live line of its own, beside #news and not in it
+    assert kept[0] == kept[1] == waiting[5] and kept[2] is False  # and after a reload
+    assert "Still open: " in kept[3]
+    assert "1 held stretch with a quality and none of your words" in kept[3]
     assert worded[0] == "true" and worded[1] is None and worded[2] is True
+    assert worded[5] == "" and worded[6] is True
     assert no[0] == "false" and no[2] is True
     assert runs == {Q_ID: {"a": "no"}}  # what the file has is unchanged by any of it
 
@@ -3362,6 +3381,57 @@ def test_export_carries_saved_at_and_counts_page(tmp_path):
 
 
 @needs_node
+def test_a_later_cut_makes_a_download_that_says_so(tmp_path):
+    """Every stretch answered, saved; then a cut, saved again: the stretch counts are the same,
+    and the place between them that was decided says it, so the two files read apart. An open
+    question between them is said as open, never as complete."""
+    m = listed(visits=MIXED)
+    got = run(tmp_path, m, ANSWER_ALL.replace('p.press(p.betweens()[3], "A new trip starts here");',
+                                              "") + """
+      p.byId.download.click();
+      const first = [p.blobs[0].text, p.byId.said.textContent];
+      p.press(p.betweens()[3], "A new trip starts here");
+      p.byId.download.click();
+      return [first, [p.blobs[1].text, p.byId.said.textContent]];
+    """)
+    (one, said_one), (two, said_two) = got
+    a, b = json.loads(one), json.loads(two)
+    assert (a["answered"], a["of"]) == (b["answered"], b["of"]) == (5, 5)
+    assert a["cuts"] != b["cuts"]
+    assert "to 1 of 4 places between them" in said_one and "to 2 of 4 places" in said_two
+    assert "Still open: 1 question between stretches with no answer" in said_one
+    assert "Still open" not in said_two
+    assert logic_counts(tmp_path, m, one) != logic_counts(tmp_path, m, two)
+
+
+def logic_counts(tmp_path, m, text):
+    """What `trips plan` says of an answers file: its stamp and what is open in it."""
+    from wanderfill.plan.trip_list import decisions, read_answers_saved
+
+    answers, _, saved = read_answers_saved(answers_file(tmp_path, text), m)
+    return saved, decisions(m, answers)
+
+
+@needs_node
+def test_the_fold_toggle_does_not_read_its_own_label(tmp_path):
+    """A translated label must not turn the toggle round (H14)."""
+    got = run(tmp_path, listed(visits=KNOWN), """
+      const p = open();
+      const folds = () => p.byId.list.cls("fold").map((d) => d.open);
+      p.byId.unfold.click();
+      const opened = folds();
+      p.byId.unfold.textContent = "Ouvrir les tronçons repliés";  /* as a translation leaves it */
+      p.byId.unfold.click();
+      const shut = folds();
+      p.byId.unfold.textContent = "Fermer";
+      p.byId.unfold.click();
+      return [opened, shut, folds()];
+    """)
+    opened, shut, again = got
+    assert opened and all(opened) and not any(shut) and all(again)
+
+
+@needs_node
 def test_kept_note_does_not_promise_persistence(tmp_path):
     """A private tab or an app's own viewer forgets what it was given (M38)."""
     got = run(tmp_path, small(), "return open().byId.kept.textContent;")
@@ -3386,8 +3456,30 @@ def test_the_page_lets_prose_translate_and_keeps_names_and_fields_untranslated(t
               p.runs().length, p.runs().filter((r) => p.field(r)).length];
     """)
     marked, runs, fields = got
+    asked = sum(not b.forced for b in m.boundaries)
     assert sorted(map(tuple, marked)) == sorted(
-        [("h3", "name", "no")] * runs + [("textarea", "words", "no")] * fields)
+        [("h3", "name", "no")] * runs + [("textarea", "words", "no")] * fields
+        + [("span", "", "no")] * 2 * asked)  # the two names in each question between them
+    # In what the answers make, the names and the owner's words are kept, and only they are.
+    got = run(tmp_path, m, """
+      const p = open();
+      p.press(p.run("Aldmoor"), "3 – good visit");
+      p.press(p.run("Berrow"), "2 – minimal visit");
+      p.type(p.run("Berrow"), " the other one was as a child \U0001f5fc");
+      p.press(p.run("Cray"), "Not a visit – leave it out");
+      p.press(p.run("Dunvale"), "3 – good visit");
+      p.press(p.run("Fenmark"), "1 – transit");
+      const kept = p.byId.preview.all((e) => e.getAttribute("translate") === "no");
+      const words = p.byId.preview
+        .all((e) => e.tag === "span" && e.getAttribute("translate") === null)
+        .map((e) => e.textContent).join("");
+      return [kept.map((e) => e.textContent), words, p.byId.preview.textContent];
+    """)
+    kept, prose, preview = got
+    assert " the other one was as a child \U0001f5fc" in kept and "Aldmoor" in kept
+    assert set(kept) <= {r.name for r in m.runs} | {" the other one was as a child \U0001f5fc"}
+    assert "Aldmoor" not in prose and "Your words: " in prose and "Trip: " in prose
+    assert "Aldmoor (1), 2026-05-01 to 2026-05-03: 3 – good visit" in preview
 
 
 @needs_node
@@ -4955,7 +5047,7 @@ def test_the_file_and_the_page_are_byte_for_byte_what_they_were(tmp_path):
     assert hashlib.sha256(saved).hexdigest() == (
         "7881234d5b02802cd792df1ad7449698698d7fcf428d7f42cd3a0564e8589327")
     assert hashlib.sha256(render_page(m).encode()).hexdigest() == (
-        "3e4817050f66eba2ab2552ef4728f41149f5bfdc2589b6c0f5a9cda074161266")
+        "1b7c2da555efed3583d764d563a0089544a2377ad939e16247d948688acfc4c4")
 
 
 

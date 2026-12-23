@@ -467,11 +467,14 @@ const Review = (() => {
   }
 
   /* By name, because they are ticked. Nothing else without a photo is named anywhere. */
+  /* Each as `[text, whether it is a name]`: a name is not translated, the page's words are. */
   function airportsMissed(data) {
     const row = data.coverage.recall[AIRPORTS];
     if (!row) return [];
-    return row.no_photo.map((id) => shown((row.no_photo_names || {})[id] || "",
-      "Airport " + id + ", with no name in the catalogue"));
+    return row.no_photo.map((id) => {
+      const name = shown((row.no_photo_names || {})[id] || "");
+      return name ? [name, true] : ["Airport " + id + ", with no name in the catalogue", false];
+    });
   }
 
   function airportsNote(data) {
@@ -774,7 +777,14 @@ const Review = (() => {
 
   $("airports-note").textContent = Review.airportsNote(data);
   $("airports-note").hidden = !Review.airportsNote(data);
-  $("airports-missed").replaceChildren(...lines(Review.airportsMissed(data)));
+  $("airports-missed").replaceChildren(...Review.airportsMissed(data).map(([text, name]) => {
+    const li = el("li", "", text);
+    if (name) {
+      li.setAttribute("translate", "no");
+      li.setAttribute("dir", "auto");
+    }
+    return li;
+  }));
 
   const series = new Map(data.candidates.map((c) => [c.series, c.series_name]));
   $("by-series").replaceChildren(option("", "All series"), ...[...series]

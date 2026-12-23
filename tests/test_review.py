@@ -4011,12 +4011,14 @@ def test_the_page_puts_airports_first_in_recall_and_names_what_is_missed(tmp_pat
       const p = open();
       return [p.byId.recall.children.map((r) => r.children[0].textContent),
               p.byId["airports-note"].textContent, p.byId["airports-note"].hidden,
-              p.byId["airports-missed"].children.map((e) => e.textContent)];
+              p.byId["airports-missed"].children.map((e) => e.textContent),
+              p.byId["airports-missed"].children.map((e) => e.getAttribute("translate"))];
     """)
     assert got[0] == ["Series", "Airports (5)", "Series 1", "Series 22"]
     assert "3 airports you have ticked" in got[1] and "not complete" in got[1] and not got[2]
     assert got[3] == ["Birch Field", "Airport 3, with no name in the catalogue",
                       "Airport 99, with no name in the catalogue"]
+    assert got[4] == ["no", None, None]  # a name is kept as it is; the page's words translate
 
 
 @needs_node
@@ -4342,7 +4344,7 @@ def test_the_file_and_the_page_are_byte_for_byte_what_they_were(tmp_path):
     assert hashlib.sha256(saved).hexdigest() == (
         "8da5d3059f0c718373377ce9b2cf3a4ed086e194e526a06e3ebebe365b243154")
     assert hashlib.sha256(review.render_page(m).encode()).hexdigest() == (
-        "0c92a066f3c34b7dd81814d3556810ca763f62906ba30abde9955aad394b4bfc")
+        "b5e9595543bde036fd1970c3602061255b53aa000be67d9f9b6bcb7192d2df12")
 
 
 def test_both_lists_are_saved_and_shown_by_one_envelope():
@@ -4423,15 +4425,18 @@ def test_series_plan_says_when_the_page_saved_the_answers_and_how_many(site, cap
     capsys.readouterr()
     assert run_cli("series", "plan", *files, "--series", 22) == 0
     out = capsys.readouterr().out
-    assert ("The page saved these answers at 2031-06-01T09:30:00+00:00: 2 of 4 items "
-            "answered.") in out
-    assert "2 items have no answer in this file" in out and "take the newest file" in out
+    assert ("The page saved these answers at 2031-06-01T09:30:00+00:00, by the clock of the "
+            "device it was open on.\nIn it: 2 of 4 items answered.\nStill open: 2 items have "
+            "no answer.\n") in out
+    assert "ask which file they saved last" in out
     (op,) = Plan.load("plan-series-22.json").ops
     assert op.item == 1
     # Counts that are not the file's own are refused, and so is a time in another spelling.
     for change, says in (({"answered": 3}, "answered says 3, and 2 are answered in it"),
                          ({"of": 3}, "of says 3, and this list asks 4"),
                          ({"saved_at": "1 June"}, "saved_at must be a time as the page writes"),
+                         ({"saved_at": "2026-02-31T12:00:00+00:00"},
+                          "saved_at must be a time as the page writes"),
                          ({"of": None}, "of says None")):
         files[1].write_text(json.dumps(raw | change), encoding="utf-8")
         assert run_cli("series", "plan", *files, "--series", 22, "--plan", "x.json") == 1

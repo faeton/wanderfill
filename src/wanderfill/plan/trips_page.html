@@ -207,6 +207,7 @@ the gap. This is how many there would be at other gaps.</p>
 <p id="said"></p>
 <p id="kept" class="soft"></p>
 </div>
+<p id="waiting" class="warn" aria-live="polite" hidden></p>
 <div class="buttons">
 <button type="button" id="download" class="primary">Download answers</button>
 <button type="button" id="copy">Copy answers</button>
@@ -532,6 +533,39 @@ const Trips = (() => {
 
   const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
+  /* -- a text with names in it, as parts: a string is the page's own words, which a browser may
+     translate, and `{ keep }` a name or the owner's words, which it must not. Joined by
+     `plainOf`, it is the text as one string. */
+  const keep = (text) => ({ keep: text });
+  const plainOf = (parts) => parts.map((p) => (typeof p === "string" ? p : p.keep)).join("");
+
+  /* `regionTitle` as parts: the name kept, the id beside it. */
+  function regionParts(data, id) {
+    const run = data.runs.find((r) => r.region === id);
+    const plain = run ? shown(data, run.name) : "";
+    return plain ? [keep(plain), " (" + id + ")"] : [(run ? "Region " : "region ") + id];
+  }
+
+  const runParts = (data, run) => [...regionParts(data, run.region), ", " + span(run.first, run.last)];
+
+  /* `named` as parts. */
+  function namedParts(data, text) {
+    const out = [];
+    const re = /(-?\d+):(\d{4}-\d\d-\d\d):(\d{4}-\d\d-\d\d)/g;
+    let at = 0;
+    for (const m of text.matchAll(re)) {
+      if (m.index > at) out.push(text.slice(at, m.index));
+      out.push(...regionParts(data, Number(m[1])), ", " + span(m[2], m[3]));
+      at = m.index + m[0].length;
+    }
+    if (at < text.length) out.push(text.slice(at));
+    return out;
+  }
+
+  /* `cap` of the first part where it is the page's own. */
+  const capParts = (parts) => (typeof parts[0] === "string"
+    ? [cap(parts[0]), ...parts.slice(1)] : parts);
+
   const NOT_OVER = "This stretch may not be over: no photo on a later day shows you in another region.";
 
   /* A reason, a flag or a suggestion of the planner, by its kind. */
@@ -808,9 +842,10 @@ const Trips = (() => {
   const ASK_RUN = "Was this a visit? Press one answer.";
   const ASK_FIXED = "It takes one answer only:";
 
+  /* As parts (`plainOf`): the names are kept as they are. */
   function edgeQuestion(data, prior, after) {
-    return "From " + regionName(data, prior) + " to " + regionName(data, after) +
-      ": one trip, or does a new trip start here?";
+    return ["From ", keep(regionName(data, prior)), " to ", keep(regionName(data, after)),
+      ": one trip, or does a new trip start here?"];
   }
 
   const STANDING = 'Nothing here suggests a new trip. With no answer here, it is one trip: you ' +
@@ -1074,26 +1109,27 @@ const Trips = (() => {
     const made = group(data, answers);
     const trips = made.trips.filter((t) => seen(t.rows[0][0]));
     const notMade = made.notMade.filter((n) => seen(n.runs[0]));
-    const titles = new Map(data.runs.map((run) => [idOf(run), runTitle(data, run)]));
-    const region = (id) => regionTitle(data, Number(id.split(":")[0]));
+    const titles = new Map(data.runs.map((run) => [idOf(run), runParts(data, run)]));
+    const region = (id) => regionParts(data, Number(id.split(":")[0]));
+    /* Each text as parts (`plainOf`), with the names and the owner's words kept. */
     return {
       trips: trips.map((t) => ({
-        title: "Trip: " + span(t.date_from, t.date_to),
-        rows: t.rows.map(([id, quality, words, first, last]) => region(id) + ", " +
+        title: ["Trip: " + span(t.date_from, t.date_to)],
+        rows: t.rows.map(([id, quality, words, first, last]) => [...region(id), ", " +
           span(first, last) + ": " +
           answerWord(data, String(quality)) +
-          (marksNothing(data, quality) ? " (" + MARKS_NOTHING + ")" : "") +
-          (words ? ". Your words: " + shown(data, words) : "")),
+          (marksNothing(data, quality) ? " (" + MARKS_NOTHING + ")" : ""),
+        ...(words ? [". Your words: ", keep(shown(data, words))] : [])]),
       })),
       notMade: notMade.map((n) => ({
-        title: "Not made: " + n.runs.map((id) => titles.get(id)).join("; "),
-        reasons: n.reasons.map((r) => cap(named(data, r)) + "."),
+        title: ["Not made: ", ...n.runs.flatMap((id, k) => [...(k ? ["; "] : []), ...titles.get(id)])],
+        reasons: n.reasons.map((r) => [...capParts(namedParts(data, r)), "."]),
       })),
       leftOut: data.runs.filter((run, n) => (!view || view.has(n)) && (
         run.status === "there" || run.status === "home" ||
-        (answers.runs[idOf(run)] || {}).a === "no")).map((run) => "In no trip: " +
-          titles.get(idOf(run)) + (run.status === "there" ? ", which is on your profile already"
-          : run.status === "home" ? ", which you said was home" : ", which you left out")),
+        (answers.runs[idOf(run)] || {}).a === "no")).map((run) => ["In no trip: ",
+          ...titles.get(idOf(run)), (run.status === "there" ? ", which is on your profile already"
+          : run.status === "home" ? ", which you said was home" : ", which you left out")]),
     };
   }
 
@@ -1102,9 +1138,14 @@ const Trips = (() => {
     const ask = data.runs.filter((run, n) => (!view || view.has(n)) && takes(data, run).length);
     const cuts = data.boundaries.filter((e, n) => (!view || (view.has(n) && view.has(n + 1))) &&
       !e.forced && e.suggestions.length);
+    const places = data.boundaries.filter((e, n) => (!view || (view.has(n) && view.has(n + 1))) &&
+      !e.forced);
     return {
       runs: ask.length, answered: ask.filter((run) => store.get("run:" + idOf(run))).length,
       cuts: cuts.length, cut: cuts.filter((e) => store.get("cut:" + cutOf(e))).length,
+      places: places.length, placed: places.filter((e) => store.get("cut:" + cutOf(e))).length,
+      waiting: data.runs.filter((run, n) => (!view || view.has(n)) &&
+        waitsForWords(data, store, run)).length,
     };
   }
 
@@ -1117,11 +1158,34 @@ const Trips = (() => {
       " with " + plural(rows, "region") + ", " + notMade.length + " not made.";
   }
 
+  /* What is in a file, with what is still open said apart, so that a file with an open
+     question never reads as complete. */
   function exportNote(data, store) {
     const n = counts(data, store);
+    const open = [];
+    if (n.runs - n.answered) {
+      open.push(plural(n.runs - n.answered, "stretch", "stretches") + " with no answer");
+    }
+    if (n.cuts - n.cut) {
+      open.push(plural(n.cuts - n.cut, "question") + " between stretches with no answer, " +
+        "where blank is one trip");
+    }
+    if (n.waiting) open.push(waitingText(n.waiting));
     return "Answers to " + n.answered + " of " + plural(n.runs, "stretch", "stretches") +
-      " are in it. What has no answer is not in it.";
+      " and to " + n.placed + " of " + plural(n.places, "place") + " between them are in it. " +
+      (open.length ? "Still open: " + open.join("; ") + ". " : "") +
+      "What has no answer is not in it.";
   }
+
+  const waitingText = (n) => plural(n, "held stretch", "held stretches") + " with a quality " +
+    "and none of your words, so " + (n === 1 ? "it goes" : "they go") + " into no trip yet";
+
+  /* Said for as long as it is so, in a line of its own. */
+  const waitingNote = (data, store) => {
+    const n = counts(data, store).waiting;
+    return n ? cap(waitingText(n)) + ": write your words on " + (n === 1 ? "its card" :
+      "their cards") + "." : "";
+  };
 
   const refusal = (list) => "Nothing was saved: some words cannot be taken. " + list.join(". ") + ".";
 
@@ -1148,12 +1212,12 @@ const Trips = (() => {
     CUT_WORDS, FILE, INCLUDE_DAY, LEAVE_DAY, MARKS_NOTHING, WHY_NOT, about, answerWord,
     countsText, cutOf, edgeNotes, exportNote, exportText, facts, flightText, gapRows, given, group,
     idOf, inOf, incomplete, joinable, jumpText, keptNote, leavable, leftOut, marksNothing, openStore,
-    outOf, plainText, preview, problemOf, problems, refusal, runTitle, says, sources, takes,
+    outOf, plainOf, plainText, preview, problemOf, problems, refusal, runTitle, says, sources, takes,
     tripLines, tripsTitle, unusedNote, visitLines, visitsTitle, wordsLabel, wordsProblem,
     ASK_FIXED, ASK_RUN, NAMED, STANDING, STANDS, WAITS, answerable, instant, standingText, hiddenText, inFocus, inView, isNamed,
     stretchesOf, tripHead, edgeQuestion, flat, foldText, foundText, howMany,
     layout, legend, longDay, longSpan, matches, meanings, openIn, openText, regionName,
-    waitsForWords, whenText,
+    waitingNote, waitsForWords, whenText,
   };
 })();
 </script>
@@ -1197,6 +1261,20 @@ const Trips = (() => {
     return li;
   });
 
+  /* An element of `Trips`' parts: the page's words as they are, and each name and the
+     owner's words in a span a browser does not translate, isolated as a name is. */
+  function parted(tag, cls, parts) {
+    const e = el(tag, cls);
+    e.append(...parts.map((part) => {
+      if (typeof part === "string") return el("span", "", part);
+      const name = el("span", "", part.keep);
+      name.setAttribute("translate", "no");
+      name.setAttribute("dir", "auto");
+      return name;
+    }));
+    return e;
+  }
+
   function listOf(cls, texts) {
     const ul = el("ul", cls);
     ul.append(...lines(texts));
@@ -1222,10 +1300,7 @@ const Trips = (() => {
      if given, says whether a press is still waiting for words (`waitsForWords`). */
   function choices(row, key, values, word, base, waits) {
     const waitsId = base + "-waits";
-    const buttons = values.map((v) => [v, button("", word(v), () => {
-      answered(key, v);
-      if (waits && waits()) put("said", Trips.WAITS);
-    })]);
+    const buttons = values.map((v) => [v, button("", word(v), () => answered(key, v))]);
     const quals = el("div", "quals");
     if (values.some((v) => /^\d$/.test(v))) row.append(quals);
     const notes = new Map(); /* the description of a button, by its value */
@@ -1235,6 +1310,8 @@ const Trips = (() => {
       if (/^\d$/.test(v) && Trips.marksNothing(data, v)) {
         const note = el("span", "soft", " " + Trips.MARKS_NOTHING);
         note.setAttribute("id", base + "-q" + v);
+        /* Heard once, as the button's description, not again as a line of its own. */
+        note.setAttribute("aria-hidden", "true");
         notes.set(v, note.getAttribute("id"));
         box.append(note);
       }
@@ -1371,7 +1448,7 @@ const Trips = (() => {
 
   function drawEdge(edge, prior, after, n) {
     const box = el("div", "between");
-    if (!edge.forced) box.append(el("p", "ask", Trips.edgeQuestion(data, prior, after)));
+    if (!edge.forced) box.append(parted("p", "ask", Trips.edgeQuestion(data, prior, after)));
     const notes = Trips.edgeNotes(data, edge, after);
     if (notes.length) box.append(listOf("", notes));
     const standing = Trips.standingText(data, edge, after);
@@ -1441,18 +1518,24 @@ const Trips = (() => {
 
   function drawPreview() {
     const p = Trips.preview(data, store);
-    const part = (cls, title, texts) => {
+    const part = (cls, title, rows) => {
       const box = el("div", cls);
-      const head = el("p", "name", title);
+      const head = parted("p", "name", title);
       head.setAttribute("dir", "auto");
-      box.append(head, listOf("", texts));
+      const list = el("ul");
+      list.append(...rows.map((row) => {
+        const li = parted("li", "", row);
+        li.setAttribute("dir", "auto");
+        return li;
+      }));
+      box.append(head, list);
       return box;
     };
     const nodes = [
       ...p.trips.map((t) => part("trip", t.title, t.rows)),
       ...p.notMade.map((t) => part("not-made", t.title, t.reasons)),
       ...p.leftOut.map((t) => {
-        const line = el("p", "left-out", t);
+        const line = parted("p", "left-out", t);
         line.setAttribute("dir", "auto");
         return line;
       }),
@@ -1467,6 +1550,8 @@ const Trips = (() => {
     put("counts", Trips.countsText(data, store));
     put("kept", Trips.keptNote(store, before));
     $("kept").className = store.kept() ? "soft" : "warn";
+    put("waiting", Trips.waitingNote(data, store));
+    $("waiting").hidden = !$("waiting").textContent;
     put("unused", Trips.unusedNote(store.unused()));
     $("unused").hidden = !store.unused();
     if (!$("text").hidden) {
@@ -1562,13 +1647,15 @@ const Trips = (() => {
   $("list").replaceChildren(...nodes);
   if (!nodes.length) $("list").append(el("p", "soft", "Nothing is on this list."));
 
-  /* Every fold opens at once, and closes again. Nothing is answered by it. */
+  /* Every fold opens at once, and closes again. Nothing is answered by it. What it does next
+     is kept here, not read from its label, which a browser may have translated. */
   const SHUT = "Open the folded stretches", OPENED = "Close the folded stretches";
+  let unfolded = false;
   $("unfold").hidden = !folds.length;
   $("unfold").addEventListener("click", () => {
-    const open = $("unfold").textContent !== OPENED;
-    folds.forEach((f) => { f[0].open = open; });
-    $("unfold").textContent = open ? OPENED : SHUT;
+    unfolded = !unfolded;
+    folds.forEach((f) => { f[0].open = unfolded; });
+    $("unfold").textContent = unfolded ? OPENED : SHUT;
   });
   $("unfold").textContent = SHUT;
 
