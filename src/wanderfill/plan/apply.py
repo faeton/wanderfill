@@ -288,11 +288,12 @@ def open_entries(dirs: Iterable[Path], account: int) -> dict[Path, set[str]]:
                 path.name.startswith(f"journal-{account}-") and path.suffix == ".ndjson"
             ):
                 continue
-            # Listed, and then not there: a link to nothing, or a file taken away under the
-            # scan. Reading it would find no entry, so it is refused, not taken for empty.
+            # Listed, and then not there or not reachable: a link to nothing or a link loop,
+            # or a file taken away under the scan. Reading it would find no entry, so it is
+            # refused, not taken for empty.
             try:
                 path.stat()
-            except FileNotFoundError as exc:
+            except OSError as exc:
                 raise _unusable(path, "read", exc) from None
             if stuck := Journal(path).unresolved():
                 out[path] = stuck

@@ -1046,6 +1046,15 @@ def test_a_journal_that_links_to_nothing_is_refused_not_read_as_empty(tmp_path):
     assert sent == ACCOUNT_READ, "nothing but the account read is sent"
 
 
+def test_a_journal_that_is_a_link_loop_is_refused_not_a_traceback(tmp_path):
+    from wanderfill.plan.apply import open_entries
+
+    loop = tmp_path / "journal-7-aaaaaaaaaaaa.ndjson"
+    loop.symlink_to(loop)
+    with pytest.raises(DriftError, match=r"journal-7-aaaaaaaaaaaa\.ndjson cannot be read"):
+        open_entries([tmp_path], 7)
+
+
 def test_a_second_apply_is_refused_while_the_first_holds_the_lock(monkeypatch, tmp_path, capsys):
     """Both read the journal before either had written to it, so both sent the plan."""
     from wanderfill.plan.apply import account_lock, apply_plan
