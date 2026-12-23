@@ -62,9 +62,10 @@ command here writes to the profile:
 1. `wanderfill series review --since DATE` reads the photos, the tiles and the live
    series, and writes a page and its list into `review/`. Read out the counts it
    prints, the recall, what was left out and the tiles that were not read. Exit 3
-   means the list is incomplete: say so, and run it again before planning. A plan from
-   an incomplete list is allowed only if the owner, told that it is incomplete, wants
-   it, for the answers are to what was shown.
+   means the list is incomplete: say so, and run it again before planning. `plan`
+   refuses such a list. A plan from it is allowed only if the owner, told that it is
+   incomplete, wants it, for the answers are to what was shown: then `series plan
+   --incomplete-ok`, which the plan records and `show`, `check` and `apply` print.
 2. **Open the page for the owner** (`open <review>.html`) and wait for the
    `series-answers.json` it downloads; do not restate the items in chat. Only if they
    ask to answer in the conversation: `wanderfill series ask LIST [--series ID]

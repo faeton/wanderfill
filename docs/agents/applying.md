@@ -53,7 +53,10 @@ At apply time:
   `~/.local/share/wanderfill`, if it exists: a journal in a third directory is not
   seen, so keep one account to one `--workdir`. The tool never rewrites a journal,
   and neither do you: the owner appends the `done` line, or repairs the line that
-  cannot be read, after reading the server.
+  cannot be read, after reading the server. Show them both lines the refusal prints and
+  what each does, and lean to neither: a plain `done` means it landed and it is never
+  sent again; one with an `error` means it did not, and the next apply of that plan
+  sends it again.
 - Refuse if live state has drifted since planning — re-plan instead.
 - Refuse a trip this plan's journal has done only under the key older versions
   gave it, which left out the regions' dates (`Op.legacy_key`). Neither send it

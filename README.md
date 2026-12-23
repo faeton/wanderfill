@@ -325,9 +325,9 @@ attributes every photo to a region against the **live polygons**, and writes:
   inside the region — because that is what "serial photos" means. Search it by
   region name on the day the sample arrives. Photos of **every origin** are
   graded, so every exhibit names its origin (`origin own-camera`, `glasses`,
-  `airdrop`, `other` or `unknown`) and its camera model where the library has
-  one: an AirDropped or saved photo is somebody else's camera until you say
-  otherwise. The terminal counts the exhibits by origin.
+  `airdrop`, `fresh airdrop` for one that came within a minute of being taken,
+  `other` or `unknown`) and its camera model where the library has one: an
+  AirDropped or saved photo is somebody else's camera until you say otherwise. The terminal counts the exhibits by origin.
 - **`evidence.json`** — the same, with asset uuids, coordinates, file paths, and
   each exhibit's `origin` and `camera`.
 - when the photos of your own camera in the dates read name **more than one

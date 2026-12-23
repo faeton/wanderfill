@@ -116,8 +116,7 @@ def _progress_printer():
 
 
 # How to store the token without it being shown, or put on a command line where the shell's
-# history keeps it: the steps of site/start.html, step 5 (AGENTS.md §0a). Swift prints the
-# same words (Token.missing).
+# history keeps it: the steps of site/start.html, step 5 (AGENTS.md §0a).
 NO_TOKEN = (
     "No token. Store it yourself, so that it is never shown or typed on a command line:\n"
     "  1. In Terminal, in this repo, type this line, but don't press Return yet:\n"

@@ -2168,8 +2168,7 @@ def test_regions_touched_includes_trip_members():
 
 def test_regions_touched_counts_region_zero():
     """`validate` takes 0 for a region id, so the drift check must cover it: a falsy id
-    left out of `regions_touched` was written without its visits in the basis. Found by
-    the Swift port, whose typed ops count every id."""
+    left out of `regions_touched` was written without its visits in the basis."""
     from wanderfill.plan.model import regions_touched, validate
     ops = [Op(kind="add_visit", bucket="apply", region=0, quality=3),
            Op(kind="create_trip", regions=[{"id": 0, "quality": 3}, {"quality": 3}])]

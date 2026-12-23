@@ -113,6 +113,25 @@ The technical parts that are easy to get wrong:
   into `airdrop`. Such a photo is graded apart from the owner's camera and is never
   the camera the glasses are held against: its fix is the sender's phone's. Not wider
   than the minute: that is the owner's, not yours.
+- **A second phone on the same Apple ID is `own-camera` too.** Its photos come in
+  through `com.apple.camera` like the owner's, so no origin and no sharing mark
+  tells them apart. The owner decided on 2026-12-22 to warn, not filter: when the
+  `own-camera` photos in the chosen dates name two camera models or more,
+  `trips review`, `series review` and `evidence` print the models with a count
+  each (`your camera in these dates: ...`), and the dossier lists them too. Every
+  one of those photos still counts. Read the table out as printed; never say or
+  suggest which model was the owner's, and do not drop any photos for it unless
+  the owner asks (`--no-capture-source` covers only the photos with no bundle id).
+  With one model, or none recorded, nothing is printed: two phones of the same
+  model, or a phone that changed hands, cannot be told apart from the library.
+  Fresh AirDrops are left out of this table; the reviews print theirs apart.
+- **Every exhibit names its origin.** `evidence` grades photos of every origin
+  (decision of 2026-12-22), so each exhibit line in `index.md`, and each exhibit
+  in `evidence.json` (`origin`, `camera`), says where it came from, and the
+  terminal counts the exhibits by origin. Before an exhibit goes to anyone, read
+  its origin out: an `airdrop`, `other` or `unknown` exhibit is somebody else's
+  photo until the owner says otherwise, a `fresh airdrop` was taken beside them by
+  somebody else, and a `glasses` one may carry a stale fix.
 - Attribute exhibits against the **live tiles**, and carry the
   nearest-polygon flag through to the output. Offering a photo taken across a
   border as proof of the region on this side of it is precisely the accusation

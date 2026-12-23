@@ -59,7 +59,7 @@ PROVENANCE = frozenset({"label", "confidence", "method", "evidence", "proof"})
 
 # What to do about an entry that stays open. One text, wherever one is met. Both lines are
 # given, each with what follows from it, and neither is the one to pick: which is true is
-# what the owner reads on the server (docs/ux, decision 5).
+# what the owner reads on the server.
 CLOSE_BY_HAND = (
     'Read the server back. Then the account owner, and only they, appends one line to that '
     'journal for each key, in a plain-text editor (curly quotes break the line). If it landed: '

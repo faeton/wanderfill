@@ -166,11 +166,15 @@ own and does not read one: do not save the page over a file `trips answer` wrote
    last day, the trips that are there already, the tiles not read. Run `evidence` first
    (6a): a region with a thin run is one the owner may be asked to prove. Exit 3 means
    that something was not read (a tile, a photo's place, a row of a track) and the list is
-   incomplete: say so, and run it again. `plan` says it once more. A
-   plan from an incomplete list is allowed only if the owner, told that it is, wants it.
+   incomplete: say so, and run it again. `plan` refuses such a list. A plan from it is
+   allowed only if the owner, told that it is incomplete, wants it: then, and only
+   then, `trips plan --incomplete-ok`. The plan records it, and `show`, `check` and
+   `apply` print `INCOMPLETE LIST`; say so again when you show the plan.
 2. **Open the page for the owner.** `open` the `.html` that `review` wrote, say what it
    holds (the counts from step 1, nothing more), and wait for the `trips-answers.json`
-   it downloads; `trips plan` reads that file. Do not restate the questions in chat.
+   it downloads; `trips plan` reads that file. The file says when the page saved it and
+   how many questions it answers, and `plan` prints that with what is still open: read
+   it out, and with two downloads ask which one they saved last. Do not restate the questions in chat.
    Only if the owner asks to answer in the conversation: `wanderfill trips ask LIST
    [--answers FILE]` prints what still takes an answer, by group, with the facts the page
    shows; `--json` is the same for you. Put those questions to the owner as "Asking in
@@ -259,6 +263,13 @@ alike.
 - **Their words, verbatim.** `--said` is the whole reply as they wrote it, and
   `--words` the part of it that says why a held stay is released: their text, not a
   summary of it, and not a sentence of yours that they agreed to.
+- **In their language, and read as they meant it.** Never translate `--said` or
+  `--words`, or put them into other words: they are kept in the language they were
+  written in, as they were written. A word or a number is not a quality: "проездом",
+  "just passing", "kurz" or a school grade (a Russian 5 is "best", a German 1 is "best")
+  is not quality 1, 5 or anything else. When a reply gives no quality on the site's
+  scale, ask for one, on that scale, with its words. A reply that must be changed before
+  a command takes it (a control character, say) is asked about, not edited.
 - **Until nothing is missing.** `ask --answers FILE` keeps a stay on the list while its
   answer lacks something (`missing`: the answer, or words for a held quality), and keeps
   every cut not yet answered. Ask the place before a stay that may not be over

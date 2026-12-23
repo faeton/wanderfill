@@ -255,7 +255,7 @@ def _positions(value: object, out: list[tuple[float, float]]) -> bool:
 def _suffix(name: str) -> str:
     """The end of a file's name from its last dot, lowered: ``Path.suffix`` as Python 3.13
     and earlier give it. Python 3.15 gives none for a name of leading dots ("..csv"), so the
-    rule is written out, the same on every version and in Swift (TrackFiles.swift)."""
+    rule is written out, the same on every version."""
     dot = name.rfind(".")
     return name[dot:].lower() if 0 < dot < len(name) - 1 else ""
 

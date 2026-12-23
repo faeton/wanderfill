@@ -4414,7 +4414,7 @@ def test_of_two_camera_photos_as_near_in_time_either_one_elsewhere_rejects():
     assert {s.uuid: s.kind for s in shots}["g"] == "against_camera"
 
 
-# -- when the page saved the answers (docs/ux/issues.md H16)
+# -- when the page saved the answers
 
 
 def test_series_plan_says_when_the_page_saved_the_answers_and_how_many(site, capsys):

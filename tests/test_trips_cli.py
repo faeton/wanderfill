@@ -2338,7 +2338,7 @@ def test_both_reviews_start_from_one_reading_of_the_library():
         assert not called & {"_photo_library", "_print_glasses", "grade_by_origin"}, module
 
 
-# -- when the page saved the answers (docs/ux/issues.md H16)
+# -- when the page saved the answers
 
 
 def stamped(path, saved_at="2031-06-01T09:30:00+00:00", **counts):
